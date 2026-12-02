@@ -16,21 +16,21 @@
  },
   "lamps": {
   "gate": "amber",
-  "ci": "green"
+  "ci": "amber"
  },
   "lamp_notes": {
-  "gate": "the gate runs ztcl 1217, 1220, 1222",
-  "ci": ""
+  "gate": "the gate runs ztcl 1223",
+  "ci": "the CI of ztcl main runs on three merges"
  },
   "gates": [
   {
    "id": "ztcl",
    "label": "ztcl",
    "lamp": "amber",
-   "note": "1217, 1220, 1222 in one tree",
-   "since": "2026-12-02T18:36:18Z",
+   "note": "1223",
+   "since": "2026-12-02T19:35:48Z",
    "checks": {
-    "done": 30,
+    "done": 6,
     "total": 41
    }
   },
@@ -38,48 +38,46 @@
    "id": "ztk",
    "label": "ztk",
    "lamp": "amber",
-   "note": "742: checks and the site check",
-   "since": "2026-12-02T19:17:00Z"
+   "note": "742: the site check runs",
+   "since": "2026-12-02T19:17:00Z",
+   "checks": {
+    "done": 17,
+    "total": 18
+   }
   },
   {
    "id": "hangar-floor",
    "label": "hangar-floor",
    "lamp": "",
-   "note": "idle: 20 ok on PR 29"
+   "note": "idle: 20 ok on PR 34"
   }
  ],
   "work": {
-  "L": "Gate of three ztcl PRs; ztk checks of 742",
-  "M": "The scrollbar fault of the posters (ztk 714)",
-  "W": "The drag picture on Windows and Android (ztk 736)"
+  "L": {
+   "t": "Gate of ztcl 1223; ztk checks of 742",
+   "repo": "ztcl",
+   "n": 1223
+  },
+  "M": {
+   "t": "The drag picture of the other widgets",
+   "repo": "ztk",
+   "n": 736
+  },
+  "W": {
+   "t": "puts stderr goes to stderr",
+   "repo": "ztcl",
+   "n": 1224
+  }
  },
   "prs": [
   {
    "repo": "ztcl",
-   "n": 1217,
-   "who": "M",
-   "stage": "gate",
-   "t": "Markdown reader: character positions by default",
-   "since": "2026-12-02T18:36:18Z",
-   "gate": "ztcl"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1220,
+   "n": 1223,
    "who": "W",
    "stage": "gate",
-   "t": "The security page says the true state of sqlite",
-   "since": "2026-12-02T18:36:18Z",
-   "gate": "ztcl"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1222,
-   "who": "W",
-   "stage": "gate",
-   "t": "SQLite in the build, with full-text search",
-   "since": "2026-12-02T18:36:18Z",
-   "gate": "ztcl"
+   "gate": "ztcl",
+   "t": "Helpers: a gap between the label and the field",
+   "since": "2026-12-02T19:35:48Z"
   },
   {
    "repo": "ztk",
@@ -91,128 +89,117 @@
    "since": "2026-12-02T19:17:00Z"
   },
   {
-   "repo": "ztcl",
-   "n": 1223,
-   "who": "W",
-   "stage": "bench",
-   "t": "Helpers: a gap between the label and the field",
-   "since": "2026-12-02T19:02:00Z"
-  },
-  {
    "repo": "ztk",
    "n": 735,
    "who": "M",
    "stage": "bench",
    "t": "Design: native platform APIs",
-   "since": "2026-12-02T17:45:00Z"
+   "since": "2026-12-02T19:26:00Z"
   },
   {
    "repo": "ztk",
-   "n": 738,
+   "n": 746,
+   "who": "M",
+   "stage": "bench",
+   "t": "The scrollbar shows only on a scroll",
+   "since": "2026-12-02T19:36:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 743,
    "who": "W",
-   "stage": "shipped",
-   "t": "Windows: the drag picture of another app stays visible",
-   "since": "2026-12-02T19:15:16Z"
+   "stage": "bench",
+   "t": "Windows: the drag picture of a ztk drag",
+   "since": "2026-12-02T19:28:00Z"
   },
   {
    "repo": "ztk",
-   "n": 739,
+   "n": 745,
+   "who": "W",
+   "stage": "bench",
+   "t": "Widget reference: five classic pages",
+   "since": "2026-12-02T19:33:00Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1217,
    "who": "M",
    "stage": "shipped",
-   "t": "The drag picture of listbox, tree, text, and canvas",
-   "since": "2026-12-02T19:15:16Z"
+   "t": "Markdown reader: character positions by default",
+   "since": "2026-12-02T19:35:33Z"
   },
   {
-   "repo": "ztk",
-   "n": 740,
+   "repo": "ztcl",
+   "n": 1220,
    "who": "W",
    "stage": "shipped",
-   "t": "A later neighbor does not cover a focus ring",
-   "since": "2026-12-02T19:15:16Z"
+   "t": "The security page says the true state of sqlite",
+   "since": "2026-12-02T19:35:33Z"
   },
   {
-   "repo": "ztk",
-   "n": 731,
+   "repo": "ztcl",
+   "n": 1222,
    "who": "W",
    "stage": "shipped",
-   "t": "Widget reference: design and ttk::button",
-   "since": "2026-12-02T19:03:48Z"
+   "t": "SQLite in the build, with full-text search",
+   "since": "2026-12-02T19:35:33Z"
   },
   {
    "repo": "hangar-floor",
-   "n": 29,
+   "n": 34,
    "who": "L",
    "stage": "shipped",
-   "t": "The numbers of the day come from GitHub",
-   "since": "2026-12-02T19:14:01Z"
+   "t": "Polish: the walk, and reduced motion",
+   "since": "2026-12-02T19:40:13Z"
+  },
+  {
+   "repo": "hangar-floor",
+   "n": 33,
+   "who": "L",
+   "stage": "shipped",
+   "t": "The bench says what is on it",
+   "since": "2026-12-02T19:38:30Z"
+  },
+  {
+   "repo": "hangar-floor",
+   "n": 32,
+   "who": "L",
+   "stage": "shipped",
+   "t": "The burn-down chart",
+   "since": "2026-12-02T19:23:33Z"
   }
  ],
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "26 ZTCL, 33 ZTK, 16 HANGAR FLOOR"
+   "value": "29 ZTCL, 33 ZTK, 18 HANGAR FLOOR"
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "28 CLOSED, 21 OPEN"
+   "value": "28 CLOSED, 13 OPEN"
   }
  ],
-  "dock": 21,
+  "dock": 13,
   "issues": [
+  {
+   "repo": "ztcl",
+   "n": 1224,
+   "t": "`puts stderr` of the runner writes to stdout (file descriptor 1), not to stderr"
+  },
   {
    "repo": "ztcl",
    "n": 1221,
    "t": "exec -ignorestderr drops the stderr text of the program, where tclsh passes it through"
   },
   {
-   "repo": "ztcl",
-   "n": 1198,
-   "t": "Design: ztcl::markdown, a fast Markdown reader, and Flight Manual, the docs site generator in ztcl"
+   "repo": "ztk",
+   "n": 750,
+   "t": "`puts stderr` in ztk writes to stdout (file descriptor 1), not to stderr"
   },
   {
-   "repo": "ztcl",
-   "n": 1177,
-   "t": "The scheduled CI run fails each night: two clock tests on the CI machine, and one Tcl 9 test on the Intel Mac"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1170,
-   "t": "tools/suite-run.sh runs its two passes at one time, and the http tests fail"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1165,
-   "t": "ztcl lsp: a language server in the default build"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1142,
-   "t": "Audio engine, stage 5: the sound devices of Windows (WASAPI), Linux (PipeWire, ALSA), and the web (AudioWorklet)"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1141,
-   "t": "Audio engine, stage 4: interruptions, routes, background sound and its bundle keys, Now Playing"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1140,
-   "t": "Audio engine, stage 3: the sound devices of iOS and macOS (CoreAudio) and of Android"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1127,
-   "t": "A script asks for its capabilities in its first lines, and the program asks the user"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1119,
-   "t": "zig build stops with a general protection fault in CI, at random"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1104,
-   "t": "Windows: file mtime/atime with a time, file attributes, file readlink, and named time zones"
+   "repo": "ztk",
+   "n": 744,
+   "t": "Classic widgets: options that change no pixel in the modern theme"
   },
   {
    "repo": "ztk",
@@ -251,11 +238,6 @@
   },
   {
    "repo": "ztk",
-   "n": 680,
-   "t": "ztk::game: should a game pause when its desktop window is hidden?"
-  },
-  {
-   "repo": "ztk",
    "n": 660,
    "t": "A callback at each display frame, for a script that draws from a clock"
   },
@@ -275,15 +257,15 @@
   "at": "2026-12-02T18:55:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T19:24:24Z",
+  "updated": "2026-12-02T19:40:40Z",
   "counts": {
-  "merged": 75,
+  "merged": 80,
   "merged_by_repo": {
-   "ztcl": 26,
+   "ztcl": 29,
    "ztk": 33,
-   "hangar-floor": 16
+   "hangar-floor": 18
   },
-  "issues_open": 21,
+  "issues_open": 13,
   "issues_closed": 28
  },
   "burn": {
@@ -293,240 +275,211 @@
   "samples": [
    {
     "t": "2026-12-02T05:00:00Z",
-    "open": 25,
+    "open": 15,
     "closed": 7,
     "merged": 0
    },
    {
     "t": "2026-12-02T05:30:00Z",
-    "open": 26,
+    "open": 16,
     "closed": 7,
     "merged": 3
    },
    {
     "t": "2026-12-02T06:00:00Z",
-    "open": 27,
+    "open": 17,
     "closed": 7,
     "merged": 3
    },
    {
     "t": "2026-12-02T06:30:00Z",
-    "open": 27,
+    "open": 17,
     "closed": 7,
     "merged": 3
    },
    {
     "t": "2026-12-02T07:00:00Z",
-    "open": 27,
+    "open": 17,
     "closed": 7,
     "merged": 3
    },
    {
     "t": "2026-12-02T07:30:00Z",
-    "open": 27,
+    "open": 17,
     "closed": 7,
     "merged": 6
    },
    {
     "t": "2026-12-02T08:00:00Z",
-    "open": 26,
+    "open": 16,
     "closed": 8,
     "merged": 11
    },
    {
     "t": "2026-12-02T08:30:00Z",
-    "open": 27,
+    "open": 17,
     "closed": 8,
     "merged": 14
    },
    {
     "t": "2026-12-02T09:00:00Z",
-    "open": 22,
+    "open": 12,
     "closed": 14,
     "merged": 23
    },
    {
     "t": "2026-12-02T09:30:00Z",
-    "open": 22,
+    "open": 12,
     "closed": 14,
     "merged": 24
    },
    {
     "t": "2026-12-02T10:00:00Z",
-    "open": 21,
+    "open": 11,
     "closed": 15,
     "merged": 26
    },
    {
     "t": "2026-12-02T10:30:00Z",
-    "open": 21,
+    "open": 11,
     "closed": 15,
     "merged": 26
    },
    {
     "t": "2026-12-02T11:00:00Z",
-    "open": 21,
+    "open": 11,
     "closed": 15,
     "merged": 26
    },
    {
     "t": "2026-12-02T11:30:00Z",
-    "open": 20,
+    "open": 10,
     "closed": 17,
     "merged": 31
    },
    {
     "t": "2026-12-02T12:00:00Z",
-    "open": 23,
+    "open": 12,
     "closed": 18,
     "merged": 32
    },
    {
     "t": "2026-12-02T12:30:00Z",
-    "open": 24,
+    "open": 13,
     "closed": 18,
     "merged": 32
    },
    {
     "t": "2026-12-02T13:00:00Z",
-    "open": 22,
+    "open": 11,
     "closed": 20,
     "merged": 35
    },
    {
     "t": "2026-12-02T13:30:00Z",
-    "open": 22,
+    "open": 11,
     "closed": 20,
     "merged": 35
    },
    {
     "t": "2026-12-02T14:00:00Z",
-    "open": 19,
+    "open": 8,
     "closed": 23,
     "merged": 40
    },
    {
     "t": "2026-12-02T14:30:00Z",
-    "open": 19,
+    "open": 8,
     "closed": 23,
     "merged": 40
    },
    {
     "t": "2026-12-02T15:00:00Z",
-    "open": 21,
+    "open": 10,
     "closed": 23,
     "merged": 41
    },
    {
     "t": "2026-12-02T15:30:00Z",
-    "open": 21,
+    "open": 10,
     "closed": 23,
     "merged": 46
    },
    {
     "t": "2026-12-02T16:00:00Z",
-    "open": 19,
+    "open": 8,
     "closed": 26,
     "merged": 51
    },
    {
     "t": "2026-12-02T16:30:00Z",
-    "open": 19,
+    "open": 8,
     "closed": 26,
     "merged": 52
    },
    {
     "t": "2026-12-02T17:00:00Z",
-    "open": 18,
+    "open": 7,
     "closed": 27,
     "merged": 54
    },
    {
     "t": "2026-12-02T17:30:00Z",
-    "open": 18,
+    "open": 7,
     "closed": 27,
     "merged": 61
    },
    {
     "t": "2026-12-02T18:00:00Z",
-    "open": 19,
+    "open": 8,
     "closed": 28,
     "merged": 68
    },
    {
     "t": "2026-12-02T18:30:00Z",
-    "open": 20,
+    "open": 9,
     "closed": 28,
     "merged": 69
    },
    {
     "t": "2026-12-02T19:00:00Z",
-    "open": 20,
+    "open": 9,
     "closed": 28,
     "merged": 69
    },
    {
-    "t": "2026-12-02T19:24:24Z",
-    "open": 21,
+    "t": "2026-12-02T19:30:00Z",
+    "open": 10,
     "closed": 28,
     "merged": 75
+   },
+   {
+    "t": "2026-12-02T19:40:39Z",
+    "open": 13,
+    "closed": 28,
+    "merged": 80
    }
   ],
   "candidates": [
+   {
+    "repo": "ztcl",
+    "n": 1224,
+    "t": "`puts stderr` of the runner writes to stdout (file descriptor 1), not to stderr"
+   },
    {
     "repo": "ztcl",
     "n": 1221,
     "t": "exec -ignorestderr drops the stderr text of the program, where tclsh passes it through"
    },
    {
-    "repo": "ztcl",
-    "n": 1198,
-    "t": "Design: ztcl::markdown, a fast Markdown reader, and Flight Manual, the docs site generator in ztcl"
+    "repo": "ztk",
+    "n": 750,
+    "t": "`puts stderr` in ztk writes to stdout (file descriptor 1), not to stderr"
    },
    {
-    "repo": "ztcl",
-    "n": 1177,
-    "t": "The scheduled CI run fails each night: two clock tests on the CI machine, and one Tcl 9 test on the Intel Mac"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1170,
-    "t": "tools/suite-run.sh runs its two passes at one time, and the http tests fail"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1165,
-    "t": "ztcl lsp: a language server in the default build"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1142,
-    "t": "Audio engine, stage 5: the sound devices of Windows (WASAPI), Linux (PipeWire, ALSA), and the web (AudioWorklet)"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1141,
-    "t": "Audio engine, stage 4: interruptions, routes, background sound and its bundle keys, Now Playing"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1140,
-    "t": "Audio engine, stage 3: the sound devices of iOS and macOS (CoreAudio) and of Android"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1127,
-    "t": "A script asks for its capabilities in its first lines, and the program asks the user"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1119,
-    "t": "zig build stops with a general protection fault in CI, at random"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1104,
-    "t": "Windows: file mtime/atime with a time, file attributes, file readlink, and named time zones"
+    "repo": "ztk",
+    "n": 744,
+    "t": "Classic widgets: options that change no pixel in the modern theme"
    },
    {
     "repo": "ztk",
@@ -545,11 +498,6 @@
    },
    {
     "repo": "ztk",
-    "n": 714,
-    "t": "The site check fails at random on a picture of the spreadsheet demo"
-   },
-   {
-    "repo": "ztk",
     "n": 689,
     "t": "Web build: a moved item draws the whole scene again, and filled shapes cost CPU at each frame"
    },
@@ -562,11 +510,6 @@
     "repo": "ztk",
     "n": 681,
     "t": "Three test scripts run only on Linux: cli.sh, apps.sh, and the desktop part of bundle-headless.sh"
-   },
-   {
-    "repo": "ztk",
-    "n": 680,
-    "t": "ztk::game: should a game pause when its desktop window is hidden?"
    },
    {
     "repo": "ztk",

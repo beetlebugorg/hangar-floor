@@ -269,12 +269,19 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
         # would reach above minTop. The card of the worker has the full text.
         if {$top >= $minTop || $chars <= 14} break
         # Before a cut, the line of the name goes: the color of the frame
-        # and the worker below say who speaks.
-        if {$mh > 0 && $kind eq "work"} {
+        # and the worker below say who speaks. The age of old data stays.
+        if {$mh > 0 && $kind eq "work" && ![regexp {^[^·]* ago$} $meta]} {
             $c delete $mid
-            set meta ""
-            set mh 0
             $c delete $id
+            if {[regexp {^(\S.*? ago)  ·  } $meta -> age]} {
+                set meta $age
+                set mid [$c create text [expr {$x0 + $pad}] 0 -anchor nw -width [expr {$w - 2 * $pad}] -text $meta -font FS -fill [fmix $ink $paper 0.45] -tags $tags]
+                lassign [$c bbox $mid] ma mb mc md
+                set mh [expr {$md - $mb + 1}]
+            } else {
+                set meta ""
+                set mh 0
+            }
             continue
         }
         $c delete $id
@@ -309,5 +316,39 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
     if {$meta ne ""} {
         $c raise $mid
         $c move $mid 0 [expr {$top + $pad + $th}]
+    }
+}
+
+# The helpers of a seat (build agents of its session): a small worker
+# for each, beside the seat at x, with a tag of its "now:" text above it.
+# A helper has no walk and no pose; a hover opens its card.
+proc fhelpers {c who x fy u} {
+    global FI P
+    set list [floor::model::helpers $::FLOOR $who]
+    if {![llength $list]} return
+    lassign [fwcolors $who] c1 csh chi leg
+    set lh [font metrics FX -linespace]
+    set k 0
+    foreach h $list {
+        set hx [expr {$x + (18 + 9 * $k) * $u}]
+        set tags [list helper helper$who-$k]
+        $c create oval [expr {$hx - 5 * $u}] [expr {$fy - 1.2 * $u}] [expr {$hx + 5 * $u}] [expr {$fy + 1.2 * $u}] -width 0 -fill [fmix $P(ground) $P(shade) 0.7] -tags $tags
+        fr $c [expr {$hx - 3 * $u}] [expr {$fy - 9 * $u}] [expr {$hx - 0.5 * $u}] $fy $leg $tags
+        fr $c [expr {$hx + 0.5 * $u}] [expr {$fy - 9 * $u}] [expr {$hx + 3 * $u}] $fy $leg $tags
+        fr $c [expr {$hx - 4 * $u}] [expr {$fy - 20 * $u}] [expr {$hx + 4 * $u}] [expr {$fy - 9 * $u}] $c1 $tags
+        fr $c [expr {$hx - 4 * $u}] [expr {$fy - 15 * $u}] [expr {$hx + 4 * $u}] [expr {$fy - 13.8 * $u}] $FI(gold) $tags
+        fr $c [expr {$hx - 3 * $u}] [expr {$fy - 26 * $u}] [expr {$hx + 3 * $u}] [expr {$fy - 20 * $u}] $FI(face) $tags
+        fr $c [expr {$hx - 1.6 * $u}] [expr {$fy - 24 * $u}] [expr {$hx - 0.6 * $u}] [expr {$fy - 23 * $u}] $FI(sil) $tags
+        fr $c [expr {$hx - 3.6 * $u}] [expr {$fy - 28.5 * $u}] [expr {$hx + 3.6 * $u}] [expr {$fy - 25.5 * $u}] $FI(gold) $tags
+        # The tag: the ref, else the text, in few letters.
+        set text [expr {[dict get $h repo] ne "" ? "[dict get $h repo] [dict get $h n]" : [fshort [plain [dict get $h t]] 14]}]
+        set ty [expr {$fy - 30 * $u - $k * ($lh + 3)}]
+        set id [$c create text $hx $ty -anchor s -text $text -font FX -fill $FI(paperink) -tags $tags]
+        lassign [$c bbox $id] a b r d
+        set paper [fmix $FI(paper) $P(mach) 0.08]
+        fr $c [expr {$a - 3}] [expr {$b - 1}] [expr {$r + 3}] [expr {$d + 1}] $paper $tags
+        $c raise $id
+        fhoverbind $c helper$who-$k helper $who-$k
+        incr k
     }
 }

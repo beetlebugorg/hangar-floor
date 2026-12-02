@@ -6,8 +6,13 @@
 #
 # It checks the header of SKILL.md, each JSON file, each link between the
 # Markdown files, the files that the status page loads, that each tool is
-# a Tcl script, and that no file holds a local path or an address of a
-# person. The rules are in lib/skill.tcl; this script reads the files.
+# a Tcl script, that no file holds a local path or an address of a
+# person, and that the work of a seat on the floor and in the queue of
+# the plan name the same issue or PR (in each JSON file with the keys
+# main and floor). Give the two files of the data of a live floor to
+# check them too:
+#
+#   ztcl --allow file,channels --tclsh tools/check.tcl ?--main state/main.json --floor state/floor.json? The rules are in lib/skill.tcl; this script reads the files.
 
 package require ztcl::json
 set root [file dirname [file dirname [file normalize [info script]]]]
@@ -49,6 +54,9 @@ foreach path [walk $root] {
     }
     set body [slurp $path]
     if {$ext eq ".json" && ![ztcl::json valid $body]} { lappend faults "$rel: not valid JSON" }
+    if {$ext eq ".json" && [ztcl::json valid $body] && ![catch {ztcl::json parse -null "" $body} doc]} {
+        foreach f [hangar::skill::workMismatch $doc] { lappend faults "$rel: $f" }
+    }
     if {$ext eq ".md"} {
         foreach target [hangar::skill::links $body] {
             if {![file exists [file join [file dirname $path] $target]]} {
@@ -60,6 +68,16 @@ foreach path [walk $root] {
     if {$rel ni {lib/skill.tcl tests/skill.test}} {
         foreach f [hangar::skill::private $body] { lappend faults "$rel: $f" }
     }
+}
+# The data of a live floor: the work against the queue of the plan.
+set given [dict create]
+foreach {k v} $argv {
+    if {$k ni {--main --floor} || $v eq ""} { puts stderr "usage: check.tcl ?--main FILE --floor FILE?"; exit 2 }
+    if {![file exists $v] || ![ztcl::json valid [set body [slurp $v]]]} { lappend faults "$v: no file of valid JSON"; continue }
+    dict set given [string range $k 2 end] [ztcl::json parse -null "" $body]
+}
+if {[dict size $given] == 2} {
+    foreach f [hangar::skill::workMismatch $given] { lappend faults "the data: $f" }
 }
 # The status page: each file that it loads is there, and all from this host.
 foreach name {index.html river.tcl data.json ztk.js ztk.wasm webgpu.js README.md} {

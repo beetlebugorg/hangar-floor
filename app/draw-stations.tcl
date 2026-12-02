@@ -366,6 +366,7 @@ proc fpressat {c phase x0 w r f g list k main n} {
         }
         if {$main} {
             if {[fstatus L] eq "work"} { fworker $c L $lx $fy $u -1 }
+            fhelpers $c L $lx $fy $u
             set ::fdesk(L) [list [expr {$px + 30 * $m}] [expr {$fy - 7 * $m}]]
         }
     } else {

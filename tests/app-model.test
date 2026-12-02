@@ -117,3 +117,22 @@ test app-model-est-4 {the clock stops at the time of data that is more than one 
     list [floor::model::clock {now 9000 updated_s 7000}] [floor::model::clock {now 9000 updated_s 1000}] [floor::model::clock {now 9000}] \
         [dict get [floor::model::workEst [dict merge $f {now 99000 updated_s 3400}] W] text]
 } -result {9000 1000 9000 {40 min of 40 min}}
+
+test app-model-41-1 {the work of now: the floor first, the queue of the plan only when the floor has none} -body {
+    set q {{Windows session} {{next a} {now {Queue text}}} macOS {{now {Mac queue}}}}
+    set f {work {W {Floor text} M {} L {}}}
+    list [floor::model::nowText $f $q W Windows] [floor::model::nowText $f $q M macOS] [floor::model::nowText $f $q L Linux] [floor::model::nowText {} $q W Windows] [floor::model::nowText $f bad M macOS]
+} -result {{Floor text} {Mac queue} {} {Queue text} {}}
+
+test app-model-41-2 {the age of the data: none up to 20 minutes, then minutes, hours, and days} -body {
+    lmap d {0 1200 1260 7140 7200 172800} { floor::model::age [dict create now [expr {100000 + $d}] updated_s 100000] }
+} -result {{} {} {21 min ago} {119 min ago} {2 h ago} {2 days ago}}
+
+test app-model-41-3 {the age needs the time of the data} -body {
+    list [floor::model::age {now 99999}] [floor::model::age {now 99999 updated_s x}]
+} -result {{} {}}
+
+test app-model-41-4 {the helpers of a seat: a text or a ref, at most 3, bad entries go} -body {
+    set f {helpers {L {{t {Build the tool} repo lumen n 47} {t {} repo lumen n x} {t Docs} bad {t a} {t b}}}}
+    list [floor::model::helpers $f L] [floor::model::helpers $f W] [floor::model::helpers {helpers {L x}} L]
+} -result {{{t {Build the tool} repo lumen n 47} {t Docs repo {} n {}} {t a repo {} n {}}} {} {}}

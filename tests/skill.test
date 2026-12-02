@@ -24,3 +24,17 @@ test private-1 {a local path and an address of a person are faults} -body {
 test tool-1 {a tool in another language} -body {
     list [hangar::skill::tool tools/a.py] [hangar::skill::tool tools/a.SH] [hangar::skill::tool tools/a.tcl] [hangar::skill::tool README.md]
 } -result {1 1 0 0}
+
+test work-1 {the ref of a text: the first repo of the floor and a number} -body {
+    list [hangar::skill::ref "Font fallback (lumen 44)" {lumen lumen-web}] [hangar::skill::ref "lumen-web #17 and lumen 3" {lumen lumen-web}] [hangar::skill::ref "v0.4.0 of lumen" {lumen}] [hangar::skill::ref "other 5" {lumen}]
+} -result {{lumen 44} {lumen-web 17} {} {}}
+
+test work-2 {a seat whose floor work and queue name a different issue is a fault} -body {
+    set doc {main {repos {lumen x} seats {W Win} queue {{Win session} {{s next t {lumen 9}} {s now t {Paths (lumen 45)}}} {macOS session} {{s now t {Fonts (lumen 44)}}} Linux {{s now t {Gate}}}}} floor {work {W {t Paths repo lumen n 46} M {Fonts, lumen 44} L {lumen 40}}}}
+    hangar::skill::workMismatch $doc
+} -result {{the work of Win names lumen 46 on the floor and lumen 45 in the queue of the plan}}
+
+test work-3 {no queue, no floor work, or no ref on one side: no fault} -body {
+    list [hangar::skill::workMismatch {main {repos {lumen x}}}] [hangar::skill::workMismatch {floor {work {W {lumen 1}}}}] \
+        [hangar::skill::workMismatch {main {repos {lumen x} queue {Windows {{s now t Paths}}}} floor {work {W {lumen 1}}}}]
+} -result {{} {} {}}

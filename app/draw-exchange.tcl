@@ -314,6 +314,10 @@ proc fbubbleof {who kind text {meta ""} {fade 1.0}} {
             append meta "  ·  [dict get $est short]"
         }
         if {$text ne ""} { set text "now: $text" }
+        # Old data says its age first, so that a reader sees that the
+        # text may not be current.
+        set age [floor::model::age $::FLOOR]
+        if {$age ne ""} { set meta "$age  ·  $meta" }
     }
     # A talk bubble may be wider than the station, inside the canvas.
 

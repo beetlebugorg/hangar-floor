@@ -30,7 +30,7 @@
    "note": "1223 and 1228 in one tree (run started again)",
    "since": "2026-12-02T19:50:51Z",
    "checks": {
-    "done": 0,
+    "done": 6,
     "total": 41
    }
   },
@@ -60,9 +60,9 @@
    "n": 736
   },
   "W": {
-   "t": "Widget reference pages",
-   "repo": "ztk",
-   "n": 727
+   "t": "exec -ignorestderr keeps the stderr text",
+   "repo": "ztcl",
+   "n": 1221
   }
  },
   "prs": [
@@ -130,6 +130,14 @@
    "since": "2026-12-02T19:50:51Z"
   },
   {
+   "repo": "ztk",
+   "n": 764,
+   "who": "W",
+   "stage": "bench",
+   "t": "Widget reference: five entry pages",
+   "since": "2026-12-02T20:00:00Z"
+  },
+  {
    "repo": "ztcl",
    "n": 1217,
    "who": "M",
@@ -185,10 +193,10 @@
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "28 CLOSED, 8 OPEN"
+   "value": "28 CLOSED, 7 OPEN"
   }
  ],
-  "dock": 8,
+  "dock": 7,
   "issues": [
   {
    "repo": "ztcl",
@@ -202,18 +210,13 @@
   },
   {
    "repo": "ztk",
+   "n": 765,
+   "t": "A \"Why ztk?\" section of the site, with testing by an AI agent as its first chapter"
+  },
+  {
+   "repo": "ztk",
    "n": 750,
    "t": "`puts stderr` in ztk writes to stdout (file descriptor 1), not to stderr"
-  },
-  {
-   "repo": "ztk",
-   "n": 744,
-   "t": "Classic widgets: options that change no pixel in the modern theme"
-  },
-  {
-   "repo": "ztk",
-   "n": 741,
-   "t": "Check and radio buttons draw no -image"
   },
   {
    "repo": "ztk",
@@ -236,12 +239,12 @@
   "text": "Clear",
   "cloud": 0,
   "temp_f": 54,
-  "wind_mph": 7,
-  "wind_dir": 160,
-  "at": "2026-12-02T18:55:00+00:00",
+  "wind_mph": 6,
+  "wind_dir": 150,
+  "at": "2026-12-02T19:40:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T19:51:24Z",
+  "updated": "2026-12-02T20:05:09Z",
   "counts": {
   "merged": 80,
   "merged_by_repo": {
@@ -249,7 +252,7 @@
    "ztk": 33,
    "hangar-floor": 18
   },
-  "issues_open": 8,
+  "issues_open": 7,
   "issues_closed": 28
  },
   "burn": {
@@ -433,13 +436,19 @@
    },
    {
     "t": "2026-12-02T19:30:00Z",
-    "open": 5,
+    "open": 4,
     "closed": 28,
     "merged": 75
    },
    {
-    "t": "2026-12-02T19:51:24Z",
-    "open": 8,
+    "t": "2026-12-02T20:00:00Z",
+    "open": 6,
+    "closed": 28,
+    "merged": 80
+   },
+   {
+    "t": "2026-12-02T20:05:09Z",
+    "open": 7,
     "closed": 28,
     "merged": 80
    }
@@ -452,18 +461,8 @@
    },
    {
     "repo": "ztk",
-    "n": 750,
-    "t": "`puts stderr` in ztk writes to stdout (file descriptor 1), not to stderr"
-   },
-   {
-    "repo": "ztk",
-    "n": 744,
-    "t": "Classic widgets: options that change no pixel in the modern theme"
-   },
-   {
-    "repo": "ztk",
-    "n": 741,
-    "t": "Check and radio buttons draw no -image"
+    "n": 765,
+    "t": "A \"Why ztk?\" section of the site, with testing by an AI agent as its first chapter"
    },
    {
     "repo": "ztk",

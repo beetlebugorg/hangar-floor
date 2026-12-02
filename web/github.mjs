@@ -17,6 +17,13 @@
 // failed request, a bad file, or a bad tree keeps the last good data: the
 // source gives new data only when each file of the tree was read.
 //
+// With a token that may write the contents of the repository, the
+// answers and the messages of the owner go to the branch as commits
+// through the contents API (PUT /repos/OWNER/NAME/contents/PATH): an
+// answer changes the file of its question, and a message is a new file
+// of inbox/. canWrite asks GitHub one time; a refused write turns the
+// page read-only.
+//
 // The token is optional: a public repository needs none. A function gives
 // it at each request, so step A (a token that the reader gives) and step B
 // (a token of the sign-in) use this same code. The token goes only into
@@ -87,6 +94,7 @@ export class GitHubSource {
     this.waitUntil = 0;
     this.state = null;
     this.good = false;
+    this.paths = new Map();
   }
   url(path) {
     const [owner, name] = this.cfg.repo.split("/");
@@ -133,7 +141,7 @@ export class GitHubSource {
     for (const e of tree.tree) {
       if (!e || e.type !== "blob" || typeof e.path !== "string" || typeof e.sha !== "string" || !/^[0-9a-f]{40,64}$/.test(e.sha)) continue;
       const place = ghPlace(e.path, this.cfg.folder);
-      if (place) want.push([place, e.sha, e.size]);
+      if (place) want.push([place, e.sha, e.size, e.path]);
     }
     if (want.length > 500) { this.say("The branch has more than 500 documents; the page reads none."); return false; }
     const files = [];
@@ -158,8 +166,69 @@ export class GitHubSource {
     for (const k of [...this.blobs.keys()]) if (!live.has(k)) this.blobs.delete(k);
     this.etag = r.headers.get("etag") || "";
     this.good = true;
+    this.paths = new Map(want.map(w => [w[0].join("/"), { path: w[3], sha: w[1] }]));
     this.say(tree.truncated ? "The tree of the branch is too large; some documents are missing." : "");
     this.onData(d);
     return true;
+  }
+
+  // 1 when the token may write: GitHub gives permissions.push for the
+  // repository. The rights of a fine-grained token can be fewer than
+  // those of its user (to verify), so a refused write also turns the
+  // page read-only.
+  async canWrite() {
+    if (!this.headers("x", "").Authorization) return false;
+    try {
+      const r = await this.fetch(this.url(""), { headers: this.headers("application/vnd.github+json", ""), cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!r.ok) return false;
+      const j = await r.json();
+      return !!(j && j.permissions && j.permissions.push === true);
+    } catch (_) { return false; }
+  }
+  // Writes one document as a commit on the branch. sha is the blob of the
+  // file now, or "" for a new file. Gives "" when it worked, else the
+  // reason.
+  async putDoc(path, doc, sha, message) {
+    const bytes = new TextEncoder().encode(JSON.stringify(doc, null, 2) + "\n");
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    const body = { message, content: btoa(bin), branch: this.cfg.branch };
+    if (sha) body.sha = sha;
+    let r;
+    try {
+      r = await this.fetch(this.url("/contents/" + path.split("/").map(encodeURIComponent).join("/")), { method: "PUT", headers: { ...this.headers("application/vnd.github+json", ""), "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "omit", referrerPolicy: "no-referrer" });
+    } catch (_) { return "GitHub cannot be reached; nothing was saved."; }
+    if (r.ok) return "";
+    if (r.status === 409 || r.status === 422) return "conflict";
+    if (r.status === 401 || r.status === 403 || r.status === 404) return "denied";
+    return "GitHub answered " + r.status + "; nothing was saved.";
+  }
+  // The answer of the owner to question id: its file gets "answer" and
+  // "answeredAt". A conflict reads the branch again and tries one more
+  // time. Gives "" when it worked, "denied" when the token may not write,
+  // or the reason.
+  async answer(id, text, at) {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return "a bad question id";
+    for (let k = 0; k < 2; k++) {
+      const p = this.paths.get("questions/" + id);
+      if (!p) return "the question " + id + " is not on the branch";
+      const doc = this.blobs.get(p.sha);
+      const next = { ...(doc && typeof doc === "object" ? doc : {}), answer: String(text).slice(0, 2000), answeredAt: at };
+      delete next.id;
+      const res = await this.putDoc(p.path, next, p.sha, "Answer the question " + id);
+      if (res !== "conflict") { if (!res) await this.poll(); return res; }
+      this.etag = "";
+      await this.poll();
+    }
+    return "the question changed on the branch; try again";
+  }
+  // A message of the owner to the coordinator: a new file of inbox/.
+  async message(text, at, id) {
+    const name = id || "m" + Date.parse(at).toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(name)) return "a bad message id";
+    const path = (this.cfg.folder ? this.cfg.folder + "/" : "") + "inbox/" + name + ".json";
+    const res = await this.putDoc(path, { text: String(text).slice(0, 4000), at, from: "owner", reply: "" }, "", "Add a message of the owner");
+    if (!res) await this.poll();
+    return res === "conflict" ? "a message with that name exists; try again" : res;
   }
 }

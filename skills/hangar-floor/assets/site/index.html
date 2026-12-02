@@ -18,10 +18,26 @@ body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple
 /* One line about the data source when its data is old, such as a failed poll of GitHub. */
 #src { position: fixed; right: 8px; bottom: 6px; max-width: min(520px, 90vw); font: 12px system-ui, sans-serif; color: var(--soft); padding: 2px 6px; pointer-events: none; }
 #src:empty { display: none; }
+/* The token of a private GitHub repository (web/ghtoken.mjs): a small button and a panel over the app. */
+#ghbtn { position: fixed; left: 8px; bottom: 6px; font: 12px system-ui, sans-serif; color: var(--fg); background: var(--bg); border: 1px solid currentColor; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+#ghbox { position: fixed; left: 8px; bottom: 34px; width: min(440px, calc(100vw - 16px)); font: 14px/1.45 system-ui, sans-serif; color: var(--fg); background: var(--bg); border: 1px solid var(--soft); border-radius: 6px; padding: 12px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+#ghbox p { margin: 0 0 8px; }
+#ghbox input { width: 100%; box-sizing: border-box; font: 13px ui-monospace, monospace; padding: 4px 6px; margin: 4px 0 8px; }
+#ghbox button { font: 13px system-ui, sans-serif; margin-right: 6px; }
+#ghbox [data-msg] { color: var(--soft); font-size: 13px; }
+#ghbtn[hidden], #ghbox[hidden] { display: none; }
 </style>
 <div id="frame"><div id="stage"></div></div>
 <div id="note">Loading.</div>
 <div id="src" role="status"></div>
+<button id="ghbtn" type="button" hidden aria-expanded="false" aria-controls="ghbox">GitHub token</button>
+<div id="ghbox" hidden role="dialog" aria-label="A GitHub token for a private repository">
+<p>A private repository needs a token. Make a fine-grained token on <a data-make target="_blank" rel="noopener noreferrer">GitHub</a> for the one repository <b data-repo></b>, with the right Contents: read-only to read, or read and write to answer from this page.</p>
+<p>This browser keeps the token on this device only, and sends it only to api.github.com.</p>
+<label>Token <input type="password" autocomplete="off" spellcheck="false"></label>
+<button type="button" data-save>Save</button><button type="button" data-forget>Forget</button><button type="button" data-close>Close</button>
+<p data-msg role="status"></p>
+</div>
 <script type="module">
 // ---- web/sun.mjs ----
 // SPDX-License-Identifier: MIT
@@ -329,6 +345,13 @@ function floorURL(req) {
 // failed request, a bad file, or a bad tree keeps the last good data: the
 // source gives new data only when each file of the tree was read.
 //
+// With a token that may write the contents of the repository, the
+// answers and the messages of the owner go to the branch as commits
+// through the contents API (PUT /repos/OWNER/NAME/contents/PATH): an
+// answer changes the file of its question, and a message is a new file
+// of inbox/. canWrite asks GitHub one time; a refused write turns the
+// page read-only.
+//
 // The token is optional: a public repository needs none. A function gives
 // it at each request, so step A (a token that the reader gives) and step B
 // (a token of the sign-in) use this same code. The token goes only into
@@ -399,6 +422,7 @@ class GitHubSource {
     this.waitUntil = 0;
     this.state = null;
     this.good = false;
+    this.paths = new Map();
   }
   url(path) {
     const [owner, name] = this.cfg.repo.split("/");
@@ -445,7 +469,7 @@ class GitHubSource {
     for (const e of tree.tree) {
       if (!e || e.type !== "blob" || typeof e.path !== "string" || typeof e.sha !== "string" || !/^[0-9a-f]{40,64}$/.test(e.sha)) continue;
       const place = ghPlace(e.path, this.cfg.folder);
-      if (place) want.push([place, e.sha, e.size]);
+      if (place) want.push([place, e.sha, e.size, e.path]);
     }
     if (want.length > 500) { this.say("The branch has more than 500 documents; the page reads none."); return false; }
     const files = [];
@@ -470,10 +494,134 @@ class GitHubSource {
     for (const k of [...this.blobs.keys()]) if (!live.has(k)) this.blobs.delete(k);
     this.etag = r.headers.get("etag") || "";
     this.good = true;
+    this.paths = new Map(want.map(w => [w[0].join("/"), { path: w[3], sha: w[1] }]));
     this.say(tree.truncated ? "The tree of the branch is too large; some documents are missing." : "");
     this.onData(d);
     return true;
   }
+
+  // 1 when the token may write: GitHub gives permissions.push for the
+  // repository. The rights of a fine-grained token can be fewer than
+  // those of its user (to verify), so a refused write also turns the
+  // page read-only.
+  async canWrite() {
+    if (!this.headers("x", "").Authorization) return false;
+    try {
+      const r = await this.fetch(this.url(""), { headers: this.headers("application/vnd.github+json", ""), cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!r.ok) return false;
+      const j = await r.json();
+      return !!(j && j.permissions && j.permissions.push === true);
+    } catch (_) { return false; }
+  }
+  // Writes one document as a commit on the branch. sha is the blob of the
+  // file now, or "" for a new file. Gives "" when it worked, else the
+  // reason.
+  async putDoc(path, doc, sha, message) {
+    const bytes = new TextEncoder().encode(JSON.stringify(doc, null, 2) + "\n");
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    const body = { message, content: btoa(bin), branch: this.cfg.branch };
+    if (sha) body.sha = sha;
+    let r;
+    try {
+      r = await this.fetch(this.url("/contents/" + path.split("/").map(encodeURIComponent).join("/")), { method: "PUT", headers: { ...this.headers("application/vnd.github+json", ""), "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "omit", referrerPolicy: "no-referrer" });
+    } catch (_) { return "GitHub cannot be reached; nothing was saved."; }
+    if (r.ok) return "";
+    if (r.status === 409 || r.status === 422) return "conflict";
+    if (r.status === 401 || r.status === 403 || r.status === 404) return "denied";
+    return "GitHub answered " + r.status + "; nothing was saved.";
+  }
+  // The answer of the owner to question id: its file gets "answer" and
+  // "answeredAt". A conflict reads the branch again and tries one more
+  // time. Gives "" when it worked, "denied" when the token may not write,
+  // or the reason.
+  async answer(id, text, at) {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return "a bad question id";
+    for (let k = 0; k < 2; k++) {
+      const p = this.paths.get("questions/" + id);
+      if (!p) return "the question " + id + " is not on the branch";
+      const doc = this.blobs.get(p.sha);
+      const next = { ...(doc && typeof doc === "object" ? doc : {}), answer: String(text).slice(0, 2000), answeredAt: at };
+      delete next.id;
+      const res = await this.putDoc(p.path, next, p.sha, "Answer the question " + id);
+      if (res !== "conflict") { if (!res) await this.poll(); return res; }
+      this.etag = "";
+      await this.poll();
+    }
+    return "the question changed on the branch; try again";
+  }
+  // A message of the owner to the coordinator: a new file of inbox/.
+  async message(text, at, id) {
+    const name = id || "m" + Date.parse(at).toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(name)) return "a bad message id";
+    const path = (this.cfg.folder ? this.cfg.folder + "/" : "") + "inbox/" + name + ".json";
+    const res = await this.putDoc(path, { text: String(text).slice(0, 4000), at, from: "owner", reply: "" }, "", "Add a message of the owner");
+    if (!res) await this.poll();
+    return res === "conflict" ? "a message with that name exists; try again" : res;
+  }
+}
+// ---- web/ghtoken.mjs ----
+// SPDX-License-Identifier: MIT
+//
+// The token of the reader for a private repository (step A of the data
+// source "GitHub branch"): a fine-grained personal access token that the
+// reader makes on GitHub and gives to this page. The page keeps it in the
+// storage of the browser (localStorage) on this device only, under a key
+// for the one repository, and gives it to web/github.mjs, which sends it
+// only in the header Authorization of a request to api.github.com. The
+// token is never in a URL, in a log line, or in the data of the app. The
+// control "Forget" removes it.
+//
+// The panel is plain HTML of the page (#ghbox), outside the ztk app, and
+// the page script wires it: no inline handler, so the content security
+// policy needs no 'unsafe-inline'.
+
+// A token of the forms of GitHub: a fine-grained token (github_pat_...),
+// a classic token (ghp_...), or a token of a GitHub App for a user
+// (ghu_...) from the sign-in of step B (to verify).
+const ghTokenOK = t => typeof t === "string" && /^(?:github_pat_[A-Za-z0-9_]{20,255}|gh[pu]_[A-Za-z0-9]{20,255})$/.test(t);
+
+// The store of the token of one repository. storage is localStorage, or
+// null when the browser has none; each call catches its errors.
+function ghTokenStore(storage, repo) {
+  const key = "floor-gh-token:" + repo;
+  return {
+    get() { try { const t = storage ? storage.getItem(key) || "" : ""; return ghTokenOK(t) ? t : ""; } catch (_) { return ""; } },
+    set(t) { t = String(t || "").trim(); if (!ghTokenOK(t)) return false; try { storage.setItem(key, t); return true; } catch (_) { return false; } },
+    forget() { try { storage && storage.removeItem(key); } catch (_) {} },
+  };
+}
+
+// The address of the page of GitHub that makes a fine-grained token. The
+// reader picks the one repository and the right "Contents": read-only to
+// read, or read and write to answer from the page (to verify).
+const GH_TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new";
+
+// Wires the panel #ghbox and its button #ghbtn: Save keeps a token, Forget
+// removes it, and each change calls onChange("save" or "forget"). The
+// field is a password field with no autocomplete, and it is empty after
+// each save.
+function ghTokenPanel(doc, store, repo, onChange) {
+  const btn = doc.getElementById("ghbtn"), box = doc.getElementById("ghbox");
+  if (!btn || !box) return { show() {} };
+  const field = box.querySelector("input"), msg = box.querySelector("[data-msg]");
+  const repoName = box.querySelector("[data-repo]");
+  if (repoName) repoName.textContent = repo;
+  const link = box.querySelector("a[data-make]");
+  if (link) link.href = GH_TOKEN_PAGE;
+  const state = () => { msg.textContent = store.get() ? "A token for " + repo + " is kept in this browser." : "No token is kept."; };
+  const show = open => { box.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) { state(); field.focus(); } };
+  btn.hidden = false;
+  btn.addEventListener("click", () => show(box.hidden));
+  box.querySelector("[data-save]").addEventListener("click", () => {
+    const ok = store.set(field.value);
+    field.value = "";
+    msg.textContent = ok ? "Kept. The page reads " + repo + " with it." : "That is not a GitHub token.";
+    if (ok) onChange("save");
+  });
+  box.querySelector("[data-forget]").addEventListener("click", () => { store.forget(); field.value = ""; state(); onChange("forget"); });
+  box.querySelector("[data-close]").addEventListener("click", () => show(false));
+  return { show };
 }
 // ---- web/music.mjs ----
 // SPDX-License-Identifier: MIT
@@ -1284,6 +1432,8 @@ note.textContent = "Loading " + HOME_TITLE + ".";
 const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
 let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
 const GH = ghConfig(HOME);
+// The GitHub source, and 1 when its token may write the answers.
+let ghSrc = null, ghWrite = false, ghToken = () => "";
 const srcLine = document.getElementById("src");
 
 // The mood of the music and of the ambience follows the floor.
@@ -1296,7 +1446,20 @@ function onLog(text) {
     let req; try { req = JSON.parse(line.slice(2)); } catch (_) { continue; }
     if (soundRequest(req)) continue;
     if (req.op === "open") { const url = floorURL(req); if (url) openURL(url, app); continue; }
-    if (!db) continue;
+    if (!db) {
+      // With a token that may write, an answer and a message are commits.
+      if (!ghSrc || !ghWrite) continue;
+      const at = new Date().toISOString();
+      const done = res => {
+        if (!res) return;
+        if (res === "denied") { ghWrite = false; later(); }
+        const line = document.getElementById("src");
+        if (line) line.textContent = res === "denied" ? "GitHub refused the write: the page is read-only now." : res;
+      };
+      if (req.op === "answer" && /^[A-Za-z0-9_-]{1,80}$/.test(req.id || "")) ghSrc.answer(req.id, String(req.text), at).then(done);
+      else if (req.op === "say") ghSrc.message(String(req.text), at).then(done);
+      continue;
+    }
     const at = new Date().toISOString();
     if (req.op === "answer" && /^[A-Za-z0-9_-]{1,80}$/.test(req.id || "")) db.doc("questions/" + req.id).update({ answer: String(req.text).slice(0, 2000), answeredAt: at }).catch(e => console.warn("answer not saved", e));
     else if (req.op === "say") db.collection("inbox").add({ text: String(req.text).slice(0, 4000), at, from: "owner", reply: "" }).catch(e => console.warn("message not saved", e));
@@ -1309,7 +1472,7 @@ async function apply() {
   if (!S.main || tcl == null) return;
   let data;
   try {
-    const out = mainTcl(S, { home: HOME, homeTitle: HOME_TITLE, store: !!db, roText: !db && GH ? "This page reads the GitHub branch " + GH.branch + " of " + GH.repo + " and is read-only. Answers and messages work in the Claude artifact." : "" });
+    const out = mainTcl(S, { home: HOME, homeTitle: HOME_TITLE, store: !!db || ghWrite, roText: !db && GH ? "This page reads the GitHub branch " + GH.branch + " of " + GH.repo + " and is read-only. " + (ghToken() ? "The token cannot write the repository: answer in chat." : "To answer here, keep a token with write access (the button GitHub token).") : "" });
     document.title = out.title;
     data = out.tcl;
   } catch (e) { console.warn("the data was not read", e); return; }
@@ -1369,11 +1532,27 @@ if (db) {
 } else if (GH) {
   // The documents of a GitHub branch, polled with the ETag of its tree. A
   // failed poll keeps the last good data and says why in #src.
-  const src = new GitHubSource(GH, {
+  // A private repository: the token of the reader (web/ghtoken.mjs).
+  let storage = null;
+  try { storage = window.localStorage; } catch (_) {}
+  const tokens = ghTokenStore(storage, GH.repo);
+  ghToken = () => tokens.get();
+  let panel = { show() {} };
+  const src = ghSrc = new GitHubSource(GH, {
     fetch: (u, o) => fetch(u, o),
+    token: ghToken,
     onData: d => { const x = stateOf(d); if (!x) return; Object.assign(S, x); clearTimeout(wait); later(); },
-    onState: t => { if (srcLine) srcLine.textContent = t; },
+    onState: t => { if (srcLine) srcLine.textContent = t; if (/needs a token|cannot read|did not accept/.test(t)) panel.show(true); },
   });
+  panel = ghTokenPanel(document, tokens, GH.repo, async kind => {
+    // Forget: a new start, so no data of the private repository stays in memory.
+    if (kind === "forget") { location.reload(); return; }
+    src.etag = "";
+    ghWrite = await src.canWrite();
+    await src.poll();
+    later();
+  });
+  ghWrite = await src.canWrite();
   await src.poll();
   setInterval(() => src.poll(), GH.poll * 1000);
 } else {

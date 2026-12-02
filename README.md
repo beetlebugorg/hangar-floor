@@ -90,7 +90,7 @@ app/                  the status page app
                       pure modules: no Tk and no clock; they take the time, the seed, and the size as arguments
   draw-*.tcl, tabs-*.tcl, motion*.tcl, sound.tcl, ...
                       the files that draw with Tk and use the pure modules
-web/                  the page: the shells (page.html, share.html) and the JavaScript modules (sun, data, github, music, sound, page)
+web/                  the page: the shells (page.html, share.html) and the JavaScript modules (sun, data, github, ghtoken, music, sound, page)
 tests/                the tests of lib/ and of the pure modules of app/ (app-*.test); they run with no capability
 tests/web/            the tests of the JavaScript modules, for node with no dependency (fake-audio.mjs is a fake Web Audio for them), and runs of assets/tokens.tcl and assets/data.tcl (on local git repositories) with ztcl
 skills/hangar-floor/  the skill as Claude Code reads it: SKILL.md, references/, assets/

@@ -79,6 +79,19 @@ try {
   r = tool(work, "push", "--folder", "", "--message", "Ask one question");
   check("a push after a change of the remote keeps that change", r.code === 0 && git(remote, "rev-list", "--count", "hangar-floor-data") === "4" && git(remote, "ls-tree", "-r", "--name-only", "hangar-floor-data").includes("state/plan.json") && git(remote, "log", "-1", "--format=%s", "hangar-floor-data") === "Ask one question", r);
 
+  // An answer of the owner on the branch stays when the coordinator writes the question again.
+  const own = join(top, "own");
+  git(top, "clone", "-q", "-b", "hangar-floor-data", remote, own);
+  git(own, "config", "user.name", "Owner");
+  git(own, "config", "user.email", "owner@example.invalid");
+  writeFileSync(join(own, "questions", "q1.json"), JSON.stringify({ title: "Lumen", answer: "yes", answeredAt: "2026-12-02T12:00:00Z" }) + "\n");
+  git(own, "commit", "-q", "-am", "Answer the question q1");
+  git(own, "push", "-q", "origin", "hangar-floor-data");
+  tool(work, "put", "questions/q1", join(docs, "main.json"));
+  tool(work, "put", "state/floor", join(docs, "river.json"));
+  r = tool(work, "push");
+  check("a push keeps the answer of the owner in its question", r.code === 0 && /kept the answer of the owner in questions\/q1.json/.test(r.out) && git(remote, "show", "hangar-floor-data:questions/q1.json").includes('"answer":"yes"') && git(remote, "show", "hangar-floor-data:state/floor.json").includes('"merge"'), r);
+
   // A folder of the branch.
   tool(work, "put", "state/main", join(docs, "main.json"));
   r = tool(work, "push", "--branch", "data2", "--folder", "floor/x");

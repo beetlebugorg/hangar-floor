@@ -29,7 +29,8 @@
 #         work, the gates in progress, the crates sent back, the queue).
 #         It keeps a tick.json that is there; --force replaces it. Check
 #         config.milestone after it: it is the name of the release.
-# --gh    the gh program to run (default: gh). The tests give a fake.
+# --gh    the gh program to run (default: config.gh, else gh). The tests
+#         give a fake. --check and --dry also read GitHub with it.
 # --now   the time of now as a UTC stamp (default: the clock).
 #
 # From GitHub (with gh and its login): the open PRs and the PRs merged
@@ -89,7 +90,7 @@ proc readJson {path} {
     return $v
 }
 
-set o [dict create file tick.json check 0 dry 0 print-patch 0 init 0 force 0 main state/main.json floor state/floor.json gh gh now "" patch-skip {}]
+set o [dict create file tick.json check 0 dry 0 print-patch 0 init 0 force 0 main state/main.json floor state/floor.json gh "" now "" patch-skip {}]
 set args $argv
 while {[llength $args]} {
     set args [lassign $args k]
@@ -127,11 +128,22 @@ if {[dict get $o init]} {
     if {[dict get $shift start] eq "" && [dict get $shift work_end] ne ""} { dict set shift start 09:00 }
     set t [hangar::tick::init $main $floor $shift [dict create floor [dict get $o floor] main [dict get $o main]]]
     spit $out "[${J}::pretty $t]\n"
-    puts "wrote $out; check config.milestone ([${J}::plain [${J}::get $t config milestone]]) and add the history, the authors, and the logs of the gates"
+    puts "wrote $out. Check it before the first update:"
+    puts "- config.milestone is [${J}::plain [${J}::get $t config milestone]] (the release of the floor): give the title of the milestone of today."
+    foreach {who st} [lindex [${J}::get $t status] 1] {
+        if {[${J}::plain $st] eq "work" && [${J}::get $t work $who] eq ""} { puts "- work.$who is missing: give the item of seat $who, such as \{\"t\": \"Gate of two PRs\"\}." }
+    }
+    foreach g [lindex [${J}::get $t gates] 1] { puts "- gates: give the log of the gate [${J}::plain [${J}::get $g id]] (a file or a glob pattern), or leave it empty." }
+    if {[llength [lindex [${J}::get $t gates] 1]]} { puts "- gates: the start and the note of each gate come from the old floor; change them when the gate runs again." }
+    puts "- config.history (older milestones) and config.authors (GitHub login to seat) are optional. When all sessions use one GitHub login, give the seat of a PR in who (\"repo/n\": seat) when the work does not name it."
+    puts "Then run the update, and the check: tick.tcl --check."
     exit 0
 }
 if {![file exists [dict get $o file]]} { fail "no [dict get $o file]; see references/data-shapes.md, \"tick.json\"" }
 set tick [readJson [dict get $o file]]
+# The gh program: --gh, else config.gh, else gh.
+if {$GH eq ""} { set GH [${J}::plain [${J}::get $tick config gh]] }
+if {$GH eq ""} { set GH gh }
 set cfg [${J}::get $tick config]
 set repos [dict create]
 foreach {short full} [lindex [${J}::get $cfg repos] 1] {

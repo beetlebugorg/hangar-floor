@@ -160,10 +160,11 @@ The file of the coordinator for `assets/tick.tcl`. The tool makes the rest of th
 |---|---|
 | `config.repos` | The short name of each repo of the floor, and its `OWNER/NAME`. |
 | `config.milestone`, `config.history` | The milestone of the day, and older milestones for the correction factor. |
-| `config.tz`, `config.shift` | The zone of the day, and the times of the shift (`HH:MM`) for `shift` and `burn`. |
+| `config.tz`, `config.shift` | The zone of the day, and the times of the shift (`HH:MM` in that zone) for `shift` and `burn`. The floor has the times in UTC: 22:00 in Europe/Berlin in winter is `21:00:00Z`. |
 | `config.seats` | The sessions that work on the milestone (`burn.seats`). |
 | `config.authors` | The seat of a GitHub login. A crate takes the seat whose `work` names the PR or an issue it closes, else the seat of its author, else `L`. |
-| `config.patterns` | Regular expressions for a line of a gate log: `done` (a check done), `failed` (a failed check; its first group is the name), and `end` (optional: the last line of a run; with no failed check the lamp is green). A gate can have its own `patterns`. |
+| `config.gh` | Optional: the `gh` program to run (default `gh`). `--gh` replaces it. Each run reads GitHub, also `--check` and `--dry`. |
+| `config.patterns` | Tcl regular expressions (`\M` is the end of a word) for a line of a gate log: `done` (a check done), `failed` (a failed check; its first group is the name), and `end` (optional: the last line of a run; with no failed check the lamp is green). A gate can have its own `patterns`. |
 | `config.weather_cmd` | Optional: a program and its arguments, as a list, that prints the `weather` object of the floor. When it fails, the floor keeps its weather. |
 | `config.stores` | `floor` and `main`: the JSON files to write (the keys that the tool does not make stay). `github.clone`: a clone of the repo; the floor goes to its data branch with `data.tcl` (public keys only). The plan never goes there. |
 | `work`, `status`, `release` | Copied to the floor. The work of a seat gets `est_min` and `start` from the `estimate:` line of its issue. |
@@ -172,7 +173,7 @@ The file of the coordinator for `assets/tick.tcl`. The tool makes the rest of th
 | `who` | The seat of a crate (`"repo/n": "W"`), when the work names neither the PR nor an issue it closes. With no entry, a crate keeps its seat of the floor before the update, then the seat of its author in `config.authors`, then `L`. Use it when all sessions use one GitHub login. |
 | `hide` | PRs that get no crate (`repo/n`), for an old PR or a draft that waits. |
 | `config.shipped` | The number of shipped crates on the floor: the newest merges of the day (default 12). The count of the day comes from `counts`. |
-| `queue` | The queue of the plan (`state/main.queue`). |
+| `queue` | The queue of the plan (`state/main.queue`). Its keys are the names of the sessions on the page, such as `Windows session`, not the seat letters. |
 
 ## river/<id>
 

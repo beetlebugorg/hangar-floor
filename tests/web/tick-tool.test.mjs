@@ -102,7 +102,7 @@ try {
   writeFileSync(join(dir, "state", "main.json"), JSON.stringify({ repos: { lumen: "acme/lumen" }, tz: "Europe/Berlin", queue: { W: [{ s: "now", t: "x" }] } }));
   const it = run("--init", "--file", ti, "--main", join(dir, "state", "main.json"), "--floor", join(dir, "state", "floor.json"));
   const tj = JSON.parse(readFileSync(ti, "utf8"));
-  check("--init writes tick.json from the plan and the floor", it.code === 0 && /check config.milestone \(v0.4.0\)/.test(it.stdout) && tj.config.repos.lumen === "acme/lumen" && tj.config.shift.work_end === "20:00" && tj.config.shift.start === "09:00" && tj.gates[0].prs[0] === "lumen/41" && tj.work.W.repo === "lumen" && tj.queue.W[0].t === "x", [it, tj]);
+  check("--init writes tick.json from the plan and the floor", it.code === 0 && /config.milestone is v0.4.0/.test(it.stdout) && tj.config.repos.lumen === "acme/lumen" && tj.config.shift.work_end === "20:00" && tj.config.shift.start === "09:00" && tj.gates[0].prs[0] === "lumen/41" && tj.work.W.repo === "lumen" && tj.queue.W[0].t === "x", [it, tj]);
   check("--init keeps a tick.json that is there", run("--init", "--file", ti, "--main", join(dir, "state", "main.json"), "--floor", join(dir, "state", "floor.json")).code === 1, "");
   // The data branch: a bare repository is the remote, through a path.
   const ENV = { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", HOME: "/nonexistent" };

@@ -326,8 +326,16 @@ proc hangar::tick::init {main floor shift paths} {
     set repos [${J}::get $main repos]
     if {[lindex $repos 0] ne "o"} { set repos {o {}} }
     set rel [${J}::plain [${J}::get $floor release]]
+    # The status of each seat: from the floor, else work for each seat of
+    # the plan.
+    set status [${J}::get $floor status]
+    if {[lindex $status 0] ne "o" || ![llength [lindex $status 1]]} {
+        set status {}
+        foreach who [dict keys [lindex [${J}::get $main seats] 1]] { if {$who in {W M L}} { lappend status $who {s work} } }
+        set status [list o $status]
+    }
     set seats 0
-    dict for {who st} [lindex [${J}::get $floor status] 1] { if {[${J}::plain $st] eq "work"} { incr seats } }
+    dict for {who st} [lindex $status 1] { if {[${J}::plain $st] eq "work"} { incr seats } }
     set cfg [list repos $repos milestone [apply $s $rel] tz [apply $s [${J}::plain [${J}::get $main tz]]]]
     if {[dict get $shift start] ne ""} {
         lappend cfg shift [list o [list start [apply $s [dict get $shift start]] work_end [apply $s [dict get $shift work_end]] qa_end [apply $s [dict get $shift qa_end]]]]
@@ -337,10 +345,17 @@ proc hangar::tick::init {main floor shift paths} {
     if {$rel ne ""} { lappend cfg release [apply $s $rel] }
     lappend cfg stores [list o [list floor [apply $s [dict get $paths floor]] main [apply $s [dict get $paths main]]]]
     set out [list config [list o $cfg]]
-    foreach k {work status} {
-        set v [${J}::get $floor $k]
-        lappend out $k [expr {$v eq "" ? {o {}} : $v}]
+    # The work of each seat, with no est_min, actual_min, or start: the
+    # tool makes them from the estimate line of the issue.
+    set work {}
+    set w [${J}::get $floor work]
+    if {[lindex $w 0] eq "o"} {
+        dict for {who v} [lindex $w 1] {
+            if {[lindex $v 0] eq "o"} { set v [list o [dict remove [lindex $v 1] est_min actual_min start]] }
+            lappend work $who $v
+        }
     }
+    lappend out work [list o $work] status $status
     # The gates in progress, with the crates in each, and the crates sent back.
     set gates {}
     set back {}

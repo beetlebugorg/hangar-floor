@@ -1052,6 +1052,8 @@ font create FH -family $fam -size 15 -weight bold
 font create FB -family $fam -size 13
 font create FBB -family $fam -size 13 -weight bold
 font create FS -family $fam -size 11 -weight bold
+# The small print of the tags on the benches.
+font create FX -family $fam -size 9 -weight bold
 font create FM -family $mono -size 12
 
 . configure -background $C(bg)
@@ -2469,13 +2471,25 @@ proc fmore {c x y k} {
     global FI
     $c create text [expr {$x + 4}] [expr {$y + 11}] -anchor w -text "+$k" -font FS -fill $FI(text)
 }
+# A round badge with +k at the top right corner (x y) of a crate.
+proc fbadge {c x y k} {
+    global FI
+    set t [$c create text $x $y -anchor center -text "+$k" -font FX -fill $FI(paperink)]
+    lassign [$c bbox $t] a b r d
+    set rr [expr {max($r - $a, $d - $b) / 2.0 + 3}]
+    $c create oval [expr {$x - $rr}] [expr {$y - $rr}] [expr {$x + $rr}] [expr {$y + $rr}] -width 0 -fill $FI(gold)
+    $c raise $t
+}
 # Puts crates in rows from the bottom up. It returns the y of the top row.
 proc fstack {c ids x0 x1 bottom tiers} {
     global FCW FCH
     set per [expr {max(1, int(($x1 - $x0 + 3) / ($FCW + 3)))}]
     set room [expr {$per * $tiers}]
     set n [llength $ids]
-    set show [expr {$n > $room ? $room - 1 : $n}]
+    # With one place only, the first crate stands there with the count of
+    # the others on it; else the last place holds the count.
+    set one [expr {$room == 1 && $n > 1}]
+    set show [expr {$one ? 1 : ($n > $room ? $room - 1 : $n)}]
     set k 0
     set top $bottom
     foreach i [lrange $ids 0 [expr {$show - 1}]] {
@@ -2485,7 +2499,12 @@ proc fstack {c ids x0 x1 bottom tiers} {
         set top [expr {min($top, $y)}]
         incr k
     }
-    if {$n > $show} {
+    if {$one} {
+        set x $x0
+        set y [expr {$bottom - $FCH}]
+        fbadge $c [expr {$x + $FCW}] $y [expr {$n - 1}]
+        foreach i [lrange $ids 1 end] { fhidden $i $x $y }
+    } elseif {$n > $show} {
         set x [expr {$x0 + ($k % $per) * ($FCW + 3)}]
         set y [expr {$bottom - $FCH - ($k / $per) * ($FCH + 3)}]
         fmore $c $x $y [expr {$n - $show}]
@@ -2766,6 +2785,15 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
         # The bubble grows up to more lines; it cuts the text only when it
         # would reach above minTop. The card of the worker has the full text.
         if {$top >= $minTop || $chars <= 14} break
+        # Before a cut, the line of the name goes: the color of the frame
+        # and the worker below say who speaks.
+        if {$mh > 0 && $kind eq "work"} {
+            $c delete $mid
+            set meta ""
+            set mh 0
+            $c delete $id
+            continue
+        }
         $c delete $id
         set chars [expr {max(14, int($chars * 0.82))}]
     }
@@ -3057,9 +3085,16 @@ proc fst_bench {c phase x0 w r f ids} {
         set gs [floor::layout::gauge $bx $bw $u]
         set cx0 [expr {$tb0 + 3}]
         if {[floor::model::tokens $f $who] ne "" && $tb1 - 3 - ([dict get $gs lx1] + 3) >= $FCW} { set cx0 [expr {max($cx0, [dict get $gs lx1] + 3)}] }
-        fstack $c [fget $ids bench-$who] $cx0 [expr {$tb1 - 3}] $top 2
-        fbenchtag $c $who [fget $ids bench-$who] [expr {$tb0 + 2 * $u}] [expr {$tb1 - 2 * $u}] [expr {$top + 2}] [expr {min($fy, $by) - 2}]
+        # The gauge first: when it stands in front of the crates, the crates
+        # keep to the tiers below its line of numbers.
         fgauge $c $f $who [dict get $gs x] $my1 $u [dict get $gs lines]
+        set tiers 2
+        if {[info exists ::fgaugebox($who)]} {
+            lassign $::fgaugebox($who) gx0 gx1 gy0 gy1
+            if {$cx0 < $gx1 && $top - 2 * ($FCH + 3) < $gy1} { set tiers 1 }
+        }
+        fstack $c [fget $ids bench-$who] $cx0 [expr {$tb1 - 3}] $top $tiers
+        fbenchtag $c $who [fget $ids bench-$who] [expr {$tb0 + 2 * $u}] [expr {$tb1 - 2 * $u}] [expr {$top + 2}] [expr {min($fy, $by) - 2}]
         set ::fdesk($who) [list [expr {$tb1 - 8 * $u}] $top]
         set ::fbenchx($who) [list $tb0 $tb1 $top]
         incr k
@@ -3428,7 +3463,7 @@ interp alias {} frelstate {} floor::model::relstate
 proc fbenchtag {c who ids x0 x1 y0 y1} {
     global FI P
     if {![llength $ids] || $x1 - $x0 < 60} return
-    set lh [expr {[font metrics FS -linespace] + 1}]
+    set lh [font metrics FX -linespace]
     set fit [expr {int(($y1 - $y0 - 3) / $lh)}]
     if {$fit < 1} return
     set lines {}
@@ -3439,10 +3474,12 @@ proc fbenchtag {c who ids x0 x1 y0 y1} {
         }
     }
     if {![llength $lines]} return
+    set chars [expr {max(8, int(($x1 - $x0 - 8) / double([font measure FX "n"])))}]
+    # A narrow bench keeps the number and the title; the card has the state.
+    if {$chars < 22} { set lines [lmap ln $lines { lassign $ln i text; list $i [regsub {^(\S+) [^:]+: } $text {\1 }] }] }
     set n [llength $lines]
     set more [expr {$n > $fit ? $n - $fit + 1 : 0}]
     set lines [lrange $lines 0 [expr {min($n, $fit) - 1}]]
-    set chars [expr {max(8, int(($x1 - $x0 - 8) / double([font measure FS "0"])))}]
     set h [expr {[llength $lines] * $lh + 3}]
     set ink $FI(paperink)
     set paper [fmix $FI(paper) $P(mach) 0.08]
@@ -3455,7 +3492,7 @@ proc fbenchtag {c who ids x0 x1 y0 y1} {
         lassign $ln i text
         set tail [expr {$more && $k == [llength $lines] ? "  +[expr {$more - 1}]" : ""}]
         if {$tail eq "  +0"} { set tail "" }
-        $c create text [expr {$x0 + 4}] $y -anchor nw -text "[fshort $text [expr {$chars - [string length $tail]}]]$tail" -font FS -fill $ink -tags [list benchtag$who btl$i]
+        $c create text [expr {$x0 + 4}] $y -anchor nw -text "[fshort $text [expr {$chars - [string length $tail]}]]$tail" -font FX -fill $ink -tags [list benchtag$who btl$i]
         fhoverbind $c btl$i crate $i
         $c bind btl$i <Button-1> [list floorpick $i]
         set y [expr {$y + $lh}]
@@ -5236,6 +5273,8 @@ proc floorpaint {c} {
     }
     set ::fqopen $q
     set ::fready 1
+    # The large burn-down chart, when it is open, over all of the scene.
+    fburnbig draw
     $c configure -scrollregion [list 0 0 $W $H]
     floorgo
 }
@@ -5471,6 +5510,8 @@ proc fhudupdate {} {
 
 proc floorstep {} {
     set c $::FC
+    # The large burn-down chart stays over the items that move.
+    if {$::fburnopen} { $c raise burnbig; $c raise card }
     # When all three are off the floor is quiet: the belts stand still, and
     # only the night light by the office breathes.
     if {$::fquiet && [info exists ::fnight]} { fglowset $c nightlight $::FI(gold) $::fnight [expr {0.75 + 0.25 * sin($::fphase * 0.7)}] }
@@ -5848,14 +5889,14 @@ proc fburn {c W} {
     lassign $::fbbox bx0 by0 bx1 by1
     lassign $::fboardy y0 y1
     set x0 [expr {$bx1 + 18}]
-    set x1 [expr {min($W - 14, $x0 + 260)}]
+    set x1 [expr {min($W - 14, $x0 + 380)}]
     if {$x1 - $x0 < 150} {
         set x1 [expr {$bx0 - 18}]
-        set x0 [expr {max(14, $x1 - 260)}]
+        set x0 [expr {max(14, $x1 - 380)}]
         if {$x1 - $x0 < 150} return
     }
-    set cy0 [expr {$y0 + 6}]
-    set cy1 [expr {$y1 - 10}]
+    set cy0 [expr {$y0 + 5}]
+    set cy1 [expr {$y1 - 8}]
     if {$cy1 - $cy0 < 60} return
     set st [dict get $f state]
     set bg $FI([dict get {on_pace greenhi at_risk gold cut redhi none steelhi} $st])
@@ -5871,11 +5912,19 @@ proc fburn {c W} {
     $c create rectangle [expr {$la - 3}] [expr {$lb - 1}] [expr {$lr + 3}] [expr {$ld + 1}] -width 0 -fill $bg -tags burn
     $c raise $tag
     fhoverbind $c burn board burn
-    # The plot.
-    set px0 [expr {$x0 + 8}]
-    set px1 [expr {$x1 - 8}]
-    set py0 [expr {$ld + 6}]
-    set py1 [expr {$cy1 - 6}]
+    # The plot; a click opens the large chart (fburnbig).
+    set times [expr {$cy1 - $ld > 70}]
+    fburnplot $c $b $f [expr {$x0 + 8}] [expr {$ld + 6}] [expr {$x1 - 8}] [expr {$cy1 - 6}] burn $times $fc 1
+    $c bind burn <Button-1> {fburnbig toggle}
+}
+# The plot of the burn-down in the box px0 py0 px1 py1, with the tag
+# tag: the grid, the mark of the end of work, the ideal line, the scope,
+# the open issues with their count of now, the forecast in the color fc,
+# and with times 1 the times of the shift under it. k scales the lines.
+proc fburnplot {c b f px0 py0 px1 py1 tag times fc k} {
+    global FI P
+    set ink $FI(paperink)
+    set py1 [expr {$py1 - ($times ? [font metrics FX -linespace] + 2 : 0)}]
     set sc [floor::burn::scale $b]
     set t0 [dict get $sc t0]
     set t1 [dict get $sc t1]
@@ -5884,19 +5933,21 @@ proc fburn {c W} {
     set X [list apply {{px0 px1 t0 t1 t} { expr {$px0 + ($px1 - $px0) * double(min(max($t, $t0), $t1) - $t0) / ($t1 - $t0)} }} $px0 $px1 $t0 $t1]
     set Y [list apply {{py0 py1 top v} { expr {$py1 - ($py1 - $py0) * double($v) / $top} }} $py0 $py1 $top]
     set grid [fmix $FI(paper) $ink 0.18]
-    $c create line $px0 $py1 $px1 $py1 -fill $grid -tags burn
-    $c create line $px0 $py0 $px0 $py1 -fill $grid -tags burn
+    $c create line $px0 $py1 $px1 $py1 -fill $grid -tags $tag
+    $c create line $px0 $py0 $px0 $py1 -fill $grid -tags $tag
+    # The top of the scale, in issues.
+    if {$k > 1} { $c create text [expr {$px0 - 4}] $py0 -anchor ne -text $top -font FX -fill [fmix $ink $FI(paper) 0.35] -tags $tag }
     set we [fget $b work_end_s 0]
     set weok [expr {[string is integer -strict $we] && $we > $t0 && $we <= $t1}]
     if {$weok} {
         set xw [{*}$X $we]
-        $c create line $xw $py0 $xw $py1 -fill $grid -dash {2 3} -tags burn
+        $c create line $xw $py0 $xw $py1 -fill $grid -dash {2 3} -tags $tag
     }
     set ss [floor::burn::samples $b]
     if {![llength $ss]} return
     # The ideal line: from the first open count to zero at the end of work.
     if {$weok} {
-        $c create line [{*}$X $t0] [{*}$Y [dict get [lindex $ss 0] open]] [{*}$X $we] [{*}$Y 0] -fill [fmix $FI(paper) $ink 0.4] -dash {4 3} -tags burn
+        $c create line [{*}$X $t0] [{*}$Y [dict get [lindex $ss 0] open]] [{*}$X $we] [{*}$Y 0] -fill [fmix $FI(paper) $ink 0.4] -dash {4 3} -width $k -tags $tag
     }
     set scope {}
     set open {}
@@ -5906,16 +5957,75 @@ proc fburn {c W} {
         lappend open $x [{*}$Y [dict get $s open]]
     }
     if {[llength $open] == 2} { lappend scope {*}$scope; lappend open {*}$open }
-    $c create line {*}$scope -fill [fmix $FI(paper) $ink 0.45] -width 1 -tags burn
-    $c create line {*}$open -fill $ink -width 2 -tags burn
+    $c create line {*}$scope -fill [fmix $FI(paper) $ink 0.45] -width [expr {1.5 * $k}] -tags $tag
+    $c create line {*}$open -fill $ink -width [expr {3 * $k}] -tags $tag
+    # The open count of now at the end of its line.
+    set last [lindex $ss end]
+    $c create text [expr {[lindex $open end-1] + 4}] [expr {[lindex $open end] - 3}] -anchor sw -text [dict get $last open] -font [expr {$k > 1 ? "FBB" : "FS"}] -fill $ink -tags $tag
+    if {$times} {
+        # The ends first; the mark of the end of work only when it has room.
+        set placed {}
+        foreach {key anchor} {start_et nw qa_end_et ne work_end_et n} ks {start_s qa_end_s work_end_s} {
+            set tt [fget $b $ks 0]
+            set lbl [fget $b $key]
+            if {$lbl eq "" || ![string is integer -strict $tt]} continue
+            set xx [expr {$anchor eq "nw" ? $px0 : ($anchor eq "ne" ? $px1 : [{*}$X $tt])}]
+            set id [$c create text $xx [expr {$py1 + 3}] -anchor $anchor -text [expr {$key eq "work_end_et" ? "QA $lbl" : $lbl}] -font FX -fill [fmix $ink $FI(paper) 0.35] -tags $tag]
+            lassign [$c bbox $id] a1 - a2 -
+            foreach p $placed { lassign $p b1 b2; if {$a1 < $b2 + 6 && $a2 > $b1 - 6} { $c delete $id; set id "" } }
+            if {$id ne ""} { lappend placed [list $a1 $a2] }
+        }
+    }
     set from [dict get $f from]
     if {[llength $from] == 2} {
         lassign $from lt lo
         set rate [dict get $f rate]
         set end [expr {$rate > 0 ? min($t1, $lt + $lo / ($rate / 3600.0)) : $t1}]
         set eo [expr {$rate > 0 ? max(0, $lo - $rate * ($end - $lt) / 3600.0) : $lo}]
-        if {$end > $lt} { $c create line [{*}$X $lt] [{*}$Y $lo] [{*}$X $end] [{*}$Y $eo] -fill $fc -width 2 -dash {2 3} -tags burn }
+        if {$end > $lt} { $c create line [{*}$X $lt] [{*}$Y $lo] [{*}$X $end] [{*}$Y $eo] -fill $fc -width [expr {3 * $k}] -dash {3 3} -tags $tag }
     }
+}
+# The large chart: a click on the small chart opens it under the board,
+# with the sentence of the forecast and the times of the shift; a click on
+# it closes it. It stays open when the floor draws again.
+set ::fburnopen 0
+proc fburnbig {what} {
+    global FI P
+    set c $::FC
+    $c delete burnbig
+    if {$what eq "toggle"} { set ::fburnopen [expr {!$::fburnopen}] }
+    if {!$::fburnopen} return
+    set b [fget $::FLOOR burn]
+    if {[catch {dict size $b} n] || $n == 0} { set ::fburnopen 0; return }
+    set f [floor::burn::forecast $b [fget $::FLOOR now 0]]
+    set st [dict get $f state]
+    set bg $FI([dict get {on_pace greenhi at_risk gold cut redhi none steelhi} $st])
+    set fc $FI([dict get {on_pace greensh at_risk flame cut redsh none steel} $st])
+    set W [winfo width $c]
+    lassign $::fboardy y0 y1
+    set w [expr {min($W - 32, 640)}]
+    set h 300
+    set x0 [expr {round(($W - $w) / 2.0)}]
+    set x1 [expr {$x0 + $w}]
+    set cy0 [expr {round($y1 + 8)}]
+    set cy1 [expr {$cy0 + $h}]
+    set ink $FI(paperink)
+    fr $c [expr {$x0 + 4}] [expr {$cy0 + 4}] [expr {$x1 + 4}] [expr {$cy1 + 4}] [fmix $P(shade) $P(wall) 0.35] burnbig
+    fr $c [expr {$x0 - 3}] [expr {$cy0 - 3}] [expr {$x1 + 3}] [expr {$cy1 + 3}] $FI(woodsh) burnbig
+    fr $c [expr {$x0 - 2}] [expr {$cy0 - 2}] [expr {$x1 + 2}] [expr {$cy1 + 2}] $FI(wood) burnbig
+    fr $c $x0 $cy0 $x1 $cy1 $FI(paper) burnbig
+    $c create text [expr {$x0 + 12}] [expr {$cy0 + 10}] -anchor nw -text "Burn-down of the day" -font FBB -fill $ink -tags burnbig
+    set tg [$c create text [expr {$x1 - 12}] [expr {$cy0 + 10}] -anchor ne -text "[dict get $f mark] [dict get $f word]" -font FBB -fill $ink -tags burnbig]
+    lassign [$c bbox $tg] la lb lr ld
+    $c create rectangle [expr {$la - 4}] [expr {$lb - 2}] [expr {$lr + 4}] [expr {$ld + 2}] -width 0 -fill $bg -tags burnbig
+    $c raise $tg
+    set tx [$c create text [expr {$x0 + 12}] [expr {$ld + 6}] -anchor nw -width [expr {$w - 24}] -text [dict get $f text] -font FB -fill $ink -tags burnbig]
+    set ty [lindex [$c bbox $tx] 3]
+    set ky [expr {$cy1 - 10}]
+    $c create text [expr {$x0 + 12}] $ky -anchor sw -text "thick: open  ·  thin: scope  ·  dashed: ideal  ·  dotted: forecast  ·  click to close" -font FX -fill [fmix $ink $FI(paper) 0.35] -tags burnbig
+    fburnplot $c $b $f [expr {$x0 + 32}] [expr {$ty + 10}] [expr {$x1 - 30}] [expr {$ky - [font metrics FX -linespace] - 6}] burnbig 1 $fc 1.5
+    $c raise burnbig
+    $c bind burnbig <Button-1> {fburnbig toggle}
 }
 # The sentence of the forecast to the page, for a screen reader, when it changes.
 proc fburnsay {text} {

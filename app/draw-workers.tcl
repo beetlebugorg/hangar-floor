@@ -268,6 +268,15 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
         # The bubble grows up to more lines; it cuts the text only when it
         # would reach above minTop. The card of the worker has the full text.
         if {$top >= $minTop || $chars <= 14} break
+        # Before a cut, the line of the name goes: the color of the frame
+        # and the worker below say who speaks.
+        if {$mh > 0 && $kind eq "work"} {
+            $c delete $mid
+            set meta ""
+            set mh 0
+            $c delete $id
+            continue
+        }
         $c delete $id
         set chars [expr {max(14, int($chars * 0.82))}]
     }

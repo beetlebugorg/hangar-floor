@@ -2,7 +2,7 @@
 //
 // The checks of the settings and the Tcl text of web/data.mjs, with
 // hostile data. Run: node tests/web/data.test.mjs
-import { cfg, reposOf, placeOf, settings, plainText, tq, floorTcl, tokensTcl, gatesTcl, mainTcl, floorURL, PLACE0, tzLabel } from "../../web/data.mjs";
+import { cfg, reposOf, placeOf, settings, plainText, tq, floorTcl, countsTcl, tokensTcl, gatesTcl, mainTcl, floorURL, PLACE0, tzLabel } from "../../web/data.mjs";
 
 let fail = 0, n = 0;
 const check = (label, ok, got) => { n++; if (!ok) { fail++; console.log("FAIL " + label + " -> " + JSON.stringify(got)); } };
@@ -54,5 +54,10 @@ check("with a store the title is the <title> of the page", mainTcl({ main: {} },
 settings({ repos: { lumen: "example-org/lumen" } }, {});
 check("a PR address", floorURL({ kind: "pr", repo: "lumen", n: "44" }) === "https://github.com/example-org/lumen/pull/44", floorURL({ kind: "pr", repo: "lumen", n: "44" }));
 check("no address for an unknown repo, kind, or number", ["zz", "lumen"].every(repo => floorURL({ kind: "pr", repo: repo === "zz" ? "zz" : repo, n: repo === "zz" ? "1" : "1.5" }) === "") && floorURL({ kind: "x", repo: "lumen", n: "1" }) === "", "");
+// The numbers of the day: only whole numbers from 0, and only the repos of the setting.
+settings({ repos: { lumen: "acme/lumen" } }, {});
+check("counts keeps the good numbers and the known repos", countsTcl({ merged: 70, issues_open: 20, issues_closed: -1, merged_by_repo: { lumen: 52, other: 3, "lumen x": 1 } }) === "[dict create merged 70 issues_open 20 merged_by_repo [dict create lumen 52]]" && countsTcl("x") === "[dict create ]" && countsTcl({ merged: "70" }) === "[dict create ]", countsTcl({ merged: 70, issues_open: 20, merged_by_repo: { lumen: 52 } }));
+check("the floor passes the counts to the app", floorTcl({ counts: { merged: 7 } }, new Date(), "").includes(" counts [dict create merged 7] "), "");
+
 console.log(`tests/web/data.test.mjs: ${n} checks, ${fail} failed`);
 process.exit(fail ? 1 : 0);

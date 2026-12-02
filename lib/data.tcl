@@ -30,7 +30,7 @@ namespace eval hangar::data {
     # answers, the river, the plan, main, the inbox, the token numbers, and
     # the talk between the sessions stay in the private store.
     variable PUBLIC_DOCS {state/floor.json}
-    variable PUBLIC_FLOOR_KEYS {updated prs issues dock gates lamps lamp_notes milestones release release_state shift status work weather board}
+    variable PUBLIC_FLOOR_KEYS {updated counts prs issues dock gates lamps lamp_notes milestones release release_state shift status work weather board}
 }
 
 # The file of a document path, such as state/floor.json, or "" for a bad

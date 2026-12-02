@@ -7,7 +7,7 @@
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export get kind clean cleanList status relstate counts title repoNames tokens fuel teamTokens short gates gateIndex runText
+    namespace export get kind clean cleanList status relstate counts numbers issueText title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -125,6 +125,43 @@ proc floor::model::counts {floor} {
     }
     dict set cnt last $last
     return $cnt
+}
+
+# The numbers of the day, from the key counts of the data when it has
+# them, else from the lists of today: merged (the PRs merged today; else
+# the crates in CI or shipped), open (the open issues of the milestone of
+# today; else dock), closed (the closed issues of that milestone; "" when
+# unknown), and by_repo (a dict of a repo and its merges; empty when
+# unknown). The page and the board use only these names.
+proc floor::model::numbers {floor} {
+    set c [get $floor counts]
+    set n0 {{v} { expr {[string is integer -strict $v] && $v >= 0} }}
+    set m [get $c merged]
+    if {![apply $n0 $m]} {
+        set cnt [counts $floor]
+        set m [expr {[dict get $cnt ci] + [dict get $cnt shipped]}]
+    }
+    set o [get $c issues_open]
+    if {![apply $n0 $o]} {
+        set o [get $floor dock 0]
+        if {![apply $n0 $o]} { set o 0 }
+    }
+    set cl [get $c issues_closed]
+    if {![apply $n0 $cl]} { set cl "" }
+    set by [dict create]
+    set b [get $c merged_by_repo]
+    if {![catch {dict size $b}]} {
+        dict for {r k} $b { if {[apply $n0 $k]} { dict set by $r $k } }
+    }
+    dict create merged $m open $o closed $cl by_repo $by
+}
+
+# The issues as words: "28 closed, 20 open", or "20 open" when the
+# closed count is unknown.
+proc floor::model::issueText {num} {
+    set o [dict get $num open]
+    set cl [dict get $num closed]
+    expr {$cl eq "" ? "$o open" : "$cl closed, $o open"}
 }
 
 # The heading: the title of the data, or "Hangar Floor".

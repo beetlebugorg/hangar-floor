@@ -185,9 +185,8 @@ proc fcardlines {kind key} {
             if {[fget $sky rise_et] ne ""} { lappend L [list "sunrise [fget $sky rise_et], sunset [fget $sky set_et][expr {[fget $sky place] ne "" ? ", [fget $sky place]" : ""}]" FB] }
         }
         dock {
-            set n [fget $f dock 0]
             lappend L [list "The dock" FBB]
-            lappend L [list "$n issues open in the milestone of today" FB]
+            lappend L [list "Issues of the milestone of today: [floor::model::issueText [floor::model::numbers $f]]" FB]
             if {[dict size [fget $f milestones]] > 0} { lappend L [list "click for the milestone" hint] }
         }
     }

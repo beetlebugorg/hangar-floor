@@ -41,6 +41,14 @@ test app-model-8 {the counts by stage, an unknown stage at a bench, and the last
     list [dict get $c bench] [dict get $c gate] [dict get $c shipped] [dict get $c back] [dict get [dict get $c last] n]
 } -result {1 1 2 1 2}
 
+test app-model-8b {the numbers: counts first, then the lists, and a bad value falls back} -body {
+    set prs [list {stage ci} {stage shipped} {stage shipped} {stage gate}]
+    set a [floor::model::numbers [dict create prs $prs dock 19 counts {merged 70 merged_by_repo {lumen 52 web x} issues_open 20 issues_closed 28}]]
+    set b [floor::model::numbers [dict create prs $prs dock 19]]
+    set c [floor::model::numbers [dict create prs $prs dock 19 counts {merged -1 issues_open many issues_closed 1.5}]]
+    list $a $b $c [floor::model::issueText $a] [floor::model::issueText $b]
+} -result {{merged 70 open 20 closed 28 by_repo {lumen 52}} {merged 3 open 19 closed {} by_repo {}} {merged 3 open 19 closed {} by_repo {}} {28 closed, 20 open} {19 open}}
+
 test app-model-9 {the title and the names of the repos} -body {
     list [floor::model::title ""] [floor::model::title "The Shop"] [floor::model::repoNames {a}] [floor::model::repoNames {a b}] [floor::model::repoNames {a b c}]
 } -result {{Hangar Floor} {The Shop} a {a and b} {a, b, and c}}

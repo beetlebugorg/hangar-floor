@@ -36,7 +36,7 @@ proc floor::color::ease {t} {
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export get kind clean cleanList status relstate counts title repoNames tokens fuel teamTokens short gates gateIndex runText
+    namespace export get kind clean cleanList status relstate counts numbers issueText title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -154,6 +154,43 @@ proc floor::model::counts {floor} {
     }
     dict set cnt last $last
     return $cnt
+}
+
+# The numbers of the day, from the key counts of the data when it has
+# them, else from the lists of today: merged (the PRs merged today; else
+# the crates in CI or shipped), open (the open issues of the milestone of
+# today; else dock), closed (the closed issues of that milestone; "" when
+# unknown), and by_repo (a dict of a repo and its merges; empty when
+# unknown). The page and the board use only these names.
+proc floor::model::numbers {floor} {
+    set c [get $floor counts]
+    set n0 {{v} { expr {[string is integer -strict $v] && $v >= 0} }}
+    set m [get $c merged]
+    if {![apply $n0 $m]} {
+        set cnt [counts $floor]
+        set m [expr {[dict get $cnt ci] + [dict get $cnt shipped]}]
+    }
+    set o [get $c issues_open]
+    if {![apply $n0 $o]} {
+        set o [get $floor dock 0]
+        if {![apply $n0 $o]} { set o 0 }
+    }
+    set cl [get $c issues_closed]
+    if {![apply $n0 $cl]} { set cl "" }
+    set by [dict create]
+    set b [get $c merged_by_repo]
+    if {![catch {dict size $b}]} {
+        dict for {r k} $b { if {[apply $n0 $k]} { dict set by $r $k } }
+    }
+    dict create merged $m open $o closed $cl by_repo $by
+}
+
+# The issues as words: "28 closed, 20 open", or "20 open" when the
+# closed count is unknown.
+proc floor::model::issueText {num} {
+    set o [dict get $num open]
+    set cl [dict get $num closed]
+    expr {$cl eq "" ? "$o open" : "$cl closed, $o open"}
 }
 
 # The heading: the title of the data, or "Hangar Floor".
@@ -551,7 +588,7 @@ proc floor::exchange::phase {kind t {reduced 0}} {
 #
 # The rows of the flip board, as pure functions of the floor data: the
 # numbers (merged today, open PRs, in the gate), CI, the next release, the
-# issues left, and the lines of the turning row (the last shipped PR, the
+# issues open, and the lines of the turning row (the last shipped PR, the
 # weather, the runs of the gates, the tokens of the day, the sun, the custom rows of the data). A changed letter of a
 # flap steps around the drum of letters to the new one. It uses
 # floor::model.
@@ -568,14 +605,15 @@ proc floor::board::pad {s n} {
 }
 
 # The values of the board: merged open gate ci release release_short
-# issues, rotlist (a list of {text request}, where a request {pr repo n}
+# issues (open) closed ("" when unknown), rotlist (a list of {text request}, where a request {pr repo n}
 # opens a PR), and statlist (the six numbers as lines). title: the
 # heading of the page, for a board with nothing to turn.
 proc floor::board::values {floor title} {
     set get floor::model::get
     set cnt [floor::model::counts $floor]
+    set num [floor::model::numbers $floor]
     set v [dict create]
-    dict set v merged [expr {[dict get $cnt ci] + [dict get $cnt shipped]}]
+    dict set v merged [dict get $num merged]
     dict set v open [expr {[dict get $cnt bench] + [dict get $cnt gate] + [dict get $cnt back]}]
     dict set v gate [dict get $cnt gate]
     set ci [$get [$get $floor lamps] ci]
@@ -589,11 +627,11 @@ proc floor::board::values {floor title} {
     }
     dict set v release [expr {$rel eq "" ? "-" : $rt}]
     dict set v release_short [expr {$rel eq "" ? "-" : $rel}]
-    set dock [$get $floor dock 0]
-    dict set v issues [expr {[string is integer -strict $dock] ? $dock : 0}]
+    dict set v issues [dict get $num open]
+    dict set v closed [dict get $num closed]
     dict set v rotlist [rotation $floor [dict get $cnt last] $title]
     dict set v statlist [list "MERGED TODAY [dict get $v merged]" "OPEN PRS [dict get $v open]" "IN THE GATE [dict get $v gate]" \
-        "CI [dict get $v ci]" "NEXT [dict get $v release]" "ISSUES LEFT [dict get $v issues]"]
+        "CI [dict get $v ci]" "NEXT [dict get $v release]" "ISSUES OPEN [dict get $v issues][expr {[dict get $v closed] eq "" ? "" : " CLOSED [dict get $v closed]"}]"]
     return $v
 }
 
@@ -2673,9 +2711,11 @@ proc fst_dock {c phase x0 w r f ids} {
     fr $c [expr {$x0 + 2}] $oy1 [expr {$x0 + $w - 2}] [expr {$oy1 + 6}] $P(mach)
     fr $c [expr {$x0 + 2}] $oy1 [expr {$x0 + $w - 2}] [expr {$oy1 + 1}] [fmix $P(mach) $P(edge) 0.6]
     if {!$::SHARE} { $c bind office <Button-1> { .nb select .nb.ask } }
-    # The plate of the day: the count of open issues.
-    set cnt [fget $f dock 0]
-    if {![string is integer -strict $cnt] || $cnt < 0} { set cnt 0 }
+    # The plate of the day: the count of open issues, and with a known
+    # count of closed issues, both as words and a bar of the closed part.
+    set num [floor::model::numbers $f]
+    set cnt [dict get $num open]
+    set closed [dict get $num closed]
     set mid [expr {$x0 + $w / 2.0}]
     set sy [expr {$sill + 30}]
     if {$cnt == 0} {
@@ -2683,13 +2723,21 @@ proc fst_dock {c phase x0 w r f ids} {
     } else {
         set t1 [$c create text $mid [expr {$sy + 4}] -anchor n -text $cnt -font FT -fill $FI(gold) -tags docksign]
         set b1 [lindex [$c bbox $t1] 3]
-        set t2 [$c create text $mid $b1 -anchor n -width [expr {$w - 36}] -justify center -text [expr {$cnt == 1 ? "issue open today" : "issues open today"}] -font FS -fill $FI(text) -tags docksign]
+        set t2 [$c create text $mid $b1 -anchor n -width [expr {$w - 36}] -justify center -text [expr {$closed eq "" ? ($cnt == 1 ? "issue open today" : "issues open today") : "open today, $closed closed"}] -font FS -fill $FI(text) -tags docksign]
+    }
+    if {$closed ne "" && $closed + $cnt > 0} {
+        lassign [$c bbox docksign] a b cc d
+        set bw [expr {max(40, $cc - $a)}]
+        set bx [expr {$mid - $bw / 2.0}]
+        set bar0 [$c create rectangle $bx [expr {$d + 4}] [expr {$bx + $bw}] [expr {$d + 9}] -width 0 -fill [fmix $P(pier) $P(edge) 0.5] -tags docksign]
+        set bar1 [$c create rectangle $bx [expr {$d + 4}] [expr {$bx + $bw * $closed / double($closed + $cnt)}] [expr {$d + 9}] -width 0 -fill $FI(gold) -tags docksign]
     }
     lassign [$c bbox docksign] a b cc d
     fpanelr $c [expr {$a - 9}] $sy [expr {$cc + 9}] [expr {$d + 7}] 3 $P(pier) docksign
     $c create polygon {*}[fpanel [expr {$a - 7}] [expr {$sy + 2}] [expr {$cc + 7}] [expr {$d + 5}] 2] -fill "" -outline [fmix $P(pier) $P(edge) 0.6] -width 1 -tags docksign
     $c raise $t1
     if {[info exists t2]} { $c raise $t2 }
+    if {[info exists bar0]} { $c raise $bar0; $c raise $bar1 }
     set signbot [expr {$d + 7}]
     $c bind docksign <Button-1> floormilestone
     # A punch clock under the plate, when there is room.
@@ -3618,7 +3666,7 @@ proc fst_ship {c phase x0 w r f ids} {
     fstack $c $list [expr {$bx + 6}] [expr {$bx + $bw - 6}] [expr {$fy - $rim}] 2
     set m0 [fmark $c]
     fbox $c [expr {$bx - 5}] [expr {$fy - $rim}] [expr {$bx + $bw + 5}] $fy $FI(wood) $FI(woodhi) $FI(woodsh) {} 2
-    $c create text [expr {$bx + $bw / 2.0}] [expr {$fy - $rim / 2.0}] -anchor center -text [expr {$bw >= 96 ? "[llength $list] SHIPPED" : [llength $list]}] -font FS -fill $FI(paper)
+    $c create text [expr {$bx + $bw / 2.0}] [expr {$fy - $rim / 2.0}] -anchor center -text [expr {$bw >= 96 ? "[dict get [floor::model::numbers $f] merged] SHIPPED" : [dict get [floor::model::numbers $f] merged]}] -font FS -fill $FI(paper)
     ftagfrom $c $m0 shipbox
     set ::fshipbox [list [expr {$bx + $bw / 2.0}] [expr {$fy - $ch / 2.0}]]
     if {[fget $f release] ne ""} {
@@ -4513,9 +4561,8 @@ proc fcardlines {kind key} {
             if {[fget $sky rise_et] ne ""} { lappend L [list "sunrise [fget $sky rise_et], sunset [fget $sky set_et][expr {[fget $sky place] ne "" ? ", [fget $sky place]" : ""}]" FB] }
         }
         dock {
-            set n [fget $f dock 0]
             lappend L [list "The dock" FBB]
-            lappend L [list "$n issues open in the milestone of today" FB]
+            lappend L [list "Issues of the milestone of today: [floor::model::issueText [floor::model::numbers $f]]" FB]
             if {[dict size [fget $f milestones]] > 0} { lappend L [list "click for the milestone" hint] }
         }
     }
@@ -5321,7 +5368,7 @@ proc fboard {c W y0 y1} {
     set rowh 24
     set pad 12
     if {$wide} {
-        set rows [list {merged "MERGED TODAY" 3 open "OPEN PRS" 3 gate "IN THE GATE" 3} {ci "CI" 7 release "NEXT RELEASE" 18 issues "ISSUES LEFT" 3} {rot "" 0}]
+        set rows [list {merged "MERGED TODAY" 3 open "OPEN PRS" 3 gate "IN THE GATE" 3} {ci "CI" 7 release "NEXT RELEASE" 18 issues "ISSUES OPEN" 3} {rot "" 0}]
     } else {
         set rows [list {stat "" 0} {rot "" 0}]
     }
@@ -5495,13 +5542,17 @@ proc fboardcard {k} {
     set L {}
     set ms [expr {![catch {dict size [fget $::FLOOR milestones]} n] && $n > 0}]
     switch -- $k {
-        merged { lappend L [list "Merged today" FBB] [list "The pull requests that merged: in CI now, or in the release." FB] }
+        merged {
+            set num [floor::model::numbers $::FLOOR]
+            lappend L [list "Merged today" FBB] [list "[dict get $num merged] pull requests merged today." FB]
+            dict for {r n} [dict get $num by_repo] { lappend L [list "$r: $n" FB] }
+        }
         open { lappend L [list "Open pull requests" FBB] [list "On the benches, in the gate, or back at a bench." FB] }
         gate { lappend L [list "In the gate" FBB] [list "The pull requests in the test tree now. The lamp is amber while the gate holds some." FB] }
         ci { lappend L [list "CI of main" FBB] [list "GREEN: passed. RUNNING: a run is in work. RED: it failed. IDLE: no run." FB] }
         release { lappend L [list "Next release" FBB] [list "The name of the release and the time the plane leaves (the end of QA)." FB] }
-        issues { lappend L [list "Issues left" FBB] [list "The open issues of the milestone of today." FB] }
-        stat { lappend L [list "The numbers of the floor" FBB] [list "Merged today, open PRs, in the gate, CI, the next release, and the issues left, one after the other." FB] }
+        issues { lappend L [list "Issues open" FBB] [list "The issues of the milestone of today: [floor::model::issueText [floor::model::numbers $::FLOOR]]." FB] }
+        stat { lappend L [list "The numbers of the floor" FBB] [list "Merged today, open PRs, in the gate, CI, the next release, and the issues open, one after the other." FB] }
         rot { lappend L [list "The turning line" FBB] [list "Every eight seconds: the last shipped PR, the weather, the sun, and the rows of the data." FB] }
     }
     if {$k in {merged open gate stat} && !$::SHARE} { lappend L [list "click for the list of pull requests" hint] }

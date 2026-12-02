@@ -57,7 +57,7 @@ proc fworker {c who x fy u d} {
         }
     }
     $c bind $t <Button-1> [list floorworker $who]
-    set ::fwk($who) [dict create x $x home $x fy $fy u $u d $d d0 $d mode idle hx 0 hy 0 nod 0 walk 0 sig ""]
+    set ::fwk($who) [dict create x $x home $x fy $fy u $u d $d d0 $d mode idle hx 0 hy 0 nod 0 walk 0 stride 0 sig ""]
 }
 # Moves the items of a worker to the pose of this frame.
 proc fpose {who} {
@@ -69,10 +69,14 @@ proc fpose {who} {
     dict with w {}
     set ph $::fphase
     set seed [string first $who WML]
-    set b [expr {sin($ph * 0.16 + $seed * 2.1) > 0.35 ? -1 : 0}]
+    # The breath and the blink of the idle state; reduced motion stops them.
+    set b [expr {!$::REDUCED && sin($ph * 0.16 + $seed * 2.1) > 0.35 ? -1 : 0}]
     set hb [expr {$b + ($nod > 0 ? 1 : 0) - ([info exists look] && $look ? 1 : 0)}]
-    set sw [expr {$walk ? round(2.4 * sin($ph * 0.9) * 2) / 2.0 : 0}]
-    set blink [expr {($ph + $seed * 13) % 43 < 2}]
+    # The swing of the legs follows the distance of the walk (stride), not
+    # the clock, so a planted foot moves back as fast as the body moves on:
+    # the feet do not slide.
+    set sw [expr {$walk ? round(2.4 * sin($stride) * 2) / 2.0 : 0}]
+    set blink [expr {!$::REDUCED && ($ph + $seed * 13) % 43 < 2}]
     set talking [expr {$mode eq "talk" && $ph % 4 < 2}]
     # The hands, in local units (x to the front, y up from the feet).
     switch -- $mode {

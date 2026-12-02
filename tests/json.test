@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+#
+# The JSON reader and writer of the tools (lib/json.tcl).
+source [file join [file dirname [info script]] .. lib json.tcl]
+
+test json-1 {each type, and the writer gives the same value back} -body {
+    set t {{"a": [1, -2.5e3, true, false, null], "s": "x\"y\\z\né [$v] \/", "o": {}, "e": []}}
+    set v [hangar::json::parse $t]
+    list $v [hangar::json::write $v] [hangar::json::parse [hangar::json::write $v]] 
+} -result [list {o {a {a {{n 1} {n -2.5e3} {b true} {b false} z}} s {s {x"y\z
+é [$v] /}} o {o {}} e {a {}}}} "{\"a\": \[1, -2.5e3, true, false, null\], \"s\": \"x\\\"y\\\\z\\né \[\$v\] /\", \"o\": {}, \"e\": \[\]}" {o {a {a {{n 1} {n -2.5e3} {b true} {b false} z}} s {s {x"y\z
+é [$v] /}} o {o {}} e {a {}}}}]
+
+test json-2 {bad text is refused with a place} -body {
+    lmap t {{{"a" 1}} {[1 2]} {"x} {{} x} {tru}} { catch {hangar::json::parse $t} e; set e }
+} -result {{JSON: a colon wants to follow a key at 5} {JSON: a comma or a bracket wants to follow a value at 3} {JSON: a string with no end at 0} {JSON: text after the value at 3} {JSON: no value at 0}}
+
+test json-3 {get walks keys and indexes; plain gives the text} -body {
+    set v [hangar::json::parse {{"g": [{"id": "lumen", "n": 3}], "t": true}}]
+    list [hangar::json::get $v g 0 id] [hangar::json::plain [hangar::json::get $v g 0 n]] [hangar::json::get $v g 5] [hangar::json::get $v x y] [hangar::json::plain [hangar::json::get $v t]] [hangar::json::plain [hangar::json::get $v g]]
+} -result {{s lumen} 3 {} {} true {}}

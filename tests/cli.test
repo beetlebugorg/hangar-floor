@@ -10,8 +10,8 @@ test cli-2 {serve has a default port and checks a port} -body {
 } -result {{do serve dir {} port 8000} {do serve dir site port 8123} error}
 
 test cli-3 {gate and milestones pass their words on} -body {
-    list [hangar::cli::parse {gate --only unit,lint}] [hangar::cli::parse {milestones list -R a/b}]
-} -result {{do gate argv {--only unit,lint}} {do milestones argv {list -R a/b}}}
+    list [hangar::cli::parse {gate --only unit,lint}] [hangar::cli::parse {milestones list -R a/b}] [hangar::cli::parse {tick --check}]
+} -result {{do gate argv {--only unit,lint}} {do milestones argv {list -R a/b}} {do tick argv --check}}
 
 test cli-4 {each bad command line is an error} -body {
     set out {}

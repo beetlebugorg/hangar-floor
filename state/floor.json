@@ -30,7 +30,7 @@
    "note": "1223 and 1228 in one tree (run started again)",
    "since": "2026-12-02T19:50:51Z",
    "checks": {
-    "done": 18,
+    "done": 19,
     "total": 41
    }
   },
@@ -60,9 +60,9 @@
    "n": 1230
   },
   "W": {
-   "t": "Widget reference pages",
-   "repo": "ztk",
-   "n": 727
+   "t": "A differential test of the core commands",
+   "repo": "ztcl",
+   "n": 1232
   }
  },
   "prs": [
@@ -193,11 +193,16 @@
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "28 CLOSED, 8 OPEN"
+   "value": "28 CLOSED, 9 OPEN"
   }
  ],
-  "dock": 8,
+  "dock": 9,
   "issues": [
+  {
+   "repo": "ztcl",
+   "n": 1232,
+   "t": "QA of beta.8: a differential test of the core commands against tclsh, for wrong results with no error"
+  },
   {
    "repo": "ztcl",
    "n": 1230,
@@ -249,7 +254,7 @@
   "at": "2026-12-02T19:40:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T20:14:55Z",
+  "updated": "2026-12-02T20:19:31Z",
   "counts": {
   "merged": 83,
   "merged_by_repo": {
@@ -257,7 +262,7 @@
    "ztk": 33,
    "hangar-floor": 21
   },
-  "issues_open": 8,
+  "issues_open": 9,
   "issues_closed": 28
  },
   "burn": {
@@ -452,13 +457,18 @@
     "merged": 80
    },
    {
-    "t": "2026-12-02T20:14:55Z",
-    "open": 8,
+    "t": "2026-12-02T20:19:31Z",
+    "open": 9,
     "closed": 28,
     "merged": 83
    }
   ],
   "candidates": [
+   {
+    "repo": "ztcl",
+    "n": 1232,
+    "t": "QA of beta.8: a differential test of the core commands against tclsh, for wrong results with no error"
+   },
    {
     "repo": "ztcl",
     "n": 1230,

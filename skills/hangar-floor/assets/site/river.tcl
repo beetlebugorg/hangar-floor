@@ -3118,7 +3118,12 @@ proc fst_dock {c phase x0 w r f ids} {
     set oy0 [expr {$oy1 - $oh}]
     set lit [expr {$P(lampk) > 0.3}]
     set win [expr {$lit ? $FI(window) : [fmix $FI(window) $P(wall) 0.45]}]
-    if {$lit} { fglow $c [expr {($bx0 + $bx1) / 2.0}] [expr {($oy0 + $oy1) / 2.0 + 4}] [expr {0.45 * ($bx1 - $bx0) + 10}] $FI(gold) [fsky 14] office 10 }
+    if {$lit} {
+        fglow $c [expr {($bx0 + $bx1) / 2.0}] [expr {($oy0 + $oy1) / 2.0 + 4}] [expr {0.45 * ($bx1 - $bx0) + 10}] $FI(gold) [fsky 14] office 10
+        # A wide office has a large glow that reaches up to the flip board:
+        # the glow goes under the board, so it never covers the text.
+        $c lower office board
+    }
     fbox $c $bx0 $oy0 $bx1 $oy1 $P(wall2) [fmix $P(wall2) $P(edge) 0.5] [fmix $P(wall2) $P(shade) 0.4] office
     fr $c [expr {$bx0 - 4}] [expr {$oy0 - 6}] [expr {$bx1 + 4}] $oy0 $P(mach2) office
     fr $c [expr {$bx0 - 4}] [expr {$oy0 - 6}] [expr {$bx1 + 4}] [expr {$oy0 - 5}] [fmix $P(mach2) $P(edge) 0.6] office

@@ -94,6 +94,11 @@ switch [dict get $plan do] {
         set argv [dict get $plan argv]
         source [file join $assets milestones.tcl]
     }
+    tick {
+        needEnv tick "tick.tcl (in the folder assets of the skill)"
+        set argv [dict get $plan argv]
+        source [file join $assets tick.tcl]
+    }
     data {
         # git for local work needs no environment of the user; a push that
         # finds no login says to use a tclsh.

@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: MIT
+#
+# The update of the floor in one step (lib/tick.tcl).
+set here [file dirname [info script]]
+foreach f {json estimates tick} { source [file join $here .. lib $f.tcl] }
+
+set tick [hangar::json::parse {{
+  "config": {"authors": {"winbot": "W"}, "seats_on": ["W", "M"]},
+  "work": {"W": {"t": "Long paths", "repo": "lumen", "n": 45}, "M": "Fonts", "L": {"t": "Gate", "helpers": [{"t": "x"}]}},
+  "gates": [{"id": "lumen", "note": "three PRs", "start": "2026-12-02T10:00:00Z", "checks": 4, "prs": ["lumen/41", "lumen/43"]},
+            {"id": "web", "prs": ["web/17"]}],
+  "back": ["lumen/15"]
+}}]
+set est [hangar::estimates::issues {
+    {lumen/45 {} W {estimate: 40 min} 2026-12-02T09:00:00Z}
+    {lumen/40 {} W {estimate: 30 min} 2026-12-02T08:00:00Z}
+    {lumen/40 {} W {actual: 50 min} 2026-12-02T09:00:00Z}
+}]
+
+test tick-1 {the crates: the stage from the gates and back, the seat from the work, the author, or L} -body {
+    set open {
+        {lumen 46 {Long paths} false 2026-12-02T09:30:00Z someone {45}}
+        {lumen 41 {Color} false 2026-12-02T08:00:00Z winbot {}}
+        {lumen 15 {Old} true 2026-12-01T08:00:00Z other {}}
+        {lumen 50 {Ver} false 2026-12-02T08:00:00Z bot {40}}
+    }
+    set merged {{lumen 38 2026-12-02T07:00:00Z {Exit code} winbot} {lumen 30 2026-12-01T20:00:00Z {Old} winbot}}
+    hangar::json::write [hangar::tick::crates $open $merged 2026-12-01T23:00:00Z $tick $est]
+} -result {[{"repo": "lumen", "n": 46, "who": "W", "stage": "bench", "t": "Long paths", "since": "2026-12-02T09:30:00Z", "note": "", "est_min": 40}, {"repo": "lumen", "n": 41, "who": "W", "stage": "gate", "gate": "lumen", "t": "Color", "since": "2026-12-02T10:00:00Z", "note": ""}, {"repo": "lumen", "n": 15, "who": "L", "stage": "back", "t": "Old", "since": "2026-12-01T08:00:00Z", "note": "draft"}, {"repo": "lumen", "n": 50, "who": "L", "stage": "bench", "t": "Ver", "since": "2026-12-02T08:00:00Z", "note": "", "est_min": 30, "actual_min": 50}, {"repo": "lumen", "n": 38, "who": "W", "stage": "shipped", "t": "Exit code", "since": "2026-12-02T07:00:00Z", "note": ""}]}
+
+test tick-2 {the gates: checks done and the failed check from the log, and the lamp} -body {
+    set logs [dict create lumen "ok a\nok b\nFAIL link format\nok c\n"]
+    list [hangar::json::write [hangar::tick::gates $tick $logs {^ok } {^FAIL (.*)$}]] \
+        [hangar::json::plain [hangar::json::get [hangar::tick::gates $tick [dict create lumen "ok\nok\nok\nok\n"] {^ok} {^FAIL (.*)$}] 0 lamp]]
+} -result {{[{"id": "lumen", "label": "lumen", "lamp": "red", "note": "three PRs", "since": "2026-12-02T10:00:00Z", "checks": {"done": 3, "total": 4}, "failed": "link format"}, {"id": "web", "label": "web", "lamp": "", "note": ""}]} green}
+
+test tick-3 {the work: the estimate and its start from the estimate line; helpers stay} -body {
+    hangar::json::write [hangar::tick::work $tick $est]
+} -result {{"W": {"t": "Long paths", "repo": "lumen", "n": 45, "est_min": 40, "start": "2026-12-02T09:00:00Z"}, "M": "Fonts", "L": {"t": "Gate", "helpers": [{"t": "x"}]}}}
+
+test tick-4 {the line: the time, the numbers, and each change} -body {
+    list [hangar::tick::line {2:05 pm} {merged 8 open 4 closed 10} {merged 9 open 3 closed 10}] [hangar::tick::line {2:05 pm} {} {merged 9 open 3 closed 10}]
+} -result {{2:05 pm  ·  merged 9 (+1)  ·  open 3 (-1)  ·  closed 10} {2:05 pm  ·  merged 9  ·  open 3  ·  closed 10}}
+
+test tick-5 {the check: a seat with no work, a gate with no start, a merged crate not shipped, an old plan} -body {
+    set t2 [hangar::json::parse {{"work": {"W": "x", "M": {"t": ""}}, "gates": [{"id": "g", "prs": ["a/1"]}]}}]
+    set floor [hangar::json::parse {{"updated": "2026-12-02T10:00:00Z", "prs": [{"repo": "lumen", "n": 38, "stage": "gate"}, {"repo": "lumen", "n": 39, "stage": "shipped"}]}}]
+    set main [hangar::json::parse {{"updated": "2026-12-02T07:30:00Z"}}]
+    list [hangar::tick::check $t2 $floor $main {lumen/38 lumen/39}] [hangar::tick::check $tick {} {} {}]
+} -result {{{the seat M has no work} {the seat L has no work} {the gate g has PRs and no start} {the crate lumen/38 is merged and not shipped} {the plan (2026-12-02T07:30:00Z) is older than the floor (2026-12-02T10:00:00Z)}} {{the gate web has PRs and no start}}}

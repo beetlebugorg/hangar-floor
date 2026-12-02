@@ -126,6 +126,50 @@ The page reads the same shapes from two places:
 | `board` | Custom rows for the flip board on the wall: at most 6 entries of `label` (plain text, 14 characters at most) and `value` (text or a number, 30 characters at most). They join the turning line of the board, after the last shipped PR, the weather, the runs of the gates, and the sun. An entry that is not an object, or has no label and no value, is skipped. |
 | `talk` | The messages between seats, newest first, 20 at most. `from` and `to` are seats; `to` can be `all`. `kind` is `msg` or `file`. `at` is the time. A new entry plays one time as a walk or a message between the seats; an entry the page saw before does not play again. Write one for each message or file that you send to a worker, in a few words. |
 
+## tick.json
+
+The file of the coordinator for `assets/tick.tcl`. The tool makes the rest of the floor and of the plan from GitHub.
+
+```json
+{
+  "config": {
+    "repos": { "lumen": "example-org/lumen" },
+    "milestone": "v0.4.0",
+    "tz": "Europe/Berlin",
+    "shift": { "start": "09:00", "work_end": "20:00", "qa_end": "00:00" },
+    "seats": 2,
+    "history": ["v0.3.0"],
+    "authors": { "a-login": "W" },
+    "patterns": { "done": "^ok ", "failed": "^FAIL (.*)$" },
+    "release": "v0.4.0",
+    "stores": {
+      "floor": "state/floor.json",
+      "main": "state/main.json",
+      "github": { "clone": "../lumen", "branch": "hangar-floor-data" }
+    }
+  },
+  "work": { "W": { "t": "Long paths", "repo": "lumen", "n": 45 }, "M": "QA pass", "L": { "t": "Gate", "helpers": [{ "t": "Docs", "repo": "lumen", "n": 47 }] } },
+  "status": { "W": "work", "M": "qa", "L": "work" },
+  "gates": [{ "id": "lumen", "note": "three PRs", "start": "2026-12-02T10:00:00Z", "checks": 41, "log": "logs/gate.log", "prs": ["lumen/41", "lumen/43"] }],
+  "back": ["lumen/15"],
+  "queue": { "Windows session": [{ "s": "now", "t": "Long paths (lumen 45)" }] }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `config.repos` | The short name of each repo of the floor, and its `OWNER/NAME`. |
+| `config.milestone`, `config.history` | The milestone of the day, and older milestones for the correction factor. |
+| `config.tz`, `config.shift` | The zone of the day, and the times of the shift (`HH:MM`) for `shift` and `burn`. |
+| `config.seats` | The sessions that work on the milestone (`burn.seats`). |
+| `config.authors` | The seat of a GitHub login. A crate takes the seat whose `work` names the PR or an issue it closes, else the seat of its author, else `L`. |
+| `config.patterns` | Two regular expressions for a line of a gate log: a check done, and a failed check (its first group is the name). |
+| `config.stores` | `floor` and `main`: the JSON files to write (the keys that the tool does not make stay). `github.clone`: a clone of the repo; the floor goes to its data branch with `data.tcl` (public keys only). The plan never goes there. |
+| `work`, `status`, `release` | Copied to the floor. The work of a seat gets `est_min` and `start` from the `estimate:` line of its issue. |
+| `gates` | The gates in progress: `prs` (`repo/n`) are the crates in the gate; `start`, `checks` (the total), and `log` give the run. The lamp is red with a failed check, green with all checks done, and amber while it runs. |
+| `back` | The PRs that a gate sent back (`repo/n`). |
+| `queue` | The queue of the plan (`state/main.queue`). |
+
 ## river/<id>
 
 ```json

@@ -30,7 +30,7 @@
    "note": "1223 and 1228 in one tree (run started again)",
    "since": "2026-12-02T19:50:51Z",
    "checks": {
-    "done": 6,
+    "done": 18,
     "total": 41
    }
   },
@@ -45,7 +45,7 @@
    "id": "hangar-floor",
    "label": "hangar-floor",
    "lamp": "",
-   "note": "idle: 20 ok on PR 34"
+   "note": "idle: v0.3.0 is released"
   }
  ],
   "work": {
@@ -55,14 +55,14 @@
    "n": 1223
   },
   "M": {
-   "t": "The drag picture of the other widgets",
-   "repo": "ztk",
-   "n": 736
+   "t": "lassign with lmap gives a wrong result",
+   "repo": "ztcl",
+   "n": 1230
   },
   "W": {
-   "t": "exec -ignorestderr keeps the stderr text",
-   "repo": "ztcl",
-   "n": 1221
+   "t": "Widget reference pages",
+   "repo": "ztk",
+   "n": 727
   }
  },
   "prs": [
@@ -139,6 +139,14 @@
   },
   {
    "repo": "ztcl",
+   "n": 1231,
+   "who": "W",
+   "stage": "bench",
+   "t": "exec -ignorestderr keeps the stderr text",
+   "since": "2026-12-02T20:14:00Z"
+  },
+  {
+   "repo": "ztcl",
    "n": 1217,
    "who": "M",
    "stage": "shipped",
@@ -163,41 +171,38 @@
   },
   {
    "repo": "hangar-floor",
-   "n": 34,
+   "n": 38,
    "who": "L",
    "stage": "shipped",
-   "t": "Polish: the walk, and reduced motion",
-   "since": "2026-12-02T19:40:13Z"
+   "t": "Release v0.3.0",
+   "since": "2026-12-02T20:13:53Z"
   },
   {
    "repo": "hangar-floor",
-   "n": 33,
+   "n": 39,
    "who": "L",
    "stage": "shipped",
-   "t": "The bench says what is on it",
-   "since": "2026-12-02T19:38:30Z"
-  },
-  {
-   "repo": "hangar-floor",
-   "n": 32,
-   "who": "L",
-   "stage": "shipped",
-   "t": "The burn-down chart",
-   "since": "2026-12-02T19:23:33Z"
+   "t": "The reader of estimates and actuals",
+   "since": "2026-12-02T20:13:38Z"
   }
  ],
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "29 ZTCL, 33 ZTK, 18 HANGAR FLOOR"
+   "value": "29 ZTCL, 33 ZTK, 21 HANGAR FLOOR"
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "28 CLOSED, 7 OPEN"
+   "value": "28 CLOSED, 8 OPEN"
   }
  ],
-  "dock": 7,
+  "dock": 8,
   "issues": [
+  {
+   "repo": "ztcl",
+   "n": 1230,
+   "t": "`lassign [lmap ...] p q` in a loop gives the values of the first pass on each pass"
+  },
   {
    "repo": "ztcl",
    "n": 1224,
@@ -244,15 +249,15 @@
   "at": "2026-12-02T19:40:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T20:05:09Z",
+  "updated": "2026-12-02T20:14:55Z",
   "counts": {
-  "merged": 80,
+  "merged": 83,
   "merged_by_repo": {
    "ztcl": 29,
    "ztk": 33,
-   "hangar-floor": 18
+   "hangar-floor": 21
   },
-  "issues_open": 7,
+  "issues_open": 8,
   "issues_closed": 28
  },
   "burn": {
@@ -447,17 +452,17 @@
     "merged": 80
    },
    {
-    "t": "2026-12-02T20:05:09Z",
-    "open": 7,
+    "t": "2026-12-02T20:14:55Z",
+    "open": 8,
     "closed": 28,
-    "merged": 80
+    "merged": 83
    }
   ],
   "candidates": [
    {
     "repo": "ztcl",
-    "n": 1221,
-    "t": "exec -ignorestderr drops the stderr text of the program, where tclsh passes it through"
+    "n": 1230,
+    "t": "`lassign [lmap ...] p q` in a loop gives the values of the first pass on each pass"
    },
    {
     "repo": "ztk",

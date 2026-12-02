@@ -14,7 +14,7 @@ This page shows how the coordinator updates the floor and the plan with one comm
    ```
 
    For a new setup, copy `assets/tick.example.json` to `tick.json`.
-2. Do each step that `--init` prints: the title of the milestone of today, the work of each seat that has none, and the log of each gate. A log can be a glob pattern, such as `~/gates/run*.out`. The newest file that matches is the log.
+2. Do each step that `--init` prints: the title of the milestone of today, the work of each seat that has none, and the log of each gate. A log can be a glob pattern, such as `~/gates/run*.out`. The newest file that matches is the log. A relative path in `tick.json` is in the folder of `tick.json`.
 3. When all sessions push with one GitHub login, give the seat of a pull request in `who`, such as `"lumen/41": "W"`.
 
 ## Each 15 minutes, and after each merge
@@ -40,6 +40,7 @@ This page shows how the coordinator updates the floor and the plan with one comm
 ## Stores
 
 - `config.stores.floor` and `config.stores.main` are JSON files. The tool keeps each key that it does not make, such as the talk and the tokens.
+- `config.stores.data` is one `data.json` for a page in a static folder. The tool writes its floor and plan, and keeps the plan items, the river, and the questions.
 - With `config.stores.github`, the tool also puts the public keys of the floor on the data branch of a clone, and pushes it.
 - For a store that you update by hand, such as an artifact, run `tick --print-patch`. It prints only the keys that changed. When only the samples of the burn-down changed, the patch has `burn_sample`: keep the first `at` samples and add `samples`.
 

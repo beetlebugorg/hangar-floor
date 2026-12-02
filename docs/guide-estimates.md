@@ -27,6 +27,6 @@ The tool prints a table for each session, kind, and size, and the factor of each
 
 ## On the floor
 
-`tick` reads the lines. The bubble of a seat shows "25 min of 40 min", and "▲ over" past the estimate. The burn-down chart gives the forecast in hours: the open estimates times the factor of the team, shared by the seats. Give `config.history` in `tick.json` (older milestones) so the factor has enough issues.
+`tick` reads the lines. The bubble of a seat shows "25 min of 40 min", and "▲ over" past the estimate. The burn-down chart gives the forecast in hours: the sum of the open estimates times the factor of the team, against the minutes that the seats have left to the end of the work hours and of QA. Give `config.history` in `tick.json` (older milestones) so the factor has enough issues.
 
 Next: [a second repository](guide-second-repo.md).

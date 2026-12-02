@@ -17,6 +17,7 @@ New:
 - The burn-down forecasts in hours when the data has the estimates: the open work times the correction factor against the time of the sessions that remain. `counts.tcl --estimates` writes the keys, and the card of the chart names the open issues with no estimate.
 - A helper of a seat (a build agent of its session) is a small worker beside the seat, with a tag of its issue and a card.
 - A bubble says the age of data that is more than 20 minutes old.
+- A logo for Hangar Floor and one for Flight Manual, as one family: a wide hangar with its door open and an open book, each with the same gold light. `tools/logo.tcl` writes the SVG files; the favicons, the social picture, the README, the doc site, and the status page use them.
 - `tools/check.tcl` reports a seat whose work on the floor and in the queue of the plan name a different issue or PR.
 
 Fixed:

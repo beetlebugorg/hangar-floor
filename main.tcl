@@ -66,6 +66,8 @@ switch [dict get $plan do] {
         copyTree $skill $to
         # The tools of the skill find their logic in `lib` beside them.
         copyTree [file join $here lib] [file join $to assets lib]
+        # The logos are for the repo and its sites, not for the skill.
+        file delete [file join $to assets lib logo.tcl]
         puts "The skill is in $to"
         puts "Start Claude Code in your project and say: Set up Hangar Floor for this project."
     }

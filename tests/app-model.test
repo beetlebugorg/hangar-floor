@@ -98,3 +98,22 @@ test app-model-15 {the progress of a run: the checks and the time since the star
     list [floor::model::runText {done 25 total 41 since_s 1000} 1720] [floor::model::runText {done 3 total 9 since_s 1000} 5000] \
         [floor::model::runText {done x total 0 since_s 0} 5000] [floor::model::runText {since_s 1000} 1600]
 } -result {{25/41  12 min} {3/9  1 h 6 min} {} {10 min}}
+
+test app-model-est-1 {the minutes as words} -body {
+    lmap m {0 40 60 80 125.4} { floor::model::mins $m }
+} -result {{0 min} {40 min} {1 h} {1 h 20 min} {2 h 5 min}}
+
+test app-model-est-2 {the estimate of the work of now: the time used, the mark when over, and bad data} -body {
+    set f [dict create now 7200 workest [dict create W {est_min 40 start_s 5700} M {est_min 40 start_s 4200} L {est_min 30} X {est_min 0 start_s 1}]]
+    list [floor::model::workEst $f W] [floor::model::workEst $f M] [floor::model::workEst $f L] [floor::model::workEst $f X] [floor::model::workEst $f Y] [floor::model::workEst {workest bad} W]
+} -result {{est 40 used 25 over 0 text {25 min of 40 min} short {25/40 min}} {est 40 used 50 over 1 text {50 min of 40 min  ▲ over} short {50/40 min ▲}} {est 30 used {} over 0 text {estimate 30 min} short {est 30 min}} {} {} {}}
+
+test app-model-est-3 {the estimate and the actual time of a crate} -body {
+    list [floor::model::prEst {est_min 40 actual_min 65}] [floor::model::prEst {est_min 60 actual_min 45}] [floor::model::prEst {est_min 20 actual_min x}] [floor::model::prEst {actual_min 20}]
+} -result {{est 40 actual 65 over 1 text {estimate 40 min, took 1 h 5 min  ▲ over}} {est 60 actual 45 over 0 text {estimate 1 h, took 45 min}} {est 20 actual {} over 0 text {estimate 20 min}} {}}
+
+test app-model-est-4 {the clock stops at the time of data that is more than one hour old} -body {
+    set f {workest {W {est_min 40 start_s 1000}}}
+    list [floor::model::clock {now 9000 updated_s 7000}] [floor::model::clock {now 9000 updated_s 1000}] [floor::model::clock {now 9000}] \
+        [dict get [floor::model::workEst [dict merge $f {now 99000 updated_s 3400}] W] text]
+} -result {9000 1000 9000 {40 min of 40 min}}

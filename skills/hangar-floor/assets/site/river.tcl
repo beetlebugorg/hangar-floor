@@ -36,7 +36,7 @@ proc floor::color::ease {t} {
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
+    namespace export clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -199,6 +199,69 @@ proc floor::model::workRef {floor who} {
     set r [get [get $floor workref] $who]
     if {[catch {dict size $r}] || ![string is integer -strict [get $r n]] || [get $r repo] eq ""} { return {} }
     dict create repo [get $r repo] n [get $r n]
+}
+
+# The minutes as words: 40 min, 2 h, or 1 h 20 min.
+proc floor::model::mins {m} {
+    set m [expr {max(0, round($m))}]
+    set h [expr {$m / 60}]
+    set r [expr {$m % 60}]
+    if {!$h} { return "$r min" }
+    expr {$r ? "$h h $r min" : "$h h"}
+}
+
+# The clock of the estimates and the forecast: now, or the time of the
+# data (updated_s) when the data is more than one hour old, so that an
+# old floor does not count the hours since its last write.
+proc floor::model::clock {floor} {
+    set now [get $floor now 0]
+    set up [get $floor updated_s 0]
+    if {[string is integer -strict $up] && $up > 0 && [string is integer -strict $now] && $now > $up + 3600} { return $up }
+    return $now
+}
+
+# A good count of minutes: a whole number from 1 to 100000.
+proc floor::model::goodMin {v} {
+    expr {[string is integer -strict $v] && $v > 0 && $v <= 100000}
+}
+
+# The estimate of the work of now of a seat: {} when the data has none,
+# else a dict of est (minutes), used (the minutes since its start, or ""
+# with no start), over (1 when used is more than est), and text ("25 of
+# 40 min", with "▲ over" when over, so that the mark does not depend on
+# color), and short (the same in few letters: "25/40 min", "50/40 min ▲").
+proc floor::model::workEst {floor who} {
+    set w [get [get $floor workest] $who]
+    if {[catch {dict size $w}]} { return {} }
+    set est [get $w est_min]
+    if {![goodMin $est]} { return {} }
+    set st [get $w start_s]
+    set now [clock $floor]
+    set used ""
+    if {[string is integer -strict $st] && $st > 0 && [string is integer -strict $now] && $now >= $st} {
+        set used [expr {($now - $st) / 60}]
+    }
+    set over [expr {$used ne "" && $used > $est}]
+    set text [expr {$used eq "" ? "estimate [mins $est]" : "[mins $used] of [mins $est]"}]
+    if {$over} { append text "  ▲ over" }
+    set short [expr {$used eq "" ? "est [mins $est]" : "$used/$est min"}]
+    if {$over} { append short " ▲" }
+    dict create est $est used $used over $over text $text short $short
+}
+
+# The estimate and the actual time of a crate (a PR of the floor): {}
+# when it has no estimate, else a dict of est, actual (or ""), over, and
+# text ("estimate 40 min, took 1 h 5 min  ▲ over").
+proc floor::model::prEst {p} {
+    set est [get $p est_min]
+    if {![goodMin $est]} { return {} }
+    set act [get $p actual_min]
+    if {![goodMin $act]} { set act "" }
+    set over [expr {$act ne "" && $act > $est}]
+    set text "estimate [mins $est]"
+    if {$act ne ""} { append text ", took [mins $act]" }
+    if {$over} { append text "  ▲ over" }
+    dict create est $est actual $act over $over text $text
 }
 
 # The crates on the bench of a seat, as words: a list of dicts of repo,
@@ -780,9 +843,16 @@ proc floor::board::path {a b r} {
 #   - at risk: issues stay open at the end of work, none at the release;
 #   - cut needed: issues stay open at the release;
 #   - none: less than two samples in the window, or no shift.
+#
+# When the data has open_min (the sum of the estimates of the open issues,
+# in minutes), the state comes from hours in place of the count: the open
+# work is open_min times factor (the correction factor of the estimates,
+# default 1), and the time that remains is the time to the end of work
+# (or QA) times seats (the sessions that work, default 1). The dotted
+# line stays the pace of the count.
 
 namespace eval floor::burn {
-    namespace export samples forecast scale
+    namespace export samples forecast scale hours
     variable WINDOW 10800
     variable WORDS {on_pace {ON PACE} at_risk {AT RISK} cut {CUT NEEDED} none {NO FORECAST}}
     # A mark of each state, so that the state does not depend on color.
@@ -814,6 +884,57 @@ proc floor::burn::samples {b} {
 # the dotted line), word, mark, and text (one sentence for a person and a
 # screen reader).
 proc floor::burn::forecast {b now} {
+    set f [countForecast $b $now]
+    set h [hours $b $now]
+    if {![dict size $h]} { return $f }
+    variable WORDS
+    variable MARKS
+    set state [dict get $h state]
+    dict merge $f $h [dict create word [dict get $WORDS $state] mark [dict get $MARKS $state]]
+}
+
+# The forecast in hours at now: {} when the data has no good open_min or
+# no good shift, else a dict of state, work_min (the open work after the
+# factor), end_min and release_min (the minutes of the seats that remain
+# to the end of work and of QA), and text.
+proc floor::burn::hours {b now} {
+    set get floor::model::get
+    set om [$get $b open_min]
+    set we [$get $b work_end_s 0]
+    set qe [$get $b qa_end_s 0]
+    if {![string is integer -strict $om] || $om < 0} { return {} }
+    foreach v [list $we $qe $now] { if {![string is integer -strict $v] || $v <= 0} { return {} } }
+    if {$we > $qe} { return {} }
+    set fa [$get $b factor 1]
+    if {![string is double -strict $fa] || $fa < 0.05 || $fa > 20} { set fa 1 }
+    set seats [$get $b seats 1]
+    if {![string is integer -strict $seats] || $seats < 1 || $seats > 20} { set seats 1 }
+    set work [expr {round($om * $fa)}]
+    set em [expr {max(0, ($we - $now) / 60) * $seats}]
+    set rm [expr {max(0, ($qe - $now) / 60) * $seats}]
+    set of [expr {$fa == 1 ? "" : " (the estimates × [format %g $fa])"}]
+    set who [expr {$seats == 1 ? "" : " of $seats sessions"}]
+    set wet [$get $b work_end_et]
+    set qet [$get $b qa_end_et]
+    set open "the open work is [floor::model::mins $work]$of"
+    if {$work == 0} {
+        set state on_pace
+        set text "On pace: no open work has an estimate."
+    } elseif {$work <= $em} {
+        set state on_pace
+        set text "On pace: [string toupper $open 0 0], and [floor::model::mins $em]$who remain to $wet."
+    } elseif {$work <= $rm} {
+        set state at_risk
+        set text "At risk: $open, and only [floor::model::mins $em]$who remain to $wet ([floor::model::mins $rm] to $qet)."
+    } else {
+        set state cut
+        set text "Cut needed: $open, and only [floor::model::mins $rm]$who remain to $qet."
+    }
+    dict create state $state work_min $work end_min $em release_min $rm text $text
+}
+
+# The forecast from the count of the open issues (see the top).
+proc floor::burn::countForecast {b now} {
     variable WINDOW
     variable WORDS
     variable MARKS
@@ -3470,13 +3591,18 @@ proc fbenchtag {c who ids x0 x1 y0 y1} {
     foreach e [floor::model::benchWords $::FLOOR $who] {
         foreach i $ids {
             set p $::fcrate($i)
-            if {[dict get $e repo] eq [fget $p repo] && [dict get $e n] eq [fget $p n]} { lappend lines [list $i "[dict get $e n] [dict get {{in work} now {waits for the gate} waits {sent back} back} [dict get $e word]]: [plain [dict get $e t]]"] }
+            if {[dict get $e repo] eq [fget $p repo] && [dict get $e n] eq [fget $p n]} {
+                # A crate over its estimate starts with a mark.
+                set est [expr {[dict get $e now] ? [floor::model::workEst $::FLOOR $who] : [floor::model::prEst $p]}]
+                set mk [expr {[dict size $est] && [dict get $est over] ? "▲ " : ""}]
+                lappend lines [list $i "$mk[dict get $e n] [dict get {{in work} now {waits for the gate} waits {sent back} back} [dict get $e word]]: [plain [dict get $e t]]"]
+            }
         }
     }
     if {![llength $lines]} return
     set chars [expr {max(8, int(($x1 - $x0 - 8) / double([font measure FX "n"])))}]
     # A narrow bench keeps the number and the title; the card has the state.
-    if {$chars < 22} { set lines [lmap ln $lines { lassign $ln i text; list $i [regsub {^(\S+) [^:]+: } $text {\1 }] }] }
+    if {$chars < 22} { set lines [lmap ln $lines { lassign $ln i text; list $i [regsub {^((?:▲ )?\S+) [^:]+: } $text {\1 }] }] }
     set n [llength $lines]
     set more [expr {$n > $fit ? $n - $fit + 1 : 0}]
     set lines [lrange $lines 0 [expr {min($n, $fit) - 1}]]
@@ -4648,6 +4774,14 @@ proc fbubbleof {who kind text {meta ""} {fade 1.0}} {
                 }
             }
         }
+        # The time used of its estimate, with a mark when over.
+        # The name gives way to it, so that the line stays one line: the
+        # color of the frame and the worker below say who speaks.
+        set est [floor::model::workEst $::FLOOR $who]
+        if {[dict size $est]} {
+            set meta [expr {[dict size $ref] ? "[dict get $ref repo] [dict get $ref n]" : [fwho $who]}]
+            append meta "  ·  [dict get $est short]"
+        }
         if {$text ne ""} { set text "now: $text" }
     }
     # A talk bubble may be wider than the station, inside the canvas.
@@ -4749,6 +4883,13 @@ proc fcardlines {kind key} {
                 set now [fget $f now 0]
                 if {[string is integer -strict $since] && $since > 0 && [string is integer -strict $now] && $now > $since} { lappend L [list "for [fdur [expr {$now - $since}]]" FS] }
                 if {[fget $p note] ne ""} { lappend L [list [plain [fget $p note]] FS] }
+                # The estimate: the time used of the work of now, else the
+                # estimate and the actual time of the PR.
+                set ref [floor::model::workRef $f [fget $p who]]
+                set est {}
+                if {[dict size $ref] && [dict get $ref repo] eq [fget $p repo] && [dict get $ref n] eq [fget $p n]} { set est [floor::model::workEst $f [fget $p who]] }
+                if {![dict size $est]} { set est [floor::model::prEst $p] }
+                if {[dict size $est]} { lappend L [list [dict get $est text] FS] }
             }
             lappend L [list "click to open" hint]
         }
@@ -4760,6 +4901,8 @@ proc fcardlines {kind key} {
             }
             set now [fnow $key]
             lappend L [list "now: [expr {$now eq "" ? "nothing in work" : $now}]" FB]
+            set est [floor::model::workEst $f $key]
+            if {[dict size $est]} { lappend L [list "time: [dict get $est text]" FS] }
             set nx [fnext $key]
             if {$nx ne ""} { lappend L [list "next: $nx" FS] }
         }
@@ -5845,7 +5988,7 @@ proc fboardcard {k} {
         issues { lappend L [list "Issues open" FBB] [list "The issues of the milestone of today: [floor::model::issueText [floor::model::numbers $::FLOOR]]." FB] }
         burn {
             set b [fget $::FLOOR burn]
-            set f [floor::burn::forecast $b [fget $::FLOOR now 0]]
+            set f [floor::burn::forecast $b [floor::model::clock $::FLOOR]]
             lappend L [list "Burn-down of the day" FBB] [list [dict get $f text] FB]
             set ss [floor::burn::samples $b]
             if {[llength $ss]} {
@@ -5884,7 +6027,7 @@ proc fburn {c W} {
     global FI P
     set b [fget $::FLOOR burn]
     if {[catch {dict size $b} n] || $n == 0} { fburnsay ""; return }
-    set f [floor::burn::forecast $b [fget $::FLOOR now 0]]
+    set f [floor::burn::forecast $b [floor::model::clock $::FLOOR]]
     fburnsay [dict get $f text]
     lassign $::fbbox bx0 by0 bx1 by1
     lassign $::fboardy y0 y1
@@ -5997,7 +6140,7 @@ proc fburnbig {what} {
     if {!$::fburnopen} return
     set b [fget $::FLOOR burn]
     if {[catch {dict size $b} n] || $n == 0} { set ::fburnopen 0; return }
-    set f [floor::burn::forecast $b [fget $::FLOOR now 0]]
+    set f [floor::burn::forecast $b [floor::model::clock $::FLOOR]]
     set st [dict get $f state]
     set bg $FI([dict get {on_pace greenhi at_risk gold cut redhi none steelhi} $st])
     set fc $FI([dict get {on_pace greensh at_risk flame cut redsh none steel} $st])

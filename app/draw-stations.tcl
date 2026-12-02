@@ -638,13 +638,18 @@ proc fbenchtag {c who ids x0 x1 y0 y1} {
     foreach e [floor::model::benchWords $::FLOOR $who] {
         foreach i $ids {
             set p $::fcrate($i)
-            if {[dict get $e repo] eq [fget $p repo] && [dict get $e n] eq [fget $p n]} { lappend lines [list $i "[dict get $e n] [dict get {{in work} now {waits for the gate} waits {sent back} back} [dict get $e word]]: [plain [dict get $e t]]"] }
+            if {[dict get $e repo] eq [fget $p repo] && [dict get $e n] eq [fget $p n]} {
+                # A crate over its estimate starts with a mark.
+                set est [expr {[dict get $e now] ? [floor::model::workEst $::FLOOR $who] : [floor::model::prEst $p]}]
+                set mk [expr {[dict size $est] && [dict get $est over] ? "▲ " : ""}]
+                lappend lines [list $i "$mk[dict get $e n] [dict get {{in work} now {waits for the gate} waits {sent back} back} [dict get $e word]]: [plain [dict get $e t]]"]
+            }
         }
     }
     if {![llength $lines]} return
     set chars [expr {max(8, int(($x1 - $x0 - 8) / double([font measure FX "n"])))}]
     # A narrow bench keeps the number and the title; the card has the state.
-    if {$chars < 22} { set lines [lmap ln $lines { lassign $ln i text; list $i [regsub {^(\S+) [^:]+: } $text {\1 }] }] }
+    if {$chars < 22} { set lines [lmap ln $lines { lassign $ln i text; list $i [regsub {^((?:▲ )?\S+) [^:]+: } $text {\1 }] }] }
     set n [llength $lines]
     set more [expr {$n > $fit ? $n - $fit + 1 : 0}]
     set lines [lrange $lines 0 [expr {min($n, $fit) - 1}]]

@@ -30,15 +30,16 @@
    "note": "1217, 1220, 1222 in one tree",
    "since": "2026-12-02T18:36:18Z",
    "checks": {
-    "done": 27,
+    "done": 30,
     "total": 41
    }
   },
   {
    "id": "ztk",
    "label": "ztk",
-   "lamp": "",
-   "note": "idle: 17 checks passed on 738, 739, 740"
+   "lamp": "amber",
+   "note": "742: checks and the site check",
+   "since": "2026-12-02T19:17:00Z"
   },
   {
    "id": "hangar-floor",
@@ -48,9 +49,9 @@
   }
  ],
   "work": {
-  "L": "Gate of three ztcl PRs",
+  "L": "Gate of three ztcl PRs; ztk checks of 742",
   "M": "The scrollbar fault of the posters (ztk 714)",
-  "W": "Widget reference pages (ztk 727)"
+  "W": "The drag picture on Windows and Android (ztk 736)"
  },
   "prs": [
   {
@@ -79,6 +80,15 @@
    "t": "SQLite in the build, with full-text search",
    "since": "2026-12-02T18:36:18Z",
    "gate": "ztcl"
+  },
+  {
+   "repo": "ztk",
+   "n": 742,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "Widget reference: five ttk pages",
+   "since": "2026-12-02T19:17:00Z"
   },
   {
    "repo": "ztcl",
@@ -250,7 +260,7 @@
   "at": "2026-12-02T18:55:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T19:15:54Z",
+  "updated": "2026-12-02T19:19:32Z",
   "counts": {
   "merged": 74,
   "merged_by_repo": {

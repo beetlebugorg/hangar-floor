@@ -89,6 +89,8 @@ With a token that may write (GitHub gives `permissions.push` for the repository)
 
 The coordinator reads the answers from the branch: `git fetch` and `git show origin/hangar-floor-data:questions/ID.json`. A new `put` of a question with no answer keeps the answer that is on the branch.
 
+With the setting `"signin": { "clientId": "..." }` in `#home`, the panel also has **Sign in with GitHub**: a sign-in with a GitHub App, through the function of `lambda/auth.mjs` under `/auth/` of the site. Its token stays in the memory of the page. The setup is in the page below.
+
 The threat model of the token is in [Host the status page on AWS](../../../../docs/hosting-aws.md#private-repositories-and-the-token).
 
 ## The shape of data.json

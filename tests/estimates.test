@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MIT
+#
+# Estimates and actuals (lib/estimates.tcl): the reader of the three
+# comment lines, the table, and the correction factor.
+source [file join [file dirname [info script]] .. lib estimates.tcl]
+
+test estimates-1 {the three lines, with case free and spaces} -body {
+    list [hangar::estimates::line "estimate: 40 min to the PR, 120K output tokens, size S"] \
+        [hangar::estimates::line "  Actual: 1 h 5 min to the PR, 1.2M output tokens, 2 reworks"] \
+        [hangar::estimates::line "gate: 48 min wait, 1 run"]
+} -result {{kind estimate minutes 40 tokens 120000 size S by {}} {kind actual minutes 65 tokens 1200000 rework 2} {kind gate minutes 48 runs 1}}
+
+test estimates-2 {other lines are none; a part that does not parse is empty} -body {
+    list [hangar::estimates::line "the estimate: 40 min"] [hangar::estimates::line "estimate: soon, size XXL"] \
+        [hangar::estimates::line "estimate: 1.5 h to the PR, size m, by macOS"] [hangar::estimates::line "actual: 30 minutes"]
+} -result {{} {kind estimate minutes {} tokens {} size {} by {}} {kind estimate minutes 90 tokens {} size M by macOS} {kind actual minutes 30 tokens {} rework 0}}
+
+test estimates-3 {the kind of an issue from its labels} -body {
+    lmap l {{bug} {enhancement x} {documentation} {design} {} {question}} { hangar::estimates::kindOf $l }
+} -result {bug feature docs design other other}
+
+# Two sessions: W with S issues 40 -> 60, 30 -> 30, 20 -> 50, and a bug
+# M 60 -> 120 (ratios 1.5, 1, 2.5, 2: factor 1.75); M with one S 60 -> 30. An issue with no actual, and one
+# with only a gate line, do not count.
+set rows {
+    {lumen/1 {} W {estimate: 40 min to the PR, size S}}
+    {lumen/1 {} W {actual: 60 min to the PR}}
+    {lumen/1 {} L {gate: 10 min wait, 1 run}}
+    {lumen/2 {} W {estimate: 30 min, size S}}
+    {lumen/2 {} W {actual: 30 min}}
+    {lumen/3 {} W {estimate: 20 min, size S}}
+    {lumen/3 {} W {actual: 50 min}}
+    {lumen/4 bug W {estimate: 1 h, size M}}
+    {lumen/4 bug W {actual: 2 h}}
+    {web/5 {} bot {estimate: 60 min, size S, by M}}
+    {web/5 {} bot {actual: 30 min}}
+    {web/6 {} W {estimate: 10 min, size XS}}
+    {web/7 {} L {gate: 5 min wait, 2 runs}}
+}
+
+test estimates-4 {the issues: the last line of each kind, the session from by or the author} -body {
+    set is [hangar::estimates::issues $rows]
+    list [lsort [dict keys $is]] [dict get $is web/5 session] [dict get $is lumen/4 kind] [dict get $is lumen/1 gate minutes] [dict get $is web/6 actual]
+} -result {{lumen/1 lumen/2 lumen/3 lumen/4 web/5 web/6 web/7} M bug 10 {}}
+
+test estimates-5 {the table: count, median estimate, median actual, and their ratio for each session, kind, and size} -body {
+    lmap r [hangar::estimates::table [hangar::estimates::issues $rows]] { dict values $r }
+} -result {{M other S 1 60 30 0.50} {W bug M 1 60 120 2.00} {W other S 3 30 50 1.67}}
+
+test estimates-6 {the factor of a session is the median of its ratios} -body {
+    hangar::estimates::factor [hangar::estimates::issues $rows]
+} -result {M {factor 0.50 count 1} W {factor 1.75 count 4}}
+
+test estimates-7 {the median of an odd, an even, and an empty list} -body {
+    list [hangar::estimates::median {3 1 2}] [hangar::estimates::median {4 1 2 3}] [hangar::estimates::median {}]
+} -result {2 2.5 {}}
+
+test estimates-8 {the text of the table and the factors} -body {
+    set is [hangar::estimates::issues $rows]
+    split [hangar::estimates::render [hangar::estimates::table $is] [hangar::estimates::factor $is]] \n
+} -match glob -result {{session*ratio} {M *other*S*1*60 min*30 min*0.50} * {} {M: factor 0.50 from 1 issues; multiply the next estimate by it} *}

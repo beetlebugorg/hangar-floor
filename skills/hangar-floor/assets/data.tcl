@@ -166,7 +166,12 @@ switch -- $cmd {
             set args [list commit-tree $tree -m $msg]
             if {$parent ne ""} { lappend args -p $parent }
             if {[catch {git {*}$args} commit]} { fail "git commit-tree: $commit" }
-            if {![catch {git push -q $remote $commit:refs/heads/$branch} out]} {
+            # git and the remote write progress and "remote:" lines to
+            # stderr even when the push works, and exec takes any text on
+            # stderr as a failure. So stderr goes with stdout, and only the
+            # exit status of git decides.
+            if {![catch {exec git push -q $remote $commit:refs/heads/$branch 2>@1} out]} {
+                foreach line [split $out \n] { if {[string trim $line] ne ""} { puts $line } }
                 keep [dict create]
                 puts "pushed [string range $commit 0 11] to $remote $branch: [dict size $d] documents"
                 exit 0

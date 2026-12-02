@@ -39,7 +39,7 @@ test data-7 {only state/floor is public: each other document path is refused} -b
 
 test data-8 {the public keys of the floor are one list, and the token numbers and the talk are not in it} -body {
     list [lsort $hangar::data::PUBLIC_FLOOR_KEYS] [expr {"tokens" in $hangar::data::PUBLIC_FLOOR_KEYS}] [expr {"talk" in $hangar::data::PUBLIC_FLOOR_KEYS}] $hangar::data::PUBLIC_DOCS
-} -result {{board dock gates issues lamp_notes lamps milestones prs release release_state shift status weather work} 0 0 state/floor.json}
+} -result {{board dock gates issues lamp_notes lamps milestones prs release release_state shift status updated weather work} 0 0 state/floor.json}
 
 test data-9 {the keys of the top object, with each value as text} -body {
     set q "\""

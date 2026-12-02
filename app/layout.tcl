@@ -10,7 +10,7 @@
 # the benches, the CI, and shipping give it that width.
 
 namespace eval floor::layout {
-    namespace export rows boardHeight
+    namespace export rows boardHeight gauge
     variable HUD 46
     variable FOOT 66
 }
@@ -73,4 +73,26 @@ proc floor::layout::rows {W H {ng 1}} {
         lappend out $r
     }
     dict create hud $HUD foot $FOOT board [list $HUD [expr {$HUD + $bh}]] u $u H $H rows $out
+}
+
+# The place of the token gauge of a seat on the bench of the seat, the
+# space bx .. bx + bw. The gauge hangs at the right of the screen of the
+# seat; its line of numbers is under it, centered. The line is "41% ·
+# 228K" (FS, 96 pixels at most) when it fits in the space, else two lines
+# "41%" and "228K" (40 pixels). The gauge moves left as far as the space
+# needs. Gives a dict of x (the left of the gauge), w (its width), lines
+# (1 or 2), and the left and right of the line of numbers (lx0, lx1).
+proc floor::layout::gauge {bx bw u} {
+    set r [expr {max(9.0, min(16.0, 4.6 * $u))}]
+    set w [expr {2 * $r + 10}]
+    set mx1 [expr {$bx + 26 * $u + max(26, 12 * $u)}]
+    set lo [expr {$bx + 2}]
+    set hi [expr {$bx + $bw - 2}]
+    foreach lines {1 2} lw {96 40} {
+        set cx [expr {$mx1 + 3 * $u + $w / 2.0}]
+        set cx [expr {min($cx, $hi - max($lw, $w) / 2.0)}]
+        set cx [expr {max($cx, $lo + max($lw, $w) / 2.0)}]
+        if {$cx + max($lw, $w) / 2.0 <= $hi + 0.01 || $lines == 2} break
+    }
+    dict create x [expr {$cx - $w / 2.0}] w $w lines $lines lx0 [expr {$cx - $lw / 2.0}] lx1 [expr {$cx + $lw / 2.0}]
 }

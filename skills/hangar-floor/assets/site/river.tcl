@@ -674,7 +674,7 @@ proc floor::board::path {a b r} {
 # the benches, the CI, and shipping give it that width.
 
 namespace eval floor::layout {
-    namespace export rows boardHeight
+    namespace export rows boardHeight gauge
     variable HUD 46
     variable FOOT 66
 }
@@ -737,6 +737,28 @@ proc floor::layout::rows {W H {ng 1}} {
         lappend out $r
     }
     dict create hud $HUD foot $FOOT board [list $HUD [expr {$HUD + $bh}]] u $u H $H rows $out
+}
+
+# The place of the token gauge of a seat on the bench of the seat, the
+# space bx .. bx + bw. The gauge hangs at the right of the screen of the
+# seat; its line of numbers is under it, centered. The line is "41% ·
+# 228K" (FS, 96 pixels at most) when it fits in the space, else two lines
+# "41%" and "228K" (40 pixels). The gauge moves left as far as the space
+# needs. Gives a dict of x (the left of the gauge), w (its width), lines
+# (1 or 2), and the left and right of the line of numbers (lx0, lx1).
+proc floor::layout::gauge {bx bw u} {
+    set r [expr {max(9.0, min(16.0, 4.6 * $u))}]
+    set w [expr {2 * $r + 10}]
+    set mx1 [expr {$bx + 26 * $u + max(26, 12 * $u)}]
+    set lo [expr {$bx + 2}]
+    set hi [expr {$bx + $bw - 2}]
+    foreach lines {1 2} lw {96 40} {
+        set cx [expr {$mx1 + 3 * $u + $w / 2.0}]
+        set cx [expr {min($cx, $hi - max($lw, $w) / 2.0)}]
+        set cx [expr {max($cx, $lo + max($lw, $w) / 2.0)}]
+        if {$cx + max($lw, $w) / 2.0 <= $hi + 0.01 || $lines == 2} break
+    }
+    dict create x [expr {$cx - $w / 2.0}] w $w lines $lines lx0 [expr {$cx - $lw / 2.0}] lx1 [expr {$cx + $lw / 2.0}]
 }
 
 # ---- app/ui.tcl ----
@@ -2800,11 +2822,17 @@ proc fst_bench {c phase x0 w r f ids} {
             fr $c [expr {$mx0 + 2}] [expr {$my0 + 2}] [expr {$mx1 - 3}] [expr {$my1 - 3}] [fmix $P(shade) $P(mach2) 0.3]
         }
         ftagfrom $c $m0 station$who
-        # The token gauge of the seat, on the wall at the right of the screen.
-        # The gauge and its line stay inside the bench.
-        fgauge $c $f $who [expr {min($mx1 + 3 * $u, $x0 + $w - 78)}] $my1 $u
         if {$st eq "work"} { fworker $c $who $px $fy $u 1 }
-        fstack $c [fget $ids bench-$who] [expr {$tb0 + 3}] [expr {$tb1 - 3}] $top 2
+        # The token gauge of the seat, on the wall at the right of the
+        # screen. The gauge and its line of numbers stay inside the bench of
+        # the seat (floor::layout::gauge). The crates stand at the right of
+        # the numbers when the bench has room for one crate there; else the
+        # gauge is in front of them.
+        set gs [floor::layout::gauge $bx $bw $u]
+        set cx0 [expr {$tb0 + 3}]
+        if {[floor::model::tokens $f $who] ne "" && $tb1 - 3 - ([dict get $gs lx1] + 3) >= $FCW} { set cx0 [expr {max($cx0, [dict get $gs lx1] + 3)}] }
+        fstack $c [fget $ids bench-$who] $cx0 [expr {$tb1 - 3}] $top 2
+        fgauge $c $f $who [dict get $gs x] $my1 $u [dict get $gs lines]
         set ::fdesk($who) [list [expr {$tb1 - 8 * $u}] $top]
         set ::fbenchx($who) [list $tb0 $tb1 $top]
         incr k
@@ -3169,9 +3197,10 @@ interp alias {} frelstate {} floor::model::relstate
 
 # The gauge of seat who of the floor f, with the left edge of its plate at
 # x0 and the bottom of the plate at y1. The line of numbers is below the
-# plate. Returns the right edge of the plate, or x0 when the seat has no
+# plate; with lines 2 the percent and the tokens are on two lines, for a
+# narrow space. Returns the right edge of the plate, or x0 when the seat has no
 # gauge.
-proc fgauge {c f who x0 y1 u} {
+proc fgauge {c f who x0 y1 u {lines 1}} {
     global FI P
     set t [floor::model::tokens $f $who]
     if {$t eq ""} { return $x0 }
@@ -3202,11 +3231,15 @@ proc fgauge {c f who x0 y1 u} {
     fr $c [expr {$cx - 2}] [expr {$cy - 2}] [expr {$cx + 2}] [expr {$cy + 1}] $FI(steelhi) $tags
     # The line under the plate: the percent, and the output of the day.
     set text "[expr {round($frac * 100)}]%"
-    if {[dict get $t out] ne ""} { append text " · [floor::model::short [dict get $t out]]" }
-    $c create text $cx [expr {$y1 + 2}] -anchor n -text $text -font FS -fill [expr {$lev eq "green" ? $FI(dim) : $ncol}] -tags $tags
+    if {[dict get $t out] ne ""} { append text [expr {$lines == 2 ? "\n" : " · "}][floor::model::short [dict get $t out]] }
+    # A dark plate behind the numbers keeps them clear of a crate under them.
+    set bh [expr {$lines == 2 ? 30 : 16}]
+    set bwh [expr {$lines == 2 ? 20 : 4.3 * [string length $text] + 4}]
+    fr $c [expr {$cx - $bwh}] [expr {$y1 + 1}] [expr {$cx + $bwh}] [expr {$y1 + 2 + $bh}] [fmix $P(mach2) $FI(sil) 0.5] $tags
+    $c create text $cx [expr {$y1 + 2}] -anchor n -justify center -text $text -font FS -fill [expr {$lev eq "green" ? $FI(dim) : $ncol}] -tags $tags
     # The box of the gauge and its line, so the plates of the gates keep clear of it.
-    set half [expr {max($w / 2.0, 4.5 * [string length $text] + 8)}]
-    set ::fgaugebox($who) [list [expr {$cx - $half}] [expr {$cx + $half}] $y0 [expr {$y1 + 18}]]
+    set half [expr {max($w / 2.0, $lines == 2 ? 20 : 48)}]
+    set ::fgaugebox($who) [list [expr {$cx - $half}] [expr {$cx + $half}] $y0 [expr {$y1 + 18 * $lines}]]
     return [expr {$x0 + $w}]
 }
 

@@ -3,6 +3,7 @@
 The page reads the same shapes from two places:
 
 - **A Claude artifact with a data store.** The page calls `window.claude.use("db")` and watches the documents below. Publish the artifact with the data store capability. The answers and the messages of the owner go back to the store.
+- **A branch on GitHub,** with the setting `"github"`. The branch holds public data only: `state/floor` with its public keys (`PUBLIC_FLOOR_KEYS` in `lib/data.tcl`). The writer `assets/data.tcl` removes `tokens`, `talk`, and each other key. Questions, answers, the river, the plan, main, the inbox, and the token numbers stay in the private store (the artifact store or `data.json`).
 - **`data.json` next to the page,** in all other places. One object holds all documents: `{ "main": {}, "plan": [], "floor": {}, "river": [], "questions": [], "inbox": [] }`. The page reads the file again every 10 seconds. A failed read keeps the last good data. This copy is read-only.
 
 | Store path | Key of data.json | Kind |

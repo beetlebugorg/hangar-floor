@@ -6,14 +6,14 @@
 // rate limit, and the token only in the header of api.github.com.
 // Run: node tests/web/github.test.mjs
 import { ghConfig, ghPlace, ghDocs, GitHubSource, GH_API } from "../../web/github.mjs";
-import { stateOf, shareFloor } from "../../web/data.mjs";
+import { stateOf, shareFloor, floorState } from "../../web/data.mjs";
 
 let fail = 0, n = 0;
 const check = (label, ok, got) => { n++; if (!ok) { fail++; console.log("FAIL " + label + " -> " + JSON.stringify(got)); } };
 
 // The settings.
-check("a good setting with defaults", JSON.stringify(ghConfig({ github: { repo: "acme/lumen" } })) === '{"repo":"acme/lumen","branch":"hangar-floor-data","folder":"","poll":60}', ghConfig({ github: { repo: "acme/lumen" } }));
-check("folder and poll are cleaned", JSON.stringify(ghConfig({ github: { repo: "a/b", branch: "data/x", folder: "/floor/", poll: 3 } })) === '{"repo":"a/b","branch":"data/x","folder":"floor","poll":15}', ghConfig({ github: { repo: "a/b", branch: "data/x", folder: "/floor/", poll: 3 } }));
+check("a good setting with defaults", JSON.stringify(ghConfig({ github: { repo: "acme/lumen" } })) === '{"repo":"acme/lumen","branch":"hangar-floor-data","folder":"","poll":60,"write":false}', ghConfig({ github: { repo: "acme/lumen" } }));
+check("folder and poll are cleaned", JSON.stringify(ghConfig({ github: { repo: "a/b", branch: "data/x", folder: "/floor/", poll: 3 } })) === '{"repo":"a/b","branch":"data/x","folder":"floor","poll":15,"write":false}', ghConfig({ github: { repo: "a/b", branch: "data/x", folder: "/floor/", poll: 3 } }));
 check("bad settings give null", [{}, { github: 1 }, { github: { repo: "a" } }, { github: { repo: "a/../b" } }, { github: { repo: "a/b", branch: "../x" } }, { github: { repo: "a/b", branch: "x?y" } }, { github: { repo: "a/b", folder: "a/../b" } }, { github: { repo: "https://evil/a/b" } }].every(h => ghConfig(h) === null), "");
 
 // The places.
@@ -106,6 +106,10 @@ g5.files = { "state/main.json": "{}" };
 const src5 = new GitHubSource(ghConfig({ github: { repo: "a/b" } }), { fetch: g5.fetch, only: ["floor"], onState: t => { st4 = t; } });
 check("only floor with no state/floor.json gives no data and says so", await src5.poll() === false && /no state\/floor.json/.test(st4), st4);
 check("the shared floor drops the token numbers with tokens false", JSON.stringify(shareFloor(got4.floor, false)) === '{"prs":[]}' && shareFloor(got4.floor, true).tokens.L.context === 0.5 && shareFloor([], true) === null && shareFloor(null, false) === null, "");
+
+// The branch holds public data: write is off unless the setting is true.
+check("write is off by default and on only with true", ghConfig({ github: { repo: "a/b" } }).write === false && ghConfig({ github: { repo: "a/b", write: "yes" } }).write === false && ghConfig({ github: { repo: "a/b", write: true } }).write === true, "");
+check("floorState gives the floor and an empty main, or null", JSON.stringify(floorState({ floor: { prs: [] }, main: { title: "x" }, questions: [{ id: "q" }] })) === '{"main":{},"floor":{"prs":[]},"plan":[],"river":[],"questions":[],"inbox":[]}' && floorState({ main: {} }) === null && floorState(null) === null, "");
 
 console.log(`tests/web/github.test.mjs: ${n} checks, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -170,6 +170,14 @@ export function floorTcl(doc, now, snapLabel, opts = {}) {
     " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
 }
 
+// The data S of a source that gives the floor only (the public data of a
+// GitHub branch): an empty main and no other document. null with no floor.
+export function floorState(d) {
+  const f = d && d.floor;
+  if (!f || typeof f !== "object" || Array.isArray(f)) return null;
+  return { main: {}, floor: f, plan: [], river: [], questions: [], inbox: [] };
+}
+
 // The floor document of the shared floor: null when it is not an object,
 // and with no key tokens when the page keeps the token numbers off.
 export function shareFloor(f, showTokens) {

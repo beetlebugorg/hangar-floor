@@ -271,6 +271,14 @@ function floorTcl(doc, now, snapLabel, opts = {}) {
     " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
 }
 
+// The data S of a source that gives the floor only (the public data of a
+// GitHub branch): an empty main and no other document. null with no floor.
+function floorState(d) {
+  const f = d && d.floor;
+  if (!f || typeof f !== "object" || Array.isArray(f)) return null;
+  return { main: {}, floor: f, plan: [], river: [], questions: [], inbox: [] };
+}
+
 // The floor document of the shared floor: null when it is not an object,
 // and with no key tokens when the page keeps the token numbers off.
 function shareFloor(f, showTokens) {
@@ -373,8 +381,11 @@ const GH_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 const GH_PATH = /^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
 
 // The settings of the source from #home: "github": { "repo": "owner/name",
-// "branch": "hangar-floor-data", "folder": "", "poll": 60 }. poll is the
-// time between two polls in seconds, 15 to 3600 (default 60). A bad
+// "branch": "hangar-floor-data", "folder": "", "poll": 60, "write": false }.
+// poll is the time between two polls in seconds, 15 to 3600 (default 60).
+// The branch holds public data only, so by default a page reads only the
+// floor from it and writes nothing; "write": true (and only true) turns on
+// the full documents and the answers through the contents API. A bad
 // setting gives null, and the page uses its other sources.
 function ghConfig(home) {
   const g = home && typeof home.github === "object" && home.github && !Array.isArray(home.github) ? home.github : null;
@@ -387,7 +398,7 @@ function ghConfig(home) {
   folder = folder.replace(/^\/+|\/+$/g, "");
   if (folder && (folder.length > 200 || !GH_PATH.test(folder) || folder.split("/").includes(".."))) return null;
   const poll = Number.isFinite(g.poll) ? Math.min(3600, Math.max(15, Math.round(g.poll))) : 60;
-  return { repo, branch, folder, poll };
+  return { repo, branch, folder, poll, write: g.write === true };
 }
 
 // The place of a path of the tree: ["main"], ["river", "NAME"], ... or
@@ -1615,7 +1626,10 @@ note.textContent = "Loading " + HOME_TITLE + ".";
 const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
 let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
 const GH = ghConfig(HOME);
-// The GitHub source, and 1 when its token may write the answers.
+// The GitHub source, and 1 when its token may write the answers. Without
+// the setting "write": true the source gives the floor only (FLOOR_ONLY):
+// the page shows the floor as the shared floor does, and writes nothing.
+const FLOOR_ONLY = !!GH && !GH.write;
 let ghSrc = null, ghWrite = false, ghToken = () => "";
 const srcLine = document.getElementById("src");
 
@@ -1664,7 +1678,7 @@ async function apply() {
     starting = true;
     try {
       const { mount } = await import("./ztk.js");
-      app = await mount(stage, { script: startTcl() + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
+      app = await mount(stage, { script: startTcl() + (FLOOR_ONLY ? "set ::SHARE 1\n" : "") + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
       note.hidden = true;
       fit();
       addEventListener("resize", fit);
@@ -1717,9 +1731,10 @@ if (db) {
   // the token of a private repository (web/ghpage.mjs). A failed poll keeps
   // the last good data and says why in #src.
   const gh = await ghStart(GH, HOME, {
-    onData: d => { const x = stateOf(d); if (!x) return; Object.assign(S, x); clearTimeout(wait); later(); },
+    only: FLOOR_ONLY ? ["floor"] : null,
+    onData: d => { const x = FLOOR_ONLY ? floorState(d) : stateOf(d); if (!x) return; Object.assign(S, x); clearTimeout(wait); later(); },
     onState: t => { if (srcLine) srcLine.textContent = t; },
-    onAccess: async src => { ghSrc = src; ghWrite = await src.canWrite(); later(); },
+    onAccess: async src => { ghSrc = src; ghWrite = FLOOR_ONLY ? false : await src.canWrite(); later(); },
   });
   ghToken = gh.token;
 } else {

@@ -5,7 +5,7 @@
 // or of the file data.json next to it, gives it to the ztk app as a Tcl
 // script (mainTcl), and writes the answers and the messages of the app
 // back to the store.
-import { mainTcl, stateOf, floorURL, fmtTime, skyTcl } from "./data.mjs";
+import { mainTcl, stateOf, floorState, floorURL, fmtTime, skyTcl } from "./data.mjs";
 import { ghConfig } from "./github.mjs";
 import { ghStart } from "./ghpage.mjs";
 import { HOME, HOME_TITLE, note, stage, say, dark, openURL, sound, soundRequest, startTcl, moodOf } from "./page.mjs";
@@ -14,7 +14,10 @@ note.textContent = "Loading " + HOME_TITLE + ".";
 const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
 let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
 const GH = ghConfig(HOME);
-// The GitHub source, and 1 when its token may write the answers.
+// The GitHub source, and 1 when its token may write the answers. Without
+// the setting "write": true the source gives the floor only (FLOOR_ONLY):
+// the page shows the floor as the shared floor does, and writes nothing.
+const FLOOR_ONLY = !!GH && !GH.write;
 let ghSrc = null, ghWrite = false, ghToken = () => "";
 const srcLine = document.getElementById("src");
 
@@ -63,7 +66,7 @@ async function apply() {
     starting = true;
     try {
       const { mount } = await import("./ztk.js");
-      app = await mount(stage, { script: startTcl() + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
+      app = await mount(stage, { script: startTcl() + (FLOOR_ONLY ? "set ::SHARE 1\n" : "") + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
       note.hidden = true;
       fit();
       addEventListener("resize", fit);
@@ -116,9 +119,10 @@ if (db) {
   // the token of a private repository (web/ghpage.mjs). A failed poll keeps
   // the last good data and says why in #src.
   const gh = await ghStart(GH, HOME, {
-    onData: d => { const x = stateOf(d); if (!x) return; Object.assign(S, x); clearTimeout(wait); later(); },
+    only: FLOOR_ONLY ? ["floor"] : null,
+    onData: d => { const x = FLOOR_ONLY ? floorState(d) : stateOf(d); if (!x) return; Object.assign(S, x); clearTimeout(wait); later(); },
     onState: t => { if (srcLine) srcLine.textContent = t; },
-    onAccess: async src => { ghSrc = src; ghWrite = await src.canWrite(); later(); },
+    onAccess: async src => { ghSrc = src; ghWrite = FLOOR_ONLY ? false : await src.canWrite(); later(); },
   });
   ghToken = gh.token;
 } else {

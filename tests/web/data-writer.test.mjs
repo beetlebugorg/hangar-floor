@@ -33,40 +33,43 @@ try {
   git(work, "push", "-q", "origin", "main");
   spawnSync("mkdir", [docs]);
   writeFileSync(join(docs, "main.json"), JSON.stringify({ title: "Lumen" }) + "\n");
-  writeFileSync(join(docs, "floor.json"), JSON.stringify({ prs: [] }) + "\n");
-  writeFileSync(join(docs, "river.json"), JSON.stringify({ t: "2026-12-02T10:00:00Z", k: "merge", h: "one" }) + "\n");
+  writeFileSync(join(docs, "floor.json"), JSON.stringify({ prs: [], dock: 2, tokens: { L: { context: 0.4 } }, talk: [{ from: "L", to: "M", text: "a" }], note: "x" }) + "\n");
   writeFileSync(join(docs, "bad.json"), "not json\n");
 
+  // The branch holds public data only: each other document is refused.
   check("a bad path is refused", tool(work, "put", "state/other", join(docs, "main.json")).code === 1, "");
-  check("a file that is not JSON is refused", tool(work, "put", "state/main", join(docs, "bad.json")).code === 1, "");
-  check("push with nothing kept does nothing", /nothing to push/.test(tool(work, "push").out), "");
-  for (const [p, f] of [["state/main", "main.json"], ["state/floor", "floor.json"], ["river/2026-12-02", "river.json"]]) {
-    const r = tool(work, "put", p, join(docs, f));
-    check("put " + p, r.code === 0 && r.out.startsWith("kept " + p + ".json"), r);
+  for (const p of ["state/main", "state/plan", "river/2026-12-02", "questions/q1", "inbox/m1"]) {
+    const r = tool(work, "put", p, join(docs, "main.json"));
+    check("put " + p + " is refused as not public", r.code === 1 && /is not public data/.test(r.out), r);
   }
+  check("a file that is not JSON is refused", tool(work, "put", "state/floor", join(docs, "bad.json")).code === 1, "");
+  check("push with nothing kept does nothing", /nothing to push/.test(tool(work, "push").out), "");
+  let r = tool(work, "put", "state/floor", join(docs, "floor.json"));
+  check("put state/floor removes each key that is not public", r.code === 0 && /removed the keys that are not public: tokens, talk, note/.test(r.out) && /kept state\/floor.json/.test(r.out), r);
   const st = tool(work, "status");
-  check("status lists the three documents", st.out.split("\n").filter(Boolean).length === 3, st);
-  let r = tool(work, "push");
-  check("the first push makes the branch with one commit", r.code === 0 && /pushed [0-9a-f]{12} to origin hangar-floor-data: 3 documents/.test(r.out), r);
-  check("the branch has the files of the documents", git(remote, "ls-tree", "-r", "--name-only", "hangar-floor-data") === "river/2026-12-02.json\nstate/floor.json\nstate/main.json", git(remote, "ls-tree", "-r", "--name-only", "hangar-floor-data"));
-  check("the commit has the author of the git config and the message", git(remote, "log", "-1", "--format=%an|%s", "hangar-floor-data") === "Test Coordinator|Update the floor data: river/2026-12-02, state/floor, state/main", git(remote, "log", "-1", "--format=%an|%s", "hangar-floor-data"));
-  check("the content is the file", git(remote, "show", "hangar-floor-data:state/main.json") === '{"title":"Lumen"}', "");
+  check("status lists the one document", st.out.split("\n").filter(Boolean).length === 1, st);
+  r = tool(work, "push");
+  check("the first push makes the branch with one commit", r.code === 0 && /pushed [0-9a-f]{12} to origin hangar-floor-data: 1 document/.test(r.out), r);
+  check("the branch has only the floor", git(remote, "ls-tree", "-r", "--name-only", "hangar-floor-data") === "state/floor.json", git(remote, "ls-tree", "-r", "--name-only", "hangar-floor-data"));
+  check("the commit has the author of the git config and the message", git(remote, "log", "-1", "--format=%an|%s", "hangar-floor-data") === "Test Coordinator|Update the floor data: state/floor", git(remote, "log", "-1", "--format=%an|%s", "hangar-floor-data"));
+  const pub = JSON.parse(git(remote, "show", "hangar-floor-data:state/floor.json"));
+  check("the floor on the branch has only the public keys", JSON.stringify(pub) === '{"prs":[],"dock":2}', pub);
   check("the work tree, the index, and main stay as they were", git(work, "status", "--porcelain") === "" && git(work, "rev-parse", "--abbrev-ref", "HEAD") === "main" && git(remote, "rev-list", "--count", "main") === "1", "");
   check("the list is empty after the push", /nothing to push/.test(tool(work, "status").out), "");
 
-  // A second update is one more commit on top, and keeps the other files.
+  // A second update is one more commit on top.
   writeFileSync(join(docs, "floor.json"), JSON.stringify({ prs: [{ repo: "lumen", n: 1, stage: "gate" }] }) + "\n");
   tool(work, "put", "state/floor.json", join(docs, "floor.json"));
   r = tool(work, "push");
-  check("the second push is one commit with the first as its parent", r.code === 0 && git(remote, "rev-list", "--count", "hangar-floor-data") === "2", r);
-  check("the other files stay", git(remote, "ls-tree", "-r", "--name-only", "hangar-floor-data").split("\n").length === 3 && git(remote, "show", "hangar-floor-data:state/floor.json").includes('"gate"'), "");
+  check("the second push is one commit with the first as its parent", r.code === 0 && git(remote, "rev-list", "--count", "hangar-floor-data") === "2" && git(remote, "show", "hangar-floor-data:state/floor.json").includes('"gate"'), r);
 
   // The same content again: no commit.
   tool(work, "put", "state/floor", join(docs, "floor.json"));
   r = tool(work, "push");
   check("a push with no change makes no commit", /no change/.test(r.out) && git(remote, "rev-list", "--count", "hangar-floor-data") === "2", r);
 
-  // The branch moved on the remote: the push makes its commit on the new head.
+  // The branch moved on the remote, with an old document that is not
+  // public: the push makes its commit on the new head and names it.
   const other = join(top, "other");
   git(top, "clone", "-q", "-b", "hangar-floor-data", remote, other);
   git(other, "config", "user.name", "Other");
@@ -75,27 +78,22 @@ try {
   git(other, "add", "state/plan.json");
   git(other, "commit", "-q", "-m", "Plan");
   git(other, "push", "-q", "origin", "hangar-floor-data");
-  tool(work, "put", "questions/q1", join(docs, "main.json"));
-  r = tool(work, "push", "--folder", "", "--message", "Ask one question");
-  check("a push after a change of the remote keeps that change", r.code === 0 && git(remote, "rev-list", "--count", "hangar-floor-data") === "4" && git(remote, "ls-tree", "-r", "--name-only", "hangar-floor-data").includes("state/plan.json") && git(remote, "log", "-1", "--format=%s", "hangar-floor-data") === "Ask one question", r);
+  writeFileSync(join(docs, "floor.json"), JSON.stringify({ prs: [], dock: 5 }) + "\n");
+  tool(work, "put", "state/floor", join(docs, "floor.json"));
+  r = tool(work, "push", "--folder", "", "--message", "Five issues");
+  check("a push after a change of the remote keeps that change and names a document that is not public", r.code === 0 && git(remote, "rev-list", "--count", "hangar-floor-data") === "4" && /not public: state\/plan.json/.test(r.out) && git(remote, "log", "-1", "--format=%s", "hangar-floor-data") === "Five issues", r);
 
-  // An answer of the owner on the branch stays when the coordinator writes the question again.
-  const own = join(top, "own");
-  git(top, "clone", "-q", "-b", "hangar-floor-data", remote, own);
-  git(own, "config", "user.name", "Owner");
-  git(own, "config", "user.email", "owner@example.invalid");
-  writeFileSync(join(own, "questions", "q1.json"), JSON.stringify({ title: "Lumen", answer: "yes", answeredAt: "2026-12-02T12:00:00Z" }) + "\n");
-  git(own, "commit", "-q", "-am", "Answer the question q1");
-  git(own, "push", "-q", "origin", "hangar-floor-data");
-  tool(work, "put", "questions/q1", join(docs, "main.json"));
-  tool(work, "put", "state/floor", join(docs, "river.json"));
+  // A list of an older writer with a document that is not public.
+  const list = join(work, ".git", "hangar-floor-data.list");
+  writeFileSync(list, "questions/q1.json " + "0".repeat(40) + "\n");
   r = tool(work, "push");
-  check("a push keeps the answer of the owner in its question", r.code === 0 && /kept the answer of the owner in questions\/q1.json/.test(r.out) && git(remote, "show", "hangar-floor-data:questions/q1.json").includes('"answer":"yes"') && git(remote, "show", "hangar-floor-data:state/floor.json").includes('"merge"'), r);
+  check("push refuses a kept document that is not public", r.code === 1 && /not public data/.test(r.out), r);
+  rmSync(list);
 
   // A folder of the branch.
-  tool(work, "put", "state/main", join(docs, "main.json"));
+  tool(work, "put", "state/floor", join(docs, "floor.json"));
   r = tool(work, "push", "--branch", "data2", "--folder", "floor/x");
-  check("--branch and --folder put the files below the folder of a new branch", r.code === 0 && git(remote, "ls-tree", "-r", "--name-only", "data2") === "floor/x/state/main.json", r);
+  check("--branch and --folder put the files below the folder of a new branch", r.code === 0 && git(remote, "ls-tree", "-r", "--name-only", "data2") === "floor/x/state/floor.json", r);
   check("a bad branch is refused", tool(work, "push", "--branch", "a..b").code === 1, "");
 } finally {
   rmSync(top, { recursive: true, force: true });

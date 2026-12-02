@@ -35,8 +35,11 @@ const GH_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 const GH_PATH = /^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
 
 // The settings of the source from #home: "github": { "repo": "owner/name",
-// "branch": "hangar-floor-data", "folder": "", "poll": 60 }. poll is the
-// time between two polls in seconds, 15 to 3600 (default 60). A bad
+// "branch": "hangar-floor-data", "folder": "", "poll": 60, "write": false }.
+// poll is the time between two polls in seconds, 15 to 3600 (default 60).
+// The branch holds public data only, so by default a page reads only the
+// floor from it and writes nothing; "write": true (and only true) turns on
+// the full documents and the answers through the contents API. A bad
 // setting gives null, and the page uses its other sources.
 export function ghConfig(home) {
   const g = home && typeof home.github === "object" && home.github && !Array.isArray(home.github) ? home.github : null;
@@ -49,7 +52,7 @@ export function ghConfig(home) {
   folder = folder.replace(/^\/+|\/+$/g, "");
   if (folder && (folder.length > 200 || !GH_PATH.test(folder) || folder.split("/").includes(".."))) return null;
   const poll = Number.isFinite(g.poll) ? Math.min(3600, Math.max(15, Math.round(g.poll))) : 60;
-  return { repo, branch, folder, poll };
+  return { repo, branch, folder, poll, write: g.write === true };
 }
 
 // The place of a path of the tree: ["main"], ["river", "NAME"], ... or

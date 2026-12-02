@@ -38,3 +38,17 @@ test tokens-5 {no usage gives nothing; the JSON of a summary and of nothing} -bo
     list [hangar::tokens::summary {{"type":"user"}} "" 200000] [hangar::tokens::json ""] \
         [hangar::tokens::json {context 0.41 used 410000 limit 1000000 out_today 228000 at 2026-12-02T14:02:10Z}]
 } -result {{} {{}} {{"context": 0.41, "limit": 1000000, "used": 410000, "out_today": 228000, "at": "2026-12-02T14:02:10Z"}}}
+
+test tokens-actual-1 {a count in few letters} -body {
+    lmap n {0 950 1499 180000 999499 1200000 2000000} { hangar::tokens::short $n }
+} -result {0 950 1K 180K 999K 1.2M 2M}
+
+test tokens-actual-2 {the actual line from a start mark} -body {
+    list [hangar::tokens::actual 1000 50000 4900 230000 1] [hangar::tokens::actual 1000 10 1000 5 0]
+} -result {{actual: 65 min to the PR, 180K output tokens, 1 rework} {actual: 0 min to the PR, 0 output tokens, 0 rework}}
+
+test tokens-actual-3 {the estimates reader reads the line back} -setup {
+    source [file join [file dirname [info script]] .. lib estimates.tcl]
+} -body {
+    hangar::estimates::line [hangar::tokens::actual 1000 50000 4900 1250000 2]
+} -result {kind actual minutes 65 tokens 1200000 rework 2}

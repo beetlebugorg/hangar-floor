@@ -6093,6 +6093,13 @@ proc fboardcard {k} {
                 lappend L [list "[dict get $s open] open, [dict get $s closed] closed, [dict get $s merged] PRs merged" FS]
             }
             if {[dict get $f rate] ne ""} { lappend L [list "pace: [dict get $f rate] issues each hour, over the last hours" FS] }
+            # The open issues with no estimate are not in the open work.
+            set ne [fget $b no_estimate]
+            set k [fget $ne count 0]
+            if {[dict exists $f work_min] && [string is integer -strict $k] && $k > 0} {
+                set names [lmap e [fget $ne list] { expr {"[fget $e repo] [fget $e n]"} }]
+                lappend L [list "[expr {$k == 1 ? "1 open issue has" : "$k open issues have"}] no estimate: [join $names {, }][expr {$k > [llength $names] ? ", and more" : ""}]" FS]
+            }
             lappend L [list "thick: open  ·  thin: scope  ·  dashed: ideal  ·  dotted: forecast" FS]
             if {[dict get $f state] eq "cut"} {
                 set cand [fget $b candidates]

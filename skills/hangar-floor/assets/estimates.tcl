@@ -5,11 +5,17 @@
 # table for each session, kind, and size, and the correction factor of
 # each session. A session multiplies its next estimate by its factor.
 #
-#   tclsh estimates.tcl -R OWNER/NAME ?-R ...? --milestone TITLE ?--json? ?--gh PROGRAM?
+#   tclsh estimates.tcl -R ?SHORT=?OWNER/NAME ?-R ...? --milestone TITLE ?--json? ?--gh PROGRAM?
 #
-# -R          a repo of the milestone.
+# -R          a repo of the milestone, with the short name of the floor
+#             (default: NAME).
 # --milestone the title of the milestone, the same in each repo.
-# --json      prints {"table": [...], "factors": {...}} in place of text.
+# --json      prints one JSON object in place of text: table, factors,
+#             team_factor (the median of the factors, or null), issues
+#             (for the key work: each issue with an estimate gives
+#             est_min, start, actual_min, and session), and prs (for the
+#             key prs: each PR that closes such an issue gives est_min
+#             and actual_min). It also reads the PR list of each repo.
 # --gh        the gh program to run (default: gh). The tests give a fake.
 #
 # It uses only the GitHub CLI gh, with the login of gh: the issue list of
@@ -27,7 +33,7 @@ proc fail {text} {
     exit 1
 }
 proc usage {} {
-    return "usage: tclsh estimates.tcl -R OWNER/NAME ?-R ...? --milestone TITLE ?--json? ?--gh PROGRAM?"
+    return "usage: tclsh estimates.tcl -R ?SHORT=?OWNER/NAME ?-R ...? --milestone TITLE ?--json? ?--gh PROGRAM?"
 }
 proc gh {args} {
     if {[catch {exec $::GH {*}$args 2>@1} out]} { fail "gh [join $args { }]: [string range $out 0 400]" }
@@ -51,8 +57,8 @@ while {[llength $args]} {
     set args [lassign $args v]
     switch -- $k {
         -R {
-            if {![regexp {^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$} $v]} { fail "-R wants OWNER/NAME, not $v" }
-            lappend repos $v
+            if {![regexp {^(?:([a-z0-9_-]{1,40})=)?([A-Za-z0-9_.-]+/([A-Za-z0-9_.-]+))$} $v -> short full name]} { fail "-R wants ?SHORT=?OWNER/NAME, not $v" }
+            lappend repos [expr {$short eq "" ? $name : $short}] $full
         }
         --milestone - --gh { dict set o [string range $k 2 end] $v }
         default { fail [usage] }
@@ -61,19 +67,9 @@ while {[llength $args]} {
 if {![llength $repos] || [dict get $o milestone] eq ""} { fail [usage] }
 set GH [dict get $o gh]
 
-# One row for each line of a comment that starts with one of the three
-# words: the issue, its labels, the author, and the line (@tsv of jq).
-set jq {.[] | . as $i | .comments[] | .author.login as $a | (.body | split("\n")[] | select(test("^\\s*(estimate|actual|gate)\\s*:"; "i"))) as $l | [$i.number, ([$i.labels[].name] | join(",")), $a, $l] | @tsv}
 set rows {}
-foreach repo $repos {
-    set name [lindex [split $repo /] 1]
-    foreach line [split [string trim [gh issue list -R $repo --milestone [dict get $o milestone] --state all --limit 1000 --json number,labels,comments --jq $jq] \n] \n] {
-        if {$line eq ""} continue
-        set fields [split $line \t]
-        set fields [lmap v $fields { string map {\\t \t \\n \n \\r \r \\\\ \\} $v }]
-        lassign $fields n labels author text
-        lappend rows [list $name/$n [split $labels ,] $author $text]
-    }
+foreach {short repo} $repos {
+    lappend rows {*}[hangar::estimates::rows $short [gh issue list -R $repo --milestone [dict get $o milestone] --state all --limit 1000 --json number,labels,comments --jq $hangar::estimates::JQ]]
 }
 set issues [hangar::estimates::issues $rows]
 set table [hangar::estimates::table $issues]
@@ -88,4 +84,13 @@ set t [lmap r $table {
 }]
 set f {}
 dict for {s v} $factors { lappend f "[jstr $s]: {\"factor\": [dict get $v factor], \"count\": [dict get $v count]}" }
-puts "{\"table\": \[[join $t {, }]\], \"factors\": {[join $f {, }]}}"
+# The PRs and the issues they close, for the map of the key prs.
+set links {}
+foreach {short repo} $repos {
+    foreach line [split [string trim [gh pr list -R $repo --state all --limit 300 --json number,closingIssuesReferences --jq {.[] | .number as $n | .closingIssuesReferences[] | [$n, .number] | @tsv}] \n] \n] {
+        set fields [split $line \t]
+        if {[llength $fields] == 2} { lappend links [list $short/[lindex $fields 0] $short/[lindex $fields 1]] }
+    }
+}
+set tf [hangar::estimates::teamFactor $factors]
+puts "{\"table\": \[[join $t {, }]\], \"factors\": {[join $f {, }]}, \"team_factor\": [expr {$tf eq "" ? "null" : $tf}], [hangar::estimates::mapJson $issues $links]}"

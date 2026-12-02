@@ -59,3 +59,20 @@ test estimates-8 {the text of the table and the factors} -body {
     set is [hangar::estimates::issues $rows]
     split [hangar::estimates::render [hangar::estimates::table $is] [hangar::estimates::factor $is]] \n
 } -match glob -result {{session*ratio} {M *other*S*1*60 min*30 min*0.50} * {} {M: factor 0.50 from 1 issues; multiply the next estimate by it} *}
+
+test estimates-9 {the rows of gh: tabs, escapes, and the time of the comment} -body {
+    hangar::estimates::rows lumen "1\tbug,ui\tW\testimate: 40 min\\tx\t2026-12-02T10:00:00Z\n\n2\t\tM\tactual: 1 h\t\n"
+} -result {{lumen/1 {bug ui} W {estimate: 40 min	x} 2026-12-02T10:00:00Z} {lumen/2 {} M {actual: 1 h} {}}}
+
+test estimates-10 {the factor of the team and the open work} -body {
+    set is [hangar::estimates::issues $rows]
+    list [hangar::estimates::teamFactor [hangar::estimates::factor $is]] [hangar::estimates::teamFactor {}] \
+        [hangar::estimates::openWork $is {{lumen/1 a} {web/6 b} {web/7 c} {web/8 d}}]
+} -result {1.12 {} {open_min 50 missing {{web/7 c} {web/8 d}}}}
+
+test estimates-11 {the burn keys and the maps as JSON} -body {
+    set is [hangar::estimates::issues [list {lumen/1 {} W {estimate: 40 min} 2026-12-02T10:00:00Z} {lumen/1 {} W {actual: 1 h}} {web/2 {} M {estimate: 20 min}}]]
+    list [hangar::estimates::burnJson [hangar::estimates::openWork $is {{lumen/1 a} {web/3 {say "hi"}}}] 1.4 2] \
+        [hangar::estimates::burnJson {open_min 0 missing {}} "" ""] \
+        [hangar::estimates::mapJson $is {{lumen/7 lumen/1} {web/8 web/2} {web/9 web/5}}]
+} -result {{"open_min": 40, "factor": 1.4, "seats": 2, "no_estimate": [{"repo": "web", "n": 3, "t": "say \"hi\""}]} {"open_min": 0, "no_estimate": []} {"issues": {"lumen/1": {"est_min": 40, "start": "2026-12-02T10:00:00Z", "actual_min": 60, "session": "W"}, "web/2": {"est_min": 20, "session": "M"}}, "prs": {"lumen/7": {"est_min": 40, "actual_min": 60, "issue": "lumen/1"}, "web/8": {"est_min": 20, "issue": "web/2"}}}}

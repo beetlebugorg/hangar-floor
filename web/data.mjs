@@ -168,7 +168,9 @@ export function burnTcl(b) {
   // the correction factor, and the sessions that work.
   const fa = typeof o.factor === "number" && o.factor >= 0.05 && o.factor <= 20 ? " factor " + String(Math.round(o.factor * 100) / 100) : "";
   const se = Number.isInteger(o.seats) && o.seats >= 1 && o.seats <= 20 ? " seats " + o.seats : "";
-  const hrs = Number.isInteger(o.open_min) && o.open_min >= 0 && o.open_min <= 1e6 ? " open_min " + o.open_min + fa + se : "";
+  const ne = arr0(o.no_estimate).filter(p => p && typeof p === "object");
+  const nel = " no_estimate [dict create count " + ne.length + " list " + tl(each(ne.slice(0, 8), p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + "]", "an issue with no estimate")) + "]";
+  const hrs = Number.isInteger(o.open_min) && o.open_min >= 0 && o.open_min <= 1e6 ? " open_min " + o.open_min + fa + se + nel : "";
   return "[dict create start_s " + st + " work_end_s " + we + " qa_end_s " + qe + " start_et " + w(st) + " work_end_et " + w(we) + " qa_end_et " + w(qe) + " samples " + tl(samples) + " candidates " + tl(cand) + hrs + "]";
 }
 

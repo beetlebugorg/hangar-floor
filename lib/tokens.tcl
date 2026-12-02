@@ -21,7 +21,7 @@
 # transcript compare as text.
 
 namespace eval hangar::tokens {
-    namespace export entry summary json
+    namespace export entry summary json short actual
     variable FIELDS {input_tokens cache_read_input_tokens cache_creation_input_tokens output_tokens}
 }
 
@@ -92,4 +92,21 @@ proc hangar::tokens::json {s} {
     if {$s eq ""} { return "{}" }
     format {{"context": %s, "limit": %d, "used": %d, "out_today": %d, "at": "%s"}} \
         [dict get $s context] [dict get $s limit] [dict get $s used] [dict get $s out_today] [dict get $s at]
+}
+
+# A count of tokens in few letters: 950, 180K, 1.2M.
+proc hangar::tokens::short {n} {
+    if {$n < 1000} { return $n }
+    if {$n < 1000000} { return "[expr {round($n / 1000.0)}]K" }
+    return "[string trimright [string trimright [format %.1f [expr {$n / 1000000.0}]] 0] .]M"
+}
+
+# The "actual:" line of the process from a start mark: start and out0
+# (the seconds and the output tokens of the session at the start), now
+# and out (the same at the PR), and the count of reworks. The tokens are
+# those of this transcript only.
+proc hangar::tokens::actual {start out0 now out rework} {
+    set m [expr {max(0, round(($now - $start) / 60.0))}]
+    set t [expr {max(0, $out - $out0)}]
+    return "actual: $m min to the PR, [short $t] output tokens, $rework rework"
 }

@@ -7,6 +7,7 @@
 #   tclsh counts.tcl -R SHORT=OWNER/NAME ?-R ...? --milestone TITLE \
 #       ?--tz ZONE? ?--day YYYY-MM-DD? ?--limit N? ?--into FILE? ?--gh PROGRAM? \
 #       ?--start HH:MM --work-end HH:MM --qa-end HH:MM? ?--now STAMP?
+#       ?--estimates ?--history TITLE ...? ?--seats N??
 #
 # -R          a repo of the floor: its short name (the key of repos in
 #             state/main) and its name on GitHub.
@@ -23,6 +24,14 @@
 #             key burn. A time at or before the one before it is on the
 #             next day, so "--qa-end 00:00" is midnight.
 # --now       the time of now as a UTC stamp (default: the clock).
+# --estimates adds the forecast in hours to burn: open_min (the sum of
+#             the last "estimate:" line of each open issue of the
+#             milestone), factor (the median of the correction factors
+#             of the sessions, from the issues with an estimate and an
+#             actual), and no_estimate (the open issues with none). The
+#             rules are in lib/estimates.tcl.
+# --history   a milestone more for the factor (repeat it).
+# --seats     the sessions that work on the milestone (burn.seats).
 #
 # It uses only the GitHub CLI gh, with the login of gh: the PR list of each
 # repo (merged, with mergedAt; not the search, which is late) and the
@@ -35,13 +44,14 @@ if {![file exists [file join $lib counts.tcl]]} { set lib [file join $here .. ..
 source [file join $lib data.tcl]
 source [file join $lib dates.tcl]
 source [file join $lib counts.tcl]
+source [file join $lib estimates.tcl]
 
 proc fail {text} {
     puts stderr "counts.tcl: $text"
     exit 1
 }
 proc usage {} {
-    return "usage: tclsh counts.tcl -R SHORT=OWNER/NAME ?-R ...? --milestone TITLE ?--tz ZONE? ?--day YYYY-MM-DD? ?--limit N? ?--into FILE? ?--gh PROGRAM? ?--start HH:MM --work-end HH:MM --qa-end HH:MM? ?--now STAMP?"
+    return "usage: tclsh counts.tcl -R SHORT=OWNER/NAME ?-R ...? --milestone TITLE ?--tz ZONE? ?--day YYYY-MM-DD? ?--limit N? ?--into FILE? ?--gh PROGRAM? ?--start HH:MM --work-end HH:MM --qa-end HH:MM? ?--now STAMP? ?--estimates? ?--history TITLE ...? ?--seats N?"
 }
 proc gh {args} {
     if {[catch {exec $::GH {*}$args 2>@1} out]} { fail "gh [join $args { }]: [string range $out 0 400]" }
@@ -52,11 +62,13 @@ proc rows {text} {
 }
 
 set repos {}
-set o [dict create milestone "" tz "" day "" limit 300 into "" gh gh start "" work-end "" qa-end "" now ""]
+set o [dict create milestone "" tz "" day "" limit 300 into "" gh gh start "" work-end "" qa-end "" now "" estimates 0 seats ""]
+set history {}
 set args $argv
 while {[llength $args]} {
     set args [lassign $args k]
     if {$k in {-h --help}} { puts [usage]; exit 0 }
+    if {$k eq "--estimates"} { dict set o estimates 1; continue }
     if {![llength $args]} { fail [usage] }
     set args [lassign $args v]
     switch -- $k {
@@ -64,11 +76,18 @@ while {[llength $args]} {
             if {![regexp {^([a-z0-9_-]{1,40})=([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$} $v -> short full]} { fail "-R wants SHORT=OWNER/NAME, not $v" }
             dict set repos $short $full
         }
+        --history { lappend history $v }
+        --seats {
+            if {![string is integer -strict $v] || $v < 1 || $v > 20} { fail "--seats takes a number from 1 to 20" }
+            dict set o seats $v
+        }
         --milestone - --tz - --day - --limit - --into - --gh - --start - --work-end - --qa-end - --now { dict set o [string range $k 2 end] $v }
         default { fail [usage] }
     }
 }
 if {![dict size $repos] || [dict get $o milestone] eq ""} { fail [usage] }
+if {([llength $history] || [dict get $o seats] ne "") && ![dict get $o estimates]} { fail "--history and --seats go with --estimates" }
+if {[dict get $o estimates] && [dict get $o work-end] eq ""} { fail "--estimates needs the burn-down: give --start, --work-end, and --qa-end" }
 set GH [dict get $o gh]
 if {![string is integer -strict [dict get $o limit]] || [dict get $o limit] < 1} { fail "--limit wants a number" }
 
@@ -117,6 +136,26 @@ if {[lsearch -exact -not $shift ""] >= 0} {
     if {$now eq ""} { set now [clock format [clock seconds] -format "%Y-%m-%dT%H:%M:%SZ" -timezone :UTC] }
     lassign $stamps s0 s1 s2
     if {[catch {hangar::counts::burn [dict create start $s0 day $start work_end $s1 qa_end $s2 now $now] $iss $prs $closing} burn]} { fail $burn }
+    # The forecast in hours: the last estimate of each open issue of the
+    # milestone, and the factor of the team from the estimates and the
+    # actuals of this milestone and of the --history milestones.
+    if {[dict get $o estimates]} {
+        set erows {}
+        set open {}
+        foreach ms [concat [list [dict get $o milestone]] $history] {
+            dict for {short full} $repos {
+                lappend erows {*}[hangar::estimates::rows $short [gh issue list -R $full --milestone $ms --state all --limit 1000 --json number,labels,comments --jq $hangar::estimates::JQ]]
+            }
+        }
+        foreach r $iss {
+            lassign $r short n state - - title
+            if {[string toupper $state] eq "OPEN"} { lappend open [list $short/$n $title] }
+        }
+        set eis [hangar::estimates::issues $erows]
+        set work [hangar::estimates::openWork $eis $open]
+        set factor [hangar::estimates::teamFactor [hangar::estimates::factor $eis]]
+        set burn "[string range $burn 0 end-1], [hangar::estimates::burnJson $work $factor [dict get $o seats]]\}"
+    }
     lappend keys burn $burn
 }
 

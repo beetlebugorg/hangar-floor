@@ -73,7 +73,10 @@ check("workest has the estimate and the start; a bad estimate is none", est.incl
 check("a PR keeps its estimate and actual time; a bad one is {}", est.includes(" est_min 40 actual_min 65]") && est.includes(" est_min {} actual_min {}]"), est.slice(0, 400));
 const bh = burnTcl({ start: "2026-12-02T08:00:00Z", work_end: "2026-12-02T20:00:00Z", qa_end: "2026-12-02T22:00:00Z", open_min: 540, factor: 1.4, seats: 3 });
 const bx = burnTcl({ start: "2026-12-02T08:00:00Z", work_end: "2026-12-02T20:00:00Z", qa_end: "2026-12-02T22:00:00Z", open_min: -5, factor: 99, seats: 3 });
-check("burn keeps open_min, factor, and seats when they are good", bh.endsWith(" open_min 540 factor 1.4 seats 3]") && !bx.includes("open_min") && !bx.includes("factor"), [bh.slice(-60), bx.slice(-60)]);
+check("burn keeps open_min, factor, and seats when they are good", bh.endsWith(" open_min 540 factor 1.4 seats 3 no_estimate [dict create count 0 list [list ]]]") && !bx.includes("open_min") && !bx.includes("factor"), [bh.slice(-60), bx.slice(-60)]);
+
+const bn = burnTcl({ start: "2026-12-02T08:00:00Z", work_end: "2026-12-02T20:00:00Z", qa_end: "2026-12-02T22:00:00Z", open_min: 60, no_estimate: [{ repo: "lumen", n: 5, t: "x" }, "bad", { repo: "web", n: 6 }] });
+check("burn counts and lists the open issues with no estimate", bn.endsWith(' no_estimate [dict create count 2 list [list [dict create repo "lumen" n "5"] [dict create repo "web" n "6"]]]]'), bn.slice(-120));
 
 const hp = floorTcl({ work: { L: { t: "Gate", helpers: [{ t: "Build <b>x</b>", repo: "lumen", n: 47 }, { t: "Docs", n: -2 }, "bad", { t: "a" }, { t: "b" }] }, W: "text" } }, new Date(), "");
 check("helpers: at most 3 objects of text, repo, and a good number", hp.includes(' helpers [dict create W {} M {} L [list [dict create t "Build x" repo "lumen" n 47] [dict create t "Docs" repo "" n {}] [dict create t "a" repo "" n {}]]] '), hp.slice(hp.indexOf(" helpers "), hp.indexOf(" status ")));

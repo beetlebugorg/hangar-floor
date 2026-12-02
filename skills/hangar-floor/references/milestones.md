@@ -4,14 +4,14 @@ Each day (or each release) has one milestone in each repo. Each open issue has t
 
 ## The script
 
-`assets/milestones.py` uses only the GitHub CLI `gh`. Check `gh auth status` first.
+`assets/milestones.tcl` uses only the GitHub CLI `gh`. Check `gh auth status` first.
 
 A dry run is the default. It reads the milestones and the issues and prints each change as `would run: gh ...`. Show that output to the owner. Run the same command with `--apply` only after the owner's yes, because milestones and issue edits are visible to everyone who watches the repo.
 
 ### Create a plan of days
 
 ```sh
-python3 assets/milestones.py create -R example-org/lumen -R example-org/lumen-web \
+tclsh assets/milestones.tcl create -R example-org/lumen -R example-org/lumen-web \
     --start 2026-12-02 --days 5 --title "v0.{n}.0" --first 4 \
     --focus-file focus.txt --due-time 17:00 --tz Europe/Berlin
 ```
@@ -24,7 +24,7 @@ python3 assets/milestones.py create -R example-org/lumen -R example-org/lumen-we
 ### Move the open issues at the end of a day
 
 ```sh
-python3 assets/milestones.py shift -R example-org/lumen --from v0.4.0 --to v0.5.0 --close
+tclsh assets/milestones.tcl shift -R example-org/lumen --from v0.4.0 --to v0.5.0 --close
 ```
 
 It moves each open issue of `--from` to `--to`. `--close` also closes `--from`. Make `--to` with `create` first.
@@ -32,7 +32,7 @@ It moves each open issue of `--from` to `--to`. `--close` also closes `--from`. 
 ### Look at the plan
 
 ```sh
-python3 assets/milestones.py list -R example-org/lumen
+tclsh assets/milestones.tcl list -R example-org/lumen
 ```
 
 ## How to plan

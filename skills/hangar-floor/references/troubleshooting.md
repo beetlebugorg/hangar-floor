@@ -50,6 +50,6 @@ For the coordinator: keep a short notes file outside the repo with the open batc
 
 ## The status page shows old data
 
-- **Static copy:** check that `data.json` is valid JSON (`python3 -m json.tool data.json`). A bad file keeps the last good data on the page, so the page looks frozen. Check `main.updated`.
+- **Static copy:** check that `data.json` is valid JSON (`jq . data.json` prints the place of a fault). A bad file keeps the last good data on the page, so the page looks frozen. Check `main.updated`.
 - **Artifact:** check that the write to the store succeeded, and that the document path is right (`state/main`, not `main`).
 - **A link opens nothing:** the short repo name of the crate is not in `main.repos`, or the entry fails the checks of `data-shapes.md`.

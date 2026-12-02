@@ -6,7 +6,7 @@ Template of Hangar Floor skill. Replace each {{PLACEHOLDER}} and delete this com
   {{REPOS}}          the repos and their short names, such as "example-org/lumen (lumen), example-org/lumen-web (lumen-web)"
   {{PLATFORMS}}      the platforms with a worker, such as "macOS and Windows"
   {{COORD_PLATFORM}} the machine of the coordinator, such as "Linux"
-  {{GATE_COMMAND}}   the command of the gate, such as "sh tools/gate.sh"
+  {{GATE_COMMAND}}   the command of the gate, such as "tclsh tools/gate.tcl"
   {{TZ}}             the time zone of the schedule, such as "Europe/Berlin"
   {{WORK_START}}     the start of the work hours, such as "09:00"
   {{WORK_END}}       the end of the work hours, such as "17:00"

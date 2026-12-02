@@ -22,9 +22,9 @@ The reason for all of this: several AI sessions that push to one repo break `mai
 | Path | Use it for |
 |---|---|
 | `assets/PROCESS.template.md` | The work model. It becomes `PROCESS.md` in the project. |
-| `assets/gate.template.sh` | The gate as a POSIX shell script. |
-| `assets/gate.template.tcl` | The same gate in Tcl, for a project that has a tclsh. |
-| `assets/milestones.py` | Makes one milestone for each day, and moves open issues forward. Dry run by default. |
+| `assets/gate.template.tcl` | The gate, a Tcl script. |
+| `assets/milestones.tcl` | Makes one milestone for each day, and moves open issues forward. Dry run by default. |
+| `assets/serve.tcl` | Serves the status page on the local machine, for a look in a browser. |
 | `assets/site/` | The static build of Hangar Floor: `index.html`, `river.tcl`, `ztk.js`, `webgpu.js`, `ztk.wasm`, `data.json`, `README.md`. |
 | `assets/sample-data.json` | Sample data for an invented project "lumen". |
 | `references/data-shapes.md` | Every document of the status page, with an example and the rules of each field. |
@@ -38,6 +38,8 @@ Read a reference file when you reach its step. Do not load all of them at the st
 
 ## 1. Setup: a guided conversation
 
+The tools of this skill are Tcl scripts. They need a `tclsh` of Tcl 8.6 or later on the PATH. Check with `tclsh <<< 'puts [info patchlevel]'`. When the machine has none, ask the owner to install Tcl, or install `ztcl` and make a link to it with the name `tclsh`.
+
 Ask only what you need. Read the repo first (README, CI files, build files, `git remote -v`) and propose answers, so the owner only confirms. Ask in one message, as a short list:
 
 1. **The repos** and a short name for each. A short name has 1 to 40 characters of `a-z 0-9 _ -`, such as `lumen` for `example-org/lumen`. The status page uses the short names.
@@ -49,8 +51,8 @@ Ask only what you need. Read the repo first (README, CI files, build files, `git
 Then show the plan as a list of the files and the changes, and **wait for the owner's yes** before any step that changes a repo or publishes something. A plan that the owner has not seen is not approved. The steps:
 
 1. **PROCESS.md.** Fill `assets/PROCESS.template.md`. Replace each `{{PLACEHOLDER}}`; the comment at the top of the template explains each one. Delete that comment. The file goes in a PR like any other change.
-2. **The gate.** Copy `assets/gate.template.sh` to `tools/gate.sh` and put the checks of step 3 in its list. Choose the Tcl version only when the project already has a tclsh 8.6 or later; the shell version needs only `sh`, so it is the default. Run `sh tools/gate.sh --list`, then run the gate one time on `main`. A gate that fails on `main` is the first item of work. See `references/gate.md`.
-3. **Milestones.** Run `assets/milestones.py create` as a dry run, show the output to the owner, and run it with `--apply` after the yes. See `references/milestones.md`.
+2. **The gate.** Copy `assets/gate.template.tcl` to `tools/gate.tcl` and put the checks of step 3 in its list. Run `tclsh tools/gate.tcl --list`, then run the gate one time on `main`. A gate that fails on `main` is the first item of work. See `references/gate.md`.
+3. **Milestones.** Run `tclsh assets/milestones.tcl create` as a dry run, show the output to the owner, and run it with `--apply` after the yes. See `references/milestones.md`.
 4. **The status page.** Choose one:
    - When this session has a tool that publishes a Claude artifact with a data store, publish `assets/site/index.html` with `river.tcl` and the runtime files as the files of the artifact, and write the documents of `references/data-shapes.md` to the store. The owner then answers questions on the page, and you read the answers from the store.
    - Otherwise, copy `assets/site/` to a folder outside the repo (or a static host that the owner names), and write `data.json` there. The page reads the file again every 10 seconds. It is read-only: the owner answers in chat, not on the page.
@@ -91,7 +93,7 @@ A **worker** is a separate session that the owner runs, often on another machine
 - **End of work.** Name the head of `main` as the release candidate. A later merge goes into the next release.
 - **QA pass.** Each session tests the candidate on its platform: the tests, the release build, and the main user paths. Each reports pass or fail for each area.
 - **Release.** Follow `references/release.md`: the version PR, a green CI of `main` before the tag, then watch the release jobs to the end.
-- **Move the open issues** of today's milestone to the next milestone with `milestones.py shift`, and close today's milestone. Then a milestone always shows what shipped or ships.
+- **Move the open issues** of today's milestone to the next milestone with `milestones.tcl shift`, and close today's milestone. Then a milestone always shows what shipped or ships.
 - **Start the next day** only when the release is out or the owner says to skip it.
 
 ## 5. The status page

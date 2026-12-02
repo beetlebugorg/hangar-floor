@@ -1,0 +1,26 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/setup-ztcl
+      - name: Check the skill
+        run: ztcl --allow file,channels --tclsh tools/check.tcl
+      - name: Pack
+        run: ztcl --allow file,channels,exec --tclsh tools/pack.tcl
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The notes are the entry of this tag in CHANGELOG.md.
+          awk -v t="## $TAG" '$0 ~ "^## " { on = (index($0, t) == 1) ; next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest \
+            dist/hangar-floor.skill dist/hangar-floor-site.zip dist/SHA256SUMS

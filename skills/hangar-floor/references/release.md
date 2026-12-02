@@ -11,7 +11,7 @@ A release comes after the QA pass. Each step has a reason; skip none without the
 5. **Green CI of `main` before the tag.** Wait for the CI run of the version commit. Tag only after it passes. Reason: a tag on a red commit ships a broken package, and a tag is hard to take back.
 6. **Tag.** Use the name of the release, such as `v0.4.0`. Push the tag only with the owner's word for the first release; later releases follow the plan that the owner approved.
 7. **Watch the release jobs** to the end. Check that each package exists and that one of them installs and runs. A release job that fails after the tag is a fault of the release.
-8. **Close the milestone** and move its open issues forward: `milestones.py shift --from <old> --to <new> --close`.
+8. **Close the milestone** and move its open issues forward: `milestones.tcl shift --from <old> --to <new> --close`.
 9. **Update the page.** Move the crates of the release to `shipped`, set `floor.release` to the next name, and write a river entry of kind `merged` with the tag.
 10. **Start the next day** only when the release is out, or when the owner says to skip it.
 

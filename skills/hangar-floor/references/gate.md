@@ -8,16 +8,11 @@ The gate is one command that runs each check a change must pass before its merge
 - One command with one line for each result is easy to read, easy to quote in a merge comment, and the same for every batch.
 - The logs stay in one folder, so the coordinator can show the exact lines to the worker.
 
-## Choose the version
+## The script
 
-| Version | Use it when |
-|---|---|
-| `assets/gate.template.sh` | The default. It needs only `sh`, `sed`, `grep`, and `date`. |
-| `assets/gate.template.tcl` | The project already uses Tcl and has a tclsh 8.6 or later. |
+The gate is `assets/gate.template.tcl`. Copy it to `tools/gate.tcl` in the project. It needs a `tclsh` of Tcl 8.6 or later.
 
-Both have the same options and the same output. Copy the one you choose to `tools/gate.sh` or `tools/gate.tcl` in the project.
-
-About the Tcl version: some sandboxed Tcl runners start a program of `exec` with no environment. Then `make`, `node`, or `cargo` finds no PATH or HOME. Some of those runners give the full environment only when they run under the name `tclsh` (a link with that name to the runner). The gate stops with exit 2 when it sees no PATH, so this case is never a false failure.
+Some sandboxed Tcl runners start a program of `exec` with no environment. Then `make`, `node`, or `cargo` finds no PATH or HOME. Some of those runners give the full environment only when they run under the name `tclsh` (a link with that name to the runner). The gate stops with exit 2 when it sees no PATH, so this case is never a false failure.
 
 ## Write the list
 
@@ -54,9 +49,9 @@ Rules:
 ## Run it
 
 ```sh
-sh tools/gate.sh --list            # the names and the commands
-sh tools/gate.sh --logs ../gate-logs/batch-7
-sh tools/gate.sh --only unit,lint  # for a worker's quick check; never for a merge
+tclsh tools/gate.tcl --list           # the names and the commands
+tclsh tools/gate.tcl --logs ../gate-logs/batch-7
+tclsh tools/gate.tcl --only unit,lint  # for a worker's quick check; never for a merge
 ```
 
 Output:

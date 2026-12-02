@@ -7,9 +7,10 @@ Hangar Floor is a status page for a small team of AI coding sessions and the per
 Serve this folder from any static host. For a local test:
 
 ```sh
-cd site
-python3 -m http.server 8000 --bind 127.0.0.1
+tclsh serve.tcl site
 ```
+
+`serve.tcl` is in the folder `assets` of the skill. Any other static server works too.
 
 Then open <http://127.0.0.1:8000/>.
 
@@ -32,7 +33,7 @@ Without the store, the page is read-only. The Questions tab shows each question 
 To update the file safely, write a new file and rename it over the old one:
 
 ```sh
-python3 make-data.py > data.json.new && mv data.json.new data.json
+tclsh make-data.tcl > data.json.new && mv data.json.new data.json
 ```
 
 ## The shape of data.json

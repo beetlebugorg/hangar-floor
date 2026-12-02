@@ -143,11 +143,15 @@ The page adds a message with an empty `reply`. Read it at the next step of the l
 
 ## A small writer for data.json
 
-```python
-import json, os, time
-def save(path, data):
-    data["main"]["updated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    with open(path + ".new", "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(path + ".new", path)
+```tcl
+# Writes the text of data.json in one step, so the page never reads half a file.
+proc save {path text} {
+    set f [open $path.new w]
+    fconfigure $f -encoding utf-8
+    puts -nonewline $f $text
+    close $f
+    file rename -force $path.new $path
+}
 ```
+
+Set `main.updated` to the current UTC time in each write: `clock format [clock seconds] -format %Y-%m-%dT%H:%M:%SZ -timezone :UTC`.

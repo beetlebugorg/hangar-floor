@@ -52,7 +52,19 @@
   "L": {
    "t": "Gate of two ztcl PRs; ztk checks of five PRs",
    "repo": "ztcl",
-   "n": 1223
+   "n": 1223,
+   "helpers": [
+    {
+     "t": "Polish: the carry of a crate and the text grid",
+     "repo": "hangar-floor",
+     "n": 30
+    },
+    {
+     "t": "Flight Manual, stage 1: plain pages from a docs folder",
+     "repo": "flight-manual",
+     "n": 2
+    }
+   ]
   },
   "M": {
    "t": "lassign with lmap gives a wrong result",
@@ -184,20 +196,51 @@
    "stage": "shipped",
    "t": "The reader of estimates and actuals",
    "since": "2026-12-02T20:13:38Z"
+  },
+  {
+   "repo": "hangar-floor",
+   "n": 42,
+   "who": "L",
+   "stage": "shipped",
+   "t": "The bubble takes its text from the floor",
+   "since": "2026-12-02T20:33:00Z"
+  },
+  {
+   "repo": "hangar-floor",
+   "n": 43,
+   "who": "L",
+   "stage": "shipped",
+   "t": "The tools of the estimates",
+   "since": "2026-12-02T20:34:40Z"
   }
  ],
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "29 ZTCL, 33 ZTK, 21 HANGAR FLOOR"
+   "value": "29 ZTCL, 33 ZTK, 24 HANGAR FLOOR"
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "28 CLOSED, 9 OPEN"
+   "value": "28 CLOSED, 12 OPEN"
   }
  ],
-  "dock": 9,
+  "dock": 12,
   "issues": [
+  {
+   "repo": "ztcl",
+   "n": 1237,
+   "t": "With --tcl 8.6, set in namespace eval writes a global variable that was unset"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1236,
+   "t": "string replace on an empty string gives the replacement, where tclsh gives the empty string"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1234,
+   "t": "`interp limit` is absent, so a script cannot stop a child interpreter that runs with no end"
+  },
   {
    "repo": "ztcl",
    "n": 1232,
@@ -254,15 +297,15 @@
   "at": "2026-12-02T19:40:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T20:19:31Z",
+  "updated": "2026-12-02T20:35:28Z",
   "counts": {
-  "merged": 83,
+  "merged": 86,
   "merged_by_repo": {
    "ztcl": 29,
    "ztk": 33,
-   "hangar-floor": 21
+   "hangar-floor": 24
   },
-  "issues_open": 9,
+  "issues_open": 12,
   "issues_closed": 28
  },
   "burn": {
@@ -457,13 +500,34 @@
     "merged": 80
    },
    {
-    "t": "2026-12-02T20:19:31Z",
-    "open": 9,
+    "t": "2026-12-02T20:30:00Z",
+    "open": 10,
     "closed": 28,
-    "merged": 83
+    "merged": 84
+   },
+   {
+    "t": "2026-12-02T20:35:27Z",
+    "open": 12,
+    "closed": 28,
+    "merged": 86
    }
   ],
   "candidates": [
+   {
+    "repo": "ztcl",
+    "n": 1237,
+    "t": "With --tcl 8.6, set in namespace eval writes a global variable that was unset"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1236,
+    "t": "string replace on an empty string gives the replacement, where tclsh gives the empty string"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1234,
+    "t": "`interp limit` is absent, so a script cannot stop a child interpreter that runs with no end"
+   },
    {
     "repo": "ztcl",
     "n": 1232,

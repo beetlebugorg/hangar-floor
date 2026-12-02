@@ -3,7 +3,7 @@
 # The rows of the flip board, as pure functions of the floor data: the
 # numbers (merged today, open PRs, in the gate), CI, the next release, the
 # issues left, and the lines of the turning row (the last shipped PR, the
-# weather, the sun, the custom rows of the data). A changed letter of a
+# weather, the tokens of the day, the sun, the custom rows of the data). A changed letter of a
 # flap steps around the drum of letters to the new one. It uses
 # floor::model.
 
@@ -48,7 +48,8 @@ proc floor::board::values {floor title} {
     return $v
 }
 
-# The lines of the turning row: {text request} for each.
+# The lines of the turning row: {text request} for each. The tokens of
+# the day of the team and of each seat follow the weather.
 proc floor::board::rotation {floor last title} {
     set get floor::model::get
     set plain {{s} { string map {<code> "" </code> ""} $s }}
@@ -61,6 +62,15 @@ proc floor::board::rotation {floor last title} {
         if {[string is double -strict [$get $w temp_f]]} { append line "  [expr {round([$get $w temp_f])}]F" }
         if {[string is double -strict [$get $w wind_mph]]} { append line "  WIND [expr {round([$get $w wind_mph])}] MPH" }
         lappend rot [list "WEATHER  $line" ""]
+    }
+    set team [floor::model::teamTokens $floor]
+    if {$team ne ""} {
+        set line "TOKENS TODAY [floor::model::short $team]"
+        foreach who {L M W} {
+            set t [floor::model::tokens $floor $who]
+            if {$t ne "" && [dict get $t out] ne ""} { append line "  $who [floor::model::short [dict get $t out]]" }
+        }
+        lappend rot [list $line ""]
     }
     set sky [$get $floor sky]
     if {[$get $sky rise_et] ne ""} { lappend rot [list "SUNRISE [$get $sky rise_et]  SUNSET [$get $sky set_et]" ""] }

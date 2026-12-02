@@ -11,6 +11,7 @@ scope: <files or areas; what is out of scope>
 rules: <only the rules that differ from PROCESS.md, such as "no new dependency">
 test: <what to run on your platform before the push>
 report: one line for each item: <PR number> <state> <checks that ran>
+tokens: the output of `tclsh <skill folder>/assets/tokens.tcl` in the project folder, as the last line
 ```
 
 Example:

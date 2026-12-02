@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT
+#
+# The token numbers of a transcript (lib/tokens.tcl).
+source [file join [file dirname [info script]] .. lib tokens.tcl]
+
+proc line {type id at in read create out} {
+    format {{"parentUuid":"p","type":"%s","message":{"id":"%s","type":"message","role":"assistant","content":[{"type":"text","text":"a \"usage\":{\"input_tokens\":999}"}],"usage":{"input_tokens":%d,"cache_creation_input_tokens":%d,"cache_read_input_tokens":%d,"output_tokens":%d,"server_tool_use":{"web_search_requests":0}}},"timestamp":"%s"}} $type $id $in $create $read $out $at
+}
+
+test tokens-1 {an entry of the assistant gives its four numbers, its id, and its time} -body {
+    set e [hangar::tokens::entry [line assistant msg_01A 2026-12-02T14:02:10.401Z 2 336760 578 212]]
+    list [dict get $e id] [dict get $e at] [dict get $e input_tokens] [dict get $e cache_read_input_tokens] [dict get $e cache_creation_input_tokens] [dict get $e output_tokens]
+} -result {msg_01A 2026-12-02T14:02:10.401Z 2 336760 578 212}
+
+test tokens-2 {a line of the user, a line with no usage, and a bad line give nothing} -body {
+    list [hangar::tokens::entry [line user msg_01A 2026-12-02T14:00:00Z 1 1 1 1]] \
+        [hangar::tokens::entry {{"type":"assistant","message":{"id":"msg_1"}}}] \
+        [hangar::tokens::entry "\{\"type\":\"assistant\",\"message\":\{\"usage\":\{\"input_tokens\":5"]
+} -result {{} {} {}}
+
+test tokens-3 {the context is the sum of the last entry, and each message counts one time in the output} -body {
+    set lines [list \
+        [line assistant msg_old 2026-12-01T23:00:00Z 10 1000 100 5000] \
+        [line assistant msg_a 2026-12-02T09:00:00Z 10 2000 200 300] \
+        [line assistant msg_a 2026-12-02T09:00:01Z 10 2000 200 300] \
+        {{"type":"user","message":{"role":"user","content":"x"},"timestamp":"2026-12-02T09:01:00Z"}} \
+        [line assistant msg_b 2026-12-02T10:00:00.5Z 4 400000 6 90] \
+        [line assistant msg_c 2026-12-02T10:01:00Z 0 0 0 0]]
+    hangar::tokens::summary $lines 2026-12-02T05:00:00Z 1000000
+} -result {context 0.40 used 400100 limit 1000000 out_today 390 at 2026-12-02T10:00:00Z}
+
+test tokens-4 {with no start of the day, the output counts each line; the context stops at 1} -body {
+    set lines [list [line assistant msg_b 2026-12-01T09:00:00Z 0 0 0 70] [line assistant msg_a 2026-12-02T09:00:00Z 0 300000 0 50]]
+    hangar::tokens::summary $lines "" 200000
+} -result {context 1.00 used 300050 limit 200000 out_today 120 at 2026-12-02T09:00:00Z}
+
+test tokens-5 {no usage gives nothing; the JSON of a summary and of nothing} -body {
+    list [hangar::tokens::summary {{"type":"user"}} "" 200000] [hangar::tokens::json ""] \
+        [hangar::tokens::json {context 0.41 used 410000 limit 1000000 out_today 228000 at 2026-12-02T14:02:10Z}]
+} -result {{} {{}} {{"context": 0.41, "limit": 1000000, "used": 410000, "out_today": 228000, "at": "2026-12-02T14:02:10Z"}}}

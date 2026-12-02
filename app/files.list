@@ -26,6 +26,7 @@ draw-hall.tcl
 draw-crates.tcl
 draw-workers.tcl
 draw-stations.tcl
+draw-tokens.tcl
 draw-plane.tcl
 draw-traffic.tcl
 draw-ship.tcl

@@ -84,6 +84,7 @@ The page reads the same shapes from two places:
   "issues": [{ "repo": "lumen", "n": 46, "t": "The CLI prints a stack trace for an empty file" }],
   "dock": 3,
   "lamps": { "gate": "amber", "ci": "green" },
+  "tokens": { "L": { "context": 0.41, "limit": 1000000, "used": 410000, "out_today": 228000, "at": "2026-12-01T19:35:00Z" }, "M": { "context": 0.67, "limit": 200000, "out_today": 96000, "at": "2026-12-01T19:30:00Z" } },
   "lamp_notes": { "gate": "the gate runs on three PRs", "ci": "" },
   "milestones": { "lumen": 3, "lumen-web": 2 },
   "release": "v0.4.0",
@@ -104,6 +105,7 @@ The page reads the same shapes from two places:
 | `issues` | The boxes of the dock: the open issues of today's milestone. |
 | `dock` | The count of open issues of today (a number). |
 | `lamps` | `gate` and `ci`, each `green`, `amber` (busy), `red` (failed), or empty (idle). |
+| `tokens` | The token use of each seat (`L`, `M`, `W`), from `assets/tokens.tcl`. `context` is the part of the context window that the session uses now, from 0 to 1. `limit` is the size of the window, `used` the tokens in it, `out_today` the output tokens of the day, and `at` the time of the numbers. Each seat with a number `context` (or `used` and `limit`) gets a gauge in the manner of a fuel gauge: green, amber from 0.6, and red from 0.85. The flip board shows the output of the day of the team and of each seat. A seat with no entry, or a floor with no `tokens`, shows no gauge. Write the key with each floor write. A shared floor page with `"tokens": false` in its element `#home` leaves the key out. |
 | `lamp_notes` | Words that replace the default text of a lamp. |
 | `milestones` | A short repo name to the number of today's milestone. A click on the dock opens it. |
 | `release` | The name of the next release. The cargo plane on the tarmac carries it. |
@@ -180,6 +182,6 @@ The board on the wall over the windows shows values that the page reads from `st
 | CI | GREEN, RUNNING, RED, or IDLE | `lamps.ci` |
 | NEXT RELEASE | the name and the time the plane leaves | `release`, `release_state`, `shift.qa_end` |
 | ISSUES LEFT | the count of open issues of today | `dock` |
-| (the turning line) | the last shipped PR, the weather, sunrise and sunset, and the rows of `board` | `prs`, `weather`, the sky, `board` |
+| (the turning line) | the last shipped PR, the weather, the output tokens of the day (TOKENS TODAY, for the team and each seat), sunrise and sunset, and the rows of `board` | `prs`, `weather`, `tokens`, the sky, `board` |
 
 A narrow page shows two rows: the six numbers in turn, and the turning line. A changed value flips its flaps. With reduced motion it just changes.

@@ -78,6 +78,7 @@ lib/                  the logic, with no host access
   cli.tcl             the command line of the program
   dates.tcl           dates with no clock
   milestones.tcl      the options and the plan of the milestone tool
+  tokens.tcl          the token numbers of a session from its transcript
   http.tcl            the rules of a request of the small server
   markdown.tcl        the Markdown reader of the doc site
   skill.tcl           the rules of the check

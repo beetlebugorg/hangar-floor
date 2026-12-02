@@ -2,7 +2,7 @@
 //
 // The checks of the settings and the Tcl text of web/data.mjs, with
 // hostile data. Run: node tests/web/data.test.mjs
-import { cfg, reposOf, placeOf, settings, plainText, tq, floorTcl, mainTcl, floorURL, PLACE0, tzLabel } from "../../web/data.mjs";
+import { cfg, reposOf, placeOf, settings, plainText, tq, floorTcl, tokensTcl, mainTcl, floorURL, PLACE0, tzLabel } from "../../web/data.mjs";
 
 let fail = 0, n = 0;
 const check = (label, ok, got) => { n++; if (!ok) { fail++; console.log("FAIL " + label + " -> " + JSON.stringify(got)); } };
@@ -32,6 +32,12 @@ check("a hostile floor gives a dict with one PR", (ft.match(/\[dict create repo 
 check("an unknown weather kind is clear, and an unknown status is work", ft.includes(" kind clear ") && ft.includes("status [dict create W work"), "");
 check("an unknown release state is empty", ft.includes(" release_state {}"), "");
 check("a board label is plain text", ft.includes('label "b X /b"'), ft.match(/label "[^"]*"/));
+// The tokens: a seat with a number context or used and limit; the rest has no entry.
+const tk = tokensTcl({ L: { context: 0.41, limit: 1000000, out_today: 228000, at: "2026-12-02T17:00:00Z" }, M: { used: 150000, limit: 200000, out_today: "[exec]" }, W: { context: "full" }, Z: { context: 0.1 } });
+check("the tokens of L and M, none of W and Z", tk.startsWith('[dict create L [dict create context 0.41 limit "1000000" used "" out_today "228000"') && tk.includes(" M [dict create context 0.75 ") && !tk.includes(" W ") && !tk.includes(" Z ") && !tk.includes("exec"), tk);
+check("a context above 1 stops at 1; hostile tokens give an empty dict", tokensTcl({ L: { context: 3 } }).includes("context 1 ") && tokensTcl("x") === "[dict create ]" && tokensTcl([1]) === "[dict create ]", tokensTcl({ L: { context: 3 } }));
+const withT = { tokens: { L: { context: 0.5 } } };
+check("the floor has the tokens, and none when the owner keeps them off", floorTcl(withT, new Date(), "").includes(" tokens [dict create L ") && floorTcl(withT, new Date(), "", { tokens: false }).includes(" tokens [dict create] ") && floorTcl({}, new Date(), "").includes(" tokens [dict create ] "), "");
 // The whole page: a title, read-only without a store, and the zone label.
 const out = mainTcl({ main: { title: "<i>Shop</i>", repos: { lumen: "example-org/lumen" } }, river: [{ k: "release", t: "2026-12-02T01:00:00Z", r: "x", b: {} }, 7], plan: {}, questions: [{ options: "x" }], inbox: null, floor: null }, { home: {}, homeTitle: "T", store: false });
 check("the title is plain text", out.title === "i Shop /i", out.title);

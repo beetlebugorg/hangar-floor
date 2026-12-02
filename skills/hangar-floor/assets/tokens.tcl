@@ -35,6 +35,20 @@
 # in the time zone of this machine. The rules are in lib/tokens.tcl; this
 # script finds the file and reads the clock.
 
+# The text of --help: the comment at the top of this file.
+proc helpText {} {
+    set f [open [info script]]
+    fconfigure $f -encoding utf-8
+    set lines [split [read $f] \n]
+    close $f
+    set out {}
+    foreach line [lrange $lines 1 end] {
+        if {![string match "#*" $line]} break
+        lappend out [regsub {^# ?} $line ""]
+    }
+    string trim [join $out \n] \n
+}
+
 set here [file dirname [info script]]
 set lib [file join $here lib]
 if {![file exists [file join $lib tokens.tcl]]} { set lib [file join $here .. .. .. lib] }
@@ -61,7 +75,7 @@ foreach {k v} $argv {
         --actual { set act $v }
         --rework { if {![string is integer -strict $v] || $v < 0} { fail "--rework takes a count" }; set rework $v }
         --now { if {![string is integer -strict $v] || $v <= 0} { fail "--now takes seconds" }; set now $v }
-        -h - --help { puts "usage: ztcl --allow file,channels,clock --tclsh tokens.tcl ?--limit N? ?--dir FOLDER | --file PATH? ?--mark FILE | --actual FILE ?--rework N??\n   or: tclsh tokens.tcl ?--limit N? ?--dir FOLDER | --file PATH? ?--mark FILE | --actual FILE ?--rework N??"; exit 0 }
+        -h - --help { puts [helpText]; exit 0 }
         default { fail "unknown option \"$k\"; see --help" }
     }
 }

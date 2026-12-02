@@ -38,6 +38,20 @@
 # issue list of the milestone. Run it with a tclsh, so that gh finds its
 # login. The rules are in lib/counts.tcl.
 
+# The text of --help: the comment at the top of this file.
+proc helpText {} {
+    set f [open [info script]]
+    fconfigure $f -encoding utf-8
+    set lines [split [read $f] \n]
+    close $f
+    set out {}
+    foreach line [lrange $lines 1 end] {
+        if {![string match "#*" $line]} break
+        lappend out [regsub {^# ?} $line ""]
+    }
+    string trim [join $out \n] \n
+}
+
 set here [file dirname [info script]]
 set lib [file join $here lib]
 if {![file exists [file join $lib counts.tcl]]} { set lib [file join $here .. .. .. lib] }
@@ -67,7 +81,7 @@ set history {}
 set args $argv
 while {[llength $args]} {
     set args [lassign $args k]
-    if {$k in {-h --help}} { puts [usage]; exit 0 }
+    if {$k in {-h --help}} { puts [helpText]; exit 0 }
     if {$k eq "--estimates"} { dict set o estimates 1; continue }
     if {![llength $args]} { fail [usage] }
     set args [lassign $args v]

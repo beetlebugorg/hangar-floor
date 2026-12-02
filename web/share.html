@@ -15,9 +15,30 @@ body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple
 #stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
 #note { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; color: var(--soft); padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); pointer-events: none; }
 #note[hidden] { display: none; }
+/* One line about the data source when its data is old, such as a failed poll of GitHub. */
+#src { position: fixed; right: 8px; bottom: 6px; max-width: min(520px, 90vw); font: 12px system-ui, sans-serif; color: var(--soft); padding: 2px 6px; pointer-events: none; }
+#src:empty { display: none; }
+/* The token of a private GitHub repository (web/ghtoken.mjs): a small button and a panel over the app. */
+#ghbtn { position: fixed; left: 8px; bottom: 6px; font: 12px system-ui, sans-serif; color: var(--fg); background: var(--bg); border: 1px solid currentColor; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+#ghbox { position: fixed; left: 8px; bottom: 34px; width: min(440px, calc(100vw - 16px)); font: 14px/1.45 system-ui, sans-serif; color: var(--fg); background: var(--bg); border: 1px solid var(--soft); border-radius: 6px; padding: 12px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+#ghbox p { margin: 0 0 8px; }
+#ghbox input { width: 100%; box-sizing: border-box; font: 13px ui-monospace, monospace; padding: 4px 6px; margin: 4px 0 8px; }
+#ghbox button { font: 13px system-ui, sans-serif; margin-right: 6px; }
+#ghbox [data-msg] { color: var(--soft); font-size: 13px; }
+#ghbtn[hidden], #ghbox[hidden] { display: none; }
 </style>
 <div id="frame"><div id="stage"></div></div>
 <div id="note">Loading the floor.</div>
+<div id="src" role="status"></div>
+<button id="ghbtn" type="button" hidden aria-expanded="false" aria-controls="ghbox">GitHub token</button>
+<div id="ghbox" hidden role="dialog" aria-label="A GitHub token for a private repository">
+<div data-signin hidden><p>Sign in with GitHub to read <b data-repo2></b>. The page keeps the token of the sign-in in its memory only.</p><button type="button" data-signin-go>Sign in with GitHub</button><button type="button" data-signout>Sign out</button><p data-signin-msg role="status"></p><p>Or give a token:</p></div>
+<p>A private repository needs a token. Make a fine-grained token on <a data-make target="_blank" rel="noopener noreferrer">GitHub</a> for the one repository <b data-repo></b>, with the right Contents: read-only to read, or read and write to answer from this page.</p>
+<p>This browser keeps the token on this device only, and sends it only to api.github.com.</p>
+<label>Token <input type="password" autocomplete="off" spellcheck="false"></label>
+<button type="button" data-save>Save</button><button type="button" data-forget>Forget</button><button type="button" data-close>Close</button>
+<p data-msg role="status"></p>
+</div>
 <script type="module">
 @SCRIPT@
 </script>

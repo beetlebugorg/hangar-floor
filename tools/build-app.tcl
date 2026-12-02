@@ -18,7 +18,8 @@
 #       settings of a copy stay outside this repo.
 # static writes a folder for S3 and CloudFront into DIR (a new folder):
 #       ztcl --allow file,channels,exec --tclsh tools/build-app.tcl static DIR --home FILE ?--engine DIR? ?--data FILE?
-#       index.html and, in a/, the script and the style of the page, the
+#       index.html (the full page), floor.html (the shared floor), and, in
+#       a/, the script and the style of each page, the
 #       engine files, and river.tcl, each with the hash of its content in
 #       its name (lib/static.tcl). The page has no inline script or style,
 #       and a meta element with its content security policy. --data
@@ -37,8 +38,8 @@
 set root [file dirname [file dirname [file normalize [info script]]]]
 source [file join $root lib static.tcl]
 set siteDir [file join $root skills hangar-floor assets site]
-set PAGE {sun.mjs data.mjs github.mjs ghtoken.mjs signin.mjs music.mjs sound.mjs page.mjs main.mjs}
-set SHARE {sun.mjs data.mjs music.mjs sound.mjs page.mjs share.mjs}
+set PAGE {sun.mjs data.mjs github.mjs ghtoken.mjs signin.mjs ghpage.mjs music.mjs sound.mjs page.mjs main.mjs}
+set SHARE {sun.mjs data.mjs github.mjs ghtoken.mjs signin.mjs ghpage.mjs music.mjs sound.mjs page.mjs share.mjs}
 set ENGINE {ztk.js webgpu.js ztk.wasm}
 
 proc fail {text} { puts stderr "build-app: $text"; exit 1 }
@@ -179,14 +180,16 @@ switch -- [lindex $args 0] {
         set N(river.tcl) [putText $dir river.tcl $app]
         if {[catch {hangar::static::rewrite [slurp [file join $engine ztk.js]] [list [list {"./webgpu.js"} "\"./$N(webgpu.js)\"" 1] [list {"./ztk.wasm"} "\"./$N(ztk.wasm)\"" 2]]} ztk]} { fail "ztk.js: $ztk" }
         set N(ztk.js) [putText $dir ztk.js $ztk]
-        # The page: the style and the script go to files of a/.
-        set html [page page.html $title $home $PAGE]
-        if {![regexp {^(.*)<style>\n(.*)</style>(.*)<script type="module">\n(.*)\n</script>(.*)$} $html -> h1 style h2 script h3]} { fail "page.html has no style or no module script" }
-        if {[catch {hangar::static::rewrite $script [list [list {import("./ztk.js")} "import(\"./$N(ztk.js)\")" 1] [list {fetch("river.tcl")} "fetch(\"a/$N(river.tcl)\")" 1]]} script]} { fail "the script of the page: $script" }
-        set css [putText $dir page.css $style]
-        set js [putText $dir app.js $script]
+        # The two pages: the style and the script of each go to files of a/.
         set meta "<meta http-equiv=\"Content-Security-Policy\" content=\"[hangar::static::csp {} 1]\">\n"
-        emit [file join $dir index.html] "$meta$h1<link rel=\"stylesheet\" href=\"a/$css\">$h2<script type=\"module\" src=\"a/$js\"></script>$h3" 0
+        foreach {shell names out base} [list page.html $PAGE index.html app share.html $SHARE floor.html share] {
+            set html [page $shell $title $home $names]
+            if {![regexp {^(.*)<style>\n(.*)</style>(.*)<script type="module">\n(.*)\n</script>(.*)$} $html -> h1 style h2 script h3]} { fail "$shell has no style or no module script" }
+            if {[catch {hangar::static::rewrite $script [list [list {import("./ztk.js")} "import(\"./$N(ztk.js)\")" 1] [list {fetch("river.tcl")} "fetch(\"a/$N(river.tcl)\")" 1]]} script]} { fail "the script of $shell: $script" }
+            set css [putText $dir $base.css $style]
+            set js [putText $dir $base.js $script]
+            emit [file join $dir $out] "$meta$h1<link rel=\"stylesheet\" href=\"a/$css\">$h2<script type=\"module\" src=\"a/$js\"></script>$h3" 0
+        }
         if {[dict get $o --data] ne ""} { copyFile [dict get $o --data] [file join $dir data.json] 0 }
         puts "build-app: static page in $dir"
         exit 0

@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT
 //
 // The shared floor: the floor of the project, read-only. The page reads one
-// document, state/floor, from the artifact store; without the store, or
-// when the store gives no document within 8 seconds, it shows the snapshot
-// in the element #snapshot. The app only shows the floor: the page writes
+// document, state/floor, from the artifact store, or from a GitHub branch
+// with the setting "github" of #home (web/ghpage.mjs: the same data source
+// as the full page, with the token of a private repository); without
+// either, or when the store gives no document within 8 seconds, it shows
+// the snapshot in the element #snapshot. The app only shows the floor: the page writes
 // nothing, and it knows no answer, message, or question. Its settings come
 // from the element #home only: title (default: the <title> of the page
 // with no word "floor" at its end), repos, tz, place, and tokens (false
 // keeps the token numbers of the sessions off this page).
-import { settings, plainText, tq, tl, floorTcl, floorURL, fmtTime, fmtDay, tzLabel, skyTcl, cfg } from "./data.mjs";
+import { settings, plainText, tq, tl, floorTcl, shareFloor, floorURL, fmtTime, fmtDay, tzLabel, skyTcl, cfg } from "./data.mjs";
 import { HOME, HOME_TITLE, stage, note, say, dark, openURL, sound, soundRequest, startTcl, moodOf } from "./page.mjs";
+import { ghConfig } from "./github.mjs";
+import { ghStart } from "./ghpage.mjs";
 
 settings({}, HOME);
 const TITLE = plainText(HOME.title, 60) || plainText(HOME_TITLE.replace(/\s+floor$/, ""), 60) || "Hangar Floor";
@@ -41,7 +45,7 @@ function readSnapshot() {
 function useSnapshot() {
   if (D.live) return;
   D.snap = readSnapshot();
-  D.doc = D.snap;
+  D.doc = floorOf(D.snap) || {};
   later();
 }
 function data() {
@@ -94,6 +98,11 @@ const later = () => { clearTimeout(timer); timer = setTimeout(apply, 80); };
 
 fetch("river.tcl").then(r => { if (!r.ok) throw new Error("river.tcl " + r.status); return r.text(); }).then(t => { tcl = t; later(); }).catch(e => say("The floor did not load: " + e.message));
 
+// The floor of a document: with "tokens": false the token numbers go
+// before the floor reaches the app or the sound.
+const floorOf = f => shareFloor(f, SHOW_TOKENS);
+const GH_SHARE = ghConfig(HOME);
+const srcLine = document.getElementById("src");
 let db = null;
 try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (_) { db = null; }
 if (db) {
@@ -104,10 +113,19 @@ if (db) {
       if (!s.exists) return;
       clearTimeout(wait);
       D.live = true;
-      D.doc = s.data();
+      D.doc = floorOf(s.data());
       later();
     }, () => { clearTimeout(wait); useSnapshot(); });
   } catch (_) { clearTimeout(wait); useSnapshot(); }
+} else if (GH_SHARE) {
+  // The live floor of a GitHub branch: only state/floor. No data in 8
+  // seconds: the snapshot, until the branch gives the floor.
+  const wait = setTimeout(useSnapshot, 8000);
+  await ghStart(GH_SHARE, HOME, {
+    only: ["floor"],
+    onData: d => { const f = floorOf(d.floor); if (!f) return; clearTimeout(wait); D.live = true; D.doc = f; later(); },
+    onState: t => { if (srcLine) srcLine.textContent = t; },
+  });
 } else {
   useSnapshot();
 }

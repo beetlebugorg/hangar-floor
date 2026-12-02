@@ -27,7 +27,7 @@ Then build:
 ztcl --allow file,channels,exec --tclsh tools/build-app.tcl static build/static --home floor-home.json
 ```
 
-The folder has `index.html` and the folder `a/`. Each file of `a/` has the start of the hash of its content in its name, such as `a/ztk.e68b658e5ea0.js`. A new version of a file gets a new name, so a cache can keep each file of `a/` for a long time. `index.html` keeps its name and names the files of `a/`. It has no inline script and no inline style, so the content security policy below can be strict.
+The folder has `index.html` (the full page), `floor.html` (the shared floor, read-only), and the folder `a/`. Both pages use the settings of the file; `"tokens": false` in `home` keeps the token numbers off the shared floor. Each file of `a/` has the start of the hash of its content in its name, such as `a/ztk.e68b658e5ea0.js`. A new version of a file gets a new name, so a cache can keep each file of `a/` for a long time. `index.html` keeps its name and names the files of `a/`. It has no inline script and no inline style, so the content security policy below can be strict.
 
 ## 2. Make the bucket
 

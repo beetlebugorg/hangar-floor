@@ -77,6 +77,8 @@ tclsh data.tcl push --branch hangar-floor-data
 
 The writer runs in a clone of the repository. It uses git plumbing, so the work tree, the index, and the current branch stay as they are. It pushes without force and holds no token: git uses its own login. `hangar-floor data` and `ztcl --allow file,channels,exec --tclsh data.tcl` run the same writer. A program of ztcl starts git with no environment of the user, so a push to a remote that needs a login works with a tclsh.
 
+The shared floor page (`floor.html`) uses the same source with the same setting. It reads only `state/floor.json`, so the branch needs no `state/main.json` for it. A private repository works with the same token panel. With `"tokens": false` in `#home`, the page drops the key `tokens` of the floor before the app or the sound gets it. With no data from the branch in 8 seconds, it shows its snapshot.
+
 To serve the page from S3 and CloudFront, see [Host the status page on AWS](../../../../docs/hosting-aws.md).
 
 A private repository needs a token. With no token, the page says so and opens its panel **GitHub token** (a button at the foot of the page):

@@ -27,10 +27,10 @@
    "id": "ztcl",
    "label": "ztcl",
    "lamp": "amber",
-   "note": "1223 and 1228 in one tree (run started again)",
-   "since": "2026-12-02T19:50:51Z",
+   "note": "1231, 1238, 1239, 1240 in one tree",
+   "since": "2026-12-02T20:55:53Z",
    "checks": {
-    "done": 39,
+    "done": 0,
     "total": 41
    }
   },
@@ -49,9 +49,9 @@
  ],
   "work": {
   "L": {
-   "t": "Gate of two ztcl PRs; ztk checks of five PRs",
+   "t": "Gate of four ztcl PRs, with the repair of lassign",
    "repo": "ztcl",
-   "n": 1223,
+   "n": 1239,
    "helpers": [
     {
      "t": "The update command, part 2",
@@ -81,19 +81,17 @@
    "repo": "ztcl",
    "n": 1223,
    "who": "W",
-   "stage": "gate",
-   "gate": "ztcl",
+   "stage": "shipped",
    "t": "Helpers: a gap between the label and the field",
-   "since": "2026-12-02T19:50:51Z"
+   "since": "2026-12-02T20:55:29Z"
   },
   {
    "repo": "ztcl",
    "n": 1228,
    "who": "W",
-   "stage": "gate",
-   "gate": "ztcl",
+   "stage": "shipped",
    "t": "puts stderr goes to stderr",
-   "since": "2026-12-02T19:50:51Z"
+   "since": "2026-12-02T20:55:29Z"
   },
   {
    "repo": "ztk",
@@ -124,33 +122,37 @@
    "repo": "ztcl",
    "n": 1231,
    "who": "W",
-   "stage": "bench",
+   "stage": "gate",
    "t": "exec -ignorestderr keeps the stderr text",
-   "since": "2026-12-02T20:52:00Z"
+   "since": "2026-12-02T20:55:53Z",
+   "gate": "ztcl"
   },
   {
    "repo": "ztcl",
    "n": 1238,
    "who": "W",
-   "stage": "bench",
+   "stage": "gate",
    "t": "A differential test against tclsh",
-   "since": "2026-12-02T20:52:00Z"
+   "since": "2026-12-02T20:55:53Z",
+   "gate": "ztcl"
   },
   {
    "repo": "ztcl",
    "n": 1239,
    "who": "M",
-   "stage": "bench",
+   "stage": "gate",
    "t": "lassign, foreach, and lmap take the right table",
-   "since": "2026-12-02T20:52:00Z"
+   "since": "2026-12-02T20:55:53Z",
+   "gate": "ztcl"
   },
   {
    "repo": "ztcl",
    "n": 1240,
    "who": "M",
-   "stage": "bench",
+   "stage": "gate",
    "t": "Design: proofs for fast paths",
-   "since": "2026-12-02T20:52:00Z"
+   "since": "2026-12-02T20:55:53Z",
+   "gate": "ztcl"
   },
   {
    "repo": "ztk",
@@ -220,14 +222,14 @@
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "29 ZTCL, 37 ZTK, 26 HANGAR FLOOR"
+   "value": "31 ZTCL, 37 ZTK, 26 HANGAR FLOOR, 3 FLIGHT MANUAL"
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "29 CLOSED, 11 OPEN"
+   "value": "30 CLOSED, 10 OPEN"
   }
  ],
-  "dock": 11,
+  "dock": 10,
   "issues": [
   {
    "repo": "ztcl",
@@ -253,11 +255,6 @@
    "repo": "ztcl",
    "n": 1230,
    "t": "`lassign [lmap ...] p q` in a loop gives the values of the first pass on each pass"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1224,
-   "t": "`puts stderr` of the runner writes to stdout (file descriptor 1), not to stderr"
   },
   {
    "repo": "ztcl",
@@ -295,16 +292,17 @@
   "at": "2026-12-02T20:20:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T20:53:58Z",
+  "updated": "2026-12-02T20:56:18Z",
   "counts": {
-  "merged": 92,
+  "merged": 97,
   "merged_by_repo": {
-   "ztcl": 29,
+   "ztcl": 31,
    "ztk": 37,
-   "hangar-floor": 26
+   "hangar-floor": 26,
+   "flight-manual": 3
   },
-  "issues_open": 11,
-  "issues_closed": 29
+  "issues_open": 10,
+  "issues_closed": 30
  },
   "burn": {
   "start": "2026-12-02T05:00:00Z",
@@ -405,109 +403,109 @@
     "t": "2026-12-02T12:30:00Z",
     "open": 8,
     "closed": 18,
-    "merged": 32
+    "merged": 33
    },
    {
     "t": "2026-12-02T13:00:00Z",
     "open": 6,
     "closed": 20,
-    "merged": 35
+    "merged": 36
    },
    {
     "t": "2026-12-02T13:30:00Z",
     "open": 6,
     "closed": 20,
-    "merged": 35
+    "merged": 36
    },
    {
     "t": "2026-12-02T14:00:00Z",
     "open": 3,
     "closed": 23,
-    "merged": 40
+    "merged": 41
    },
    {
     "t": "2026-12-02T14:30:00Z",
     "open": 3,
     "closed": 23,
-    "merged": 40
+    "merged": 41
    },
    {
     "t": "2026-12-02T15:00:00Z",
     "open": 5,
     "closed": 23,
-    "merged": 41
+    "merged": 42
    },
    {
     "t": "2026-12-02T15:30:00Z",
     "open": 5,
     "closed": 23,
-    "merged": 46
+    "merged": 47
    },
    {
     "t": "2026-12-02T16:00:00Z",
     "open": 3,
     "closed": 26,
-    "merged": 51
+    "merged": 52
    },
    {
     "t": "2026-12-02T16:30:00Z",
     "open": 3,
     "closed": 26,
-    "merged": 52
+    "merged": 53
    },
    {
     "t": "2026-12-02T17:00:00Z",
     "open": 2,
     "closed": 27,
-    "merged": 54
+    "merged": 55
    },
    {
     "t": "2026-12-02T17:30:00Z",
     "open": 2,
     "closed": 27,
-    "merged": 61
+    "merged": 62
    },
    {
     "t": "2026-12-02T18:00:00Z",
     "open": 3,
     "closed": 28,
-    "merged": 68
+    "merged": 69
    },
    {
     "t": "2026-12-02T18:30:00Z",
     "open": 4,
     "closed": 28,
-    "merged": 69
+    "merged": 70
    },
    {
     "t": "2026-12-02T19:00:00Z",
     "open": 4,
     "closed": 28,
-    "merged": 69
+    "merged": 70
    },
    {
     "t": "2026-12-02T19:30:00Z",
     "open": 4,
     "closed": 28,
-    "merged": 75
+    "merged": 76
    },
    {
     "t": "2026-12-02T20:00:00Z",
     "open": 6,
     "closed": 28,
-    "merged": 80
+    "merged": 81
    },
    {
     "t": "2026-12-02T20:30:00Z",
     "open": 9,
     "closed": 28,
-    "merged": 84
+    "merged": 85
    },
    {
-    "t": "2026-12-02T20:53:57Z",
-    "open": 11,
-    "closed": 29,
-    "merged": 92
+    "t": "2026-12-02T20:56:17Z",
+    "open": 10,
+    "closed": 30,
+    "merged": 97
    }
   ],
   "candidates": [

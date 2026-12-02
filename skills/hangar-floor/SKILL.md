@@ -27,6 +27,9 @@ The reason for all of this: several AI sessions that push to one repo break `mai
 | `assets/counts.tcl` | Computes the keys `counts`, `dock`, and `issues` of the floor from GitHub, and writes them into a floor file. |
 | `assets/estimates.tcl` | Reads the lines `estimate:`, `actual:`, and `gate:` from the issues of a milestone, and prints a table and the correction factor of each session. |
 | `assets/tick.tcl` | The update of the coordinator in one command: makes the floor and the plan from GitHub, `tick.json`, and the gate logs, and writes each store. `--check` finds stale data. |
+| `assets/tokens.tcl` | Prints the token numbers of this session from its own transcript, as the value of one seat of `state/floor.tokens`. |
+| `assets/data.tcl` | Puts the public keys of the floor on the data branch of the repository, and pushes the branch. |
+| `assets/tick.example.json` | An example of `tick.json`, for the invented project "lumen". |
 | `assets/serve.tcl` | Serves the status page on the local machine, for a look in a browser. |
 | `assets/site/` | The static build of Hangar Floor: `index.html`, `river.tcl`, `ztk.js`, `webgpu.js`, `ztk.wasm`, `data.json`, `README.md`. |
 | `assets/sample-data.json` | Sample data for an invented project "lumen". |

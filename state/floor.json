@@ -30,7 +30,7 @@
    "note": "1217, 1220, 1222 in one tree",
    "since": "2026-12-02T18:36:18Z",
    "checks": {
-    "done": 0,
+    "done": 6,
     "total": 41
    }
   },
@@ -51,7 +51,7 @@
   "work": {
   "L": "Gate of three ztcl PRs; site check of ztk 731",
   "M": "The drag picture (ztk 736)",
-  "W": "Drag and drop on Windows and Android (ztk 736)"
+  "W": "The focus ring of a helper (ztk 737)"
  },
   "prs": [
   {
@@ -88,6 +88,14 @@
    "t": "Widget reference: design and ttk::button",
    "since": "2026-12-02T18:24:30Z",
    "gate": "ztk"
+  },
+  {
+   "repo": "ztk",
+   "n": 738,
+   "who": "W",
+   "stage": "bench",
+   "t": "Windows: the drag picture of another app stays visible",
+   "since": "2026-12-02T18:42:00Z"
   },
   {
    "repo": "ztcl",
@@ -260,5 +268,5 @@
   "at": "2026-12-02T18:00:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T18:36:45Z"
+  "updated": "2026-12-02T18:49:27Z"
 }

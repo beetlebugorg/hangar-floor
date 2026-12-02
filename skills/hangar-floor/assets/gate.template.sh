@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # The gate: each check that a change must pass before its merge.
-# Template of the backroom skill. Copy it to tools/gate.sh in the
+# Template of Hangar Floor skill. Copy it to tools/gate.sh in the
 # project and change the list of checks in checks() below.
 #
 #   sh tools/gate.sh [--logs DIR] [--list] [--only A,B] [--skip A,B] [--stop]

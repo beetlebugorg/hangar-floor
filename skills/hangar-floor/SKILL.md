@@ -1,9 +1,9 @@
 ---
-name: backroom
-description: Set up and run a small team of AI coding sessions on a person's project, with this session as the coordinator, a gate of tests before each merge, an hourly merge loop, one milestone for each day or release, and a status page called The Backroom. Use this skill when the person wants to coordinate several Claude Code sessions or agents on one project (for example one worker for each platform), asks for a merge queue or a gate before merges, wants a daily release cycle with milestones, wants a status page for their AI team, or says "backroom". Use it also when the person asks this session to act as the coordinator, to run the hourly loop, or to update The Backroom.
+name: hangar-floor
+description: Set up and run a small team of AI coding sessions on a person's project, with this session as the coordinator, a gate of tests before each merge, an hourly merge loop, one milestone for each day or release, and a status page called Hangar Floor. Use this skill when the person wants to coordinate several Claude Code sessions or agents on one project (for example one worker for each platform), asks for a merge queue or a gate before merges, wants a daily release cycle with milestones, wants a status page for their AI team, or says "hangar-floor". Use it also when the person asks this session to act as the coordinator, to run the hourly loop, or to update Hangar Floor.
 ---
 
-# The Backroom
+# Hangar Floor
 
 This skill turns this session into the **coordinator** of a small team of AI sessions that work on the person's project. The person is the **owner**. The owner sets the goals and makes the decisions. The coordinator plans, tests, merges, and reports. The **workers** (other sessions, often one for each platform) write the changes.
 
@@ -13,7 +13,7 @@ The person gets:
 - **The hourly loop.** Each hour the coordinator collects the ready PRs, tests them together in one tree, and merges them in order.
 - **The gate.** One command that runs every check that CI runs, with one line for each result. No PR merges without a full pass.
 - **The daily cycle.** Work hours, a QA pass, a release, and one milestone for each day, so a milestone always shows what ships.
-- **The status page.** The Backroom shows the plan, a factory floor of the open PRs, the questions for the owner, the done work, a river of events, the queue of each session, and a table of PRs. The owner answers questions on the page.
+- **The status page.** Hangar Floor shows the plan, a factory floor of the open PRs, the questions for the owner, the done work, a river of events, the queue of each session, and a table of PRs. The owner answers questions on the page.
 
 The reason for all of this: several AI sessions that push to one repo break `main` quickly. One merger, one gate, and a steady pace keep `main` correct. The status page keeps the owner informed without a stream of chat messages.
 
@@ -25,7 +25,7 @@ The reason for all of this: several AI sessions that push to one repo break `mai
 | `assets/gate.template.sh` | The gate as a POSIX shell script. |
 | `assets/gate.template.tcl` | The same gate in Tcl, for a project that has a tclsh. |
 | `assets/milestones.py` | Makes one milestone for each day, and moves open issues forward. Dry run by default. |
-| `assets/site/` | The static build of The Backroom: `index.html`, `river.tcl`, `ztk.js`, `webgpu.js`, `ztk.wasm`, `data.json`, `README.md`. |
+| `assets/site/` | The static build of Hangar Floor: `index.html`, `river.tcl`, `ztk.js`, `webgpu.js`, `ztk.wasm`, `data.json`, `README.md`. |
 | `assets/sample-data.json` | Sample data for an invented project "lumen". |
 | `references/data-shapes.md` | Every document of the status page, with an example and the rules of each field. |
 | `references/gate.md` | How to write and extend the gate. |

@@ -1,4 +1,4 @@
-# The data of The Backroom
+# The data of Hangar Floor
 
 The page reads the same shapes from two places:
 
@@ -29,7 +29,7 @@ The page reads the same shapes from two places:
 ```json
 {
   "updated": "2026-12-01T19:40:00Z",
-  "title": "The Backroom",
+  "title": "Hangar Floor",
   "tz": "Europe/Berlin",
   "repos": { "lumen": "example-org/lumen", "lumen-web": "example-org/lumen-web" },
   "seats": { "L": "Linux", "M": "macOS", "W": "Windows" },
@@ -45,7 +45,7 @@ The page reads the same shapes from two places:
 | Field | Rule |
 |---|---|
 | `updated` | The time of the last change. Set it on each write. |
-| `title` | The heading. Plain text; the page cuts it at 60 characters. Default "The Backroom". |
+| `title` | The heading. Plain text; the page cuts it at 60 characters. Default "Hangar Floor". |
 | `tz` | An IANA time zone for each time on the page. An unknown zone gives the zone of the browser. |
 | `repos` | A short name to `"owner/name"` on GitHub. The short name: 1 to 40 characters of `a-z 0-9 _ -`. The owner and the name: 1 to 100 characters of `A-Z a-z 0-9 _ . -`, with no leading dot. The page ignores each other entry and uses 12 at most. Only a repo of this map can open from the page, and the page builds the address only from these checked parts. The order sets the crate colors: blue, wood, green, violet, then steel. |
 | `seats` | A label of 24 characters at most for `L`, `M`, `W`. Default Linux, macOS, Windows. A session of `queue` belongs to a seat when its name starts with the label. |

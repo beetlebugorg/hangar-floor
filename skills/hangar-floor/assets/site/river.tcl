@@ -1,4 +1,4 @@
-# The Backroom, version 3: a ztk app that fills the page. The page gives the
+# Hangar Floor, version 3: a ztk app that fills the page. The page gives the
 # data as a Tcl script that sets the variables below and then calls
 # `refresh`. It sends that script again each time the data changes.
 #   ::DARK       1 for the dark theme (set one time, before this script)
@@ -15,16 +15,16 @@
 #                (gate ci), milestones (repo -> number), release, shift
 #                (work_end qa_end work_end_s qa_end_s work_end_et qa_end_et),
 #                talk (from to text at_et kind), now, now_et
-# BACKROOM-GENERIC: the settings of the project. The page checks each one.
+# HANGAR-FLOOR-GENERIC: the settings of the project. The page checks each one.
 #   ::REPOS      the short names of the repos, in order (crate colors, links)
-#   ::TITLE      the heading text ("" gives "The Backroom")
+#   ::TITLE      the heading text ("" gives "Hangar Floor")
 #   ::TZLABEL    the short name of the time zone of the times, such as "CET"
 #   ::SEATS      a dict: a seat of the floor (L M W) -> its label
 #   ::READONLY   1 when the page cannot save answers and messages
 # The app talks to the page with lines that start with "@@": the page reads
 # the JSON after the mark (an answer to a question, or a message).
 package require Tk
-wm title . "The Backroom"
+wm title . "Hangar Floor"
 
 if {$::DARK} {
     array set C {bg #14130f card #211f1a ink #f4f0e6 soft #c4bdaa rule #454034 sel #2b2820
@@ -64,7 +64,7 @@ ttk::style configure Treeview -background $C(card) -fieldbackground $C(card) -fo
 ttk::style configure Treeview.Heading -font FS
 
 foreach v {UPDATED NOW QUEUE THEMES PLAN RIVER QUESTIONS INBOX FLOOR} { if {![info exists ::$v]} { set ::$v {} } }
-# BACKROOM-GENERIC: an older page sets none of these.
+# HANGAR-FLOOR-GENERIC: an older page sets none of these.
 foreach v {REPOS TITLE TZLABEL SEATS} { if {![info exists ::$v]} { set ::$v {} } }
 if {![info exists ::READONLY]} { set ::READONLY 0 }
 set ::filter all
@@ -94,7 +94,7 @@ proc openq {} {
 
 # ---- the frame of the app ----
 ttk::frame .top
-ttk::label .top.title -text "The Backroom" -style Title.TLabel
+ttk::label .top.title -text "Hangar Floor" -style Title.TLabel
 ttk::label .top.sub -text "" -style Soft.TLabel
 ttk::label .top.keys -text "h l tabs   j k move   gg G   ^d ^u   za fold   / search" -style Soft.TLabel
 pack .top.title -side left
@@ -592,7 +592,7 @@ proc questions {} {
         ttk::label $w.t -text [plain [dict get $q text]] -style CardBold.TLabel -wraplength 760 -justify left
         pack $w.h -anchor w
         pack $w.t -anchor w -pady {4 8}
-        # BACKROOM-GENERIC: a read-only page shows the options with no controls.
+        # HANGAR-FLOOR-GENERIC: a read-only page shows the options with no controls.
         if {$::READONLY} {
             ttk::label $w.ro -text "Options: [join [dict get $q options] {  ·  }]\nAnswers work in the Claude artifact. This page only shows the question." -style CardSoft.TLabel -wraplength 760 -justify left
             pack $w.ro -anchor w
@@ -628,7 +628,7 @@ proc questions {} {
     ttk::label $w.h -text "MESSAGE TO THE COORDINATOR" -style CardHead.TLabel
     pack $w.h -anchor w
     if {$::READONLY} {
-        # BACKROOM-GENERIC: no entry on a read-only page.
+        # HANGAR-FLOOR-GENERIC: no entry on a read-only page.
         ttk::label $w.note -text "Answers and messages work in the Claude artifact. This copy of the page is read-only." -style CardSoft.TLabel
         pack $w.note -anchor w -pady {6 0}
     } else {
@@ -1061,7 +1061,7 @@ proc fget {d k {def ""}} {
     return [dict get $d $k]
 }
 proc fwho {who} {
-    # BACKROOM-GENERIC: the page can give a label for each seat.
+    # HANGAR-FLOOR-GENERIC: the page can give a label for each seat.
     if {$who in {W M L} && ![catch {dict exists $::SEATS $who} has] && $has} { return [dict get $::SEATS $who] }
     switch -- $who { W { return Windows } M { return macOS } L { return Linux } default { return "" } }
 }
@@ -1086,7 +1086,7 @@ proc fcolors {p} {
     global FI
     if {[fget $p stage] eq "back"} { return [list $FI(red) $FI(redhi) $FI(redsh)] }
     if {[fget $p kind] eq "issue"} { return [list $FI(box) $FI(boxhi) $FI(boxsh)] }
-    # BACKROOM-GENERIC: the color of a crate follows the place of its repo in ::REPOS.
+    # HANGAR-FLOOR-GENERIC: the color of a crate follows the place of its repo in ::REPOS.
     switch -- [lsearch -exact $::REPOS [fget $p repo]] {
         0 { return [list $FI(blue) $FI(bluehi) $FI(bluesh)] }
         1 { return [list $FI(wood) $FI(woodhi) $FI(woodsh)] }
@@ -1900,7 +1900,7 @@ proc fst_ship {c phase x0 w r f ids} {
     for {set y $dt} {$y < $fy - 6} {set y [expr {$y + 12}]} {
         fr $c [expr {$dx0 - 7}] $y [expr {$dx0 - 2}] [expr {$y + 6}] [fmix $FI(gold) $P(pier) 0.3]
     }
-    set gl [$c create text [expr {($dx0 + $dx1) / 2.0}] [expr {$dt - 14}] -anchor s -text "THE BACKROOM" -font FS -fill $FI(gold)]
+    set gl [$c create text [expr {($dx0 + $dx1) / 2.0}] [expr {$dt - 14}] -anchor s -text "HANGAR FLOOR" -font FS -fill $FI(gold)]
     lassign [$c bbox $gl] a b cc d
     if {$cc > $W - 10} { $c move $gl [expr {$W - 10 - $cc}] 0 }
     if {$a < $dx0 - 8} { $c move $gl [expr {$dx0 - 8 - $a}] 0 }
@@ -3035,8 +3035,8 @@ proc floornow {sec label} {
 
 # Draws each part again from the data. The page calls it after each change.
 proc refresh {} {
-    # BACKROOM-GENERIC: the heading and the repos come from the data.
-    set title [expr {$::TITLE eq "" ? "The Backroom" : $::TITLE}]
+    # HANGAR-FLOOR-GENERIC: the heading and the repos come from the data.
+    set title [expr {$::TITLE eq "" ? "Hangar Floor" : $::TITLE}]
     .top.title configure -text $title
     wm title . $title
     set names [expr {[llength $::REPOS] ? "[join $::REPOS {, }]  ·  " : ""}]

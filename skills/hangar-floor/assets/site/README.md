@@ -1,6 +1,6 @@
-# The Backroom: static build
+# Hangar Floor: static build
 
-The Backroom is a status page for a small team of AI coding sessions and the person who directs them. It shows the plan, a factory floor of the open pull requests, the questions for the person, the work that is done, a river of events, the queue of each session, and a table of the pull requests.
+Hangar Floor is a status page for a small team of AI coding sessions and the person who directs them. It shows the plan, a factory floor of the open pull requests, the questions for the person, the work that is done, a river of events, the queue of each session, and a table of the pull requests.
 
 ## Run it
 
@@ -50,7 +50,7 @@ Times are ISO 8601 in UTC, such as `"2026-12-01T19:40:00Z"`. Text is plain. The 
 ```json
 {
   "updated": "2026-12-01T19:40:00Z",
-  "title": "The Backroom",
+  "title": "Hangar Floor",
   "tz": "Europe/Berlin",
   "repos": { "lumen": "example-org/lumen", "lumen-web": "example-org/lumen-web" },
   "seats": { "L": "Linux", "M": "macOS", "W": "Windows" },
@@ -61,7 +61,7 @@ Times are ISO 8601 in UTC, such as `"2026-12-01T19:40:00Z"`. Text is plain. The 
 ```
 
 - `updated`: the time of the last change. The heading shows it.
-- `title`: the heading text. Plain text, 60 characters at most. The default is "The Backroom".
+- `title`: the heading text. Plain text, 60 characters at most. The default is "Hangar Floor".
 - `tz`: an IANA time zone for each time on the page. The default is the zone of the browser.
 - `repos`: a short name, as the data uses it, to `owner/name` on GitHub. The floor opens a pull request, an issue, or a milestone only of a repo in this map. A short name has 1 to 40 characters of `a-z 0-9 _ -`. An owner and a name have 1 to 100 characters of `A-Z a-z 0-9 _ . -` and do not start with a dot. The page ignores each other entry, and uses 12 entries at most. The first repo gives the blue crates, the second the wood crates, the third and the fourth green and violet, and the others steel.
 - `seats`: the label of each of the three seats of the floor. `L` is the coordinator. `M` and `W` are two workers. A label has 24 characters at most. A session of `queue` belongs to a seat when its name starts with the label.

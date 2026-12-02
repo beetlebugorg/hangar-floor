@@ -1,7 +1,7 @@
 # Development process
 
 <!--
-Template of the backroom skill. Replace each {{PLACEHOLDER}} and delete this comment.
+Template of Hangar Floor skill. Replace each {{PLACEHOLDER}} and delete this comment.
   {{PROJECT}}        the name of the project, such as "lumen"
   {{REPOS}}          the repos and their short names, such as "example-org/lumen (lumen), example-org/lumen-web (lumen-web)"
   {{PLATFORMS}}      the platforms with a worker, such as "macOS and Windows"
@@ -45,7 +45,7 @@ The model has two aims: `main` stays correct, and the work goes in at a steady p
 - Fixes `main` first when a check of `main` fails.
 - Writes a PR itself only when no PR waits for a test or a merge.
 - Gives each issue the milestone of a release or a day.
-- Keeps the status page (The Backroom) current.
+- Keeps the status page (Hangar Floor) current.
 
 ### A worker
 

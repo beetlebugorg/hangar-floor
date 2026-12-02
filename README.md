@@ -1,6 +1,6 @@
-# The Backroom
+# Hangar Floor
 
-The Backroom is a skill for Claude Code. It sets up a small team of AI coding sessions on your project and runs it with you as the owner.
+Hangar Floor is a skill for Claude Code. It sets up a small team of AI coding sessions on your project and runs it with you as the owner.
 
 One session is the coordinator. It plans the work, runs the tests before each merge, merges, and makes the releases. The other sessions are workers: each one writes changes and opens pull requests. You set the goals and make the decisions.
 
@@ -17,22 +17,22 @@ The skill also gives you a status page. The page shows the plan, the open questi
 
 ## Install
 
-Copy the folder `skills/backroom` into the skills folder of Claude Code:
+Copy the folder `skills/hangar-floor` into the skills folder of Claude Code:
 
 ```sh
-git clone https://github.com/beetlebugorg/backroom
+git clone https://github.com/beetlebugorg/hangar-floor
 mkdir -p ~/.claude/skills
-cp -r backroom/skills/backroom ~/.claude/skills/
+cp -r hangar-floor/skills/hangar-floor ~/.claude/skills/
 ```
 
-Then start Claude Code in your project and say: "Set up the Backroom for this project."
+Then start Claude Code in your project and say: "Set up Hangar Floor for this project."
 
 ## The status page alone
 
-The page is in `skills/backroom/assets/site/`. Serve that folder from any static host:
+The page is in `skills/hangar-floor/assets/site/`. Serve that folder from any static host:
 
 ```sh
-cd skills/backroom/assets/site
+cd skills/hangar-floor/assets/site
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
@@ -42,9 +42,9 @@ Open <http://127.0.0.1:8000/>. The page reads `data.json` in the same folder; `R
 
 | Path | What it is |
 |---|---|
-| `skills/backroom/SKILL.md` | The instructions of the skill |
-| `skills/backroom/references/` | The gate, the milestones, the briefs for workers, the release routine, the data format, and help for faults |
-| `skills/backroom/assets/` | Templates for the process file and the gate, a milestone tool, and the status page |
+| `skills/hangar-floor/SKILL.md` | The instructions of the skill |
+| `skills/hangar-floor/references/` | The gate, the milestones, the briefs for workers, the release routine, the data format, and help for faults |
+| `skills/hangar-floor/assets/` | Templates for the process file and the gate, a milestone tool, and the status page |
 
 The status page runs on [ztk](https://github.com/beetlebugorg/ztk), a Tk on WebAssembly.
 

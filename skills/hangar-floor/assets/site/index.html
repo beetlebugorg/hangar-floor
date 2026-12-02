@@ -1,5 +1,5 @@
-<title>The Backroom</title>
-<link rel="icon" href="data:,"><!-- BACKROOM-GENERIC: no request for a favicon -->
+<title>Hangar Floor</title>
+<link rel="icon" href="data:,"><!-- HANGAR-FLOOR-GENERIC: no request for a favicon -->
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: the ztk app fills the page. The page itself has only a short note while the app loads. */
@@ -15,12 +15,12 @@ body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple
 #note[hidden] { display: none; }
 </style>
 <div id="frame"><div id="stage"></div></div>
-<div id="note">Loading The Backroom.</div>
+<div id="note">Loading Hangar Floor.</div>
 <script type="module">
 // The page holds no content of its own. It reads the data of the artifact's
 // store, gives it to the ztk app as a Tcl script, and writes the answers and
 // messages of the app back to the store.
-// BACKROOM-GENERIC: the settings of a project come from the data (state/main
+// HANGAR-FLOOR-GENERIC: the settings of a project come from the data (state/main
 // or data.json), never from this page. Each one is checked here:
 //   main.tz     an IANA time zone, such as "Europe/Berlin" (default: the browser's)
 //   main.title  the heading, plain text, at most 60 characters
@@ -89,7 +89,7 @@ function script(S) {
   const queue = "[dict create " + Object.entries(obj(m.queue)).map(([who, items]) => tq(who) + " " + tl(arr(items).filter(it => it && typeof it === "object").map(it => tl([tq(it.s), tq(strip(it.t))])))).join(" ") + "]";
   const seats = obj(m.seats), seat = ["L", "M", "W"].filter(k => plainText(seats[k], 24)).map(k => k + " " + tq(plainText(seats[k], 24))).join(" ");
   const title = plainText(m.title, 60);
-  document.title = title || "The Backroom";
+  document.title = title || "Hangar Floor";
   const generic = "set ::REPOS " + tl([...REPOS.keys()].map(tq)) + "\nset ::TITLE " + tq(title) + "\nset ::TZLABEL " + tq(tzName(up)) + "\nset ::SEATS [dict create " + seat + "]\nset ::READONLY " + (db ? 0 : 1) + "\n";
   return generic + "set ::UPDATED " + tq((fmtDay(up) + ", " + fmtTime(up) + " " + tzName(up)).trim()) + "\nset ::NOW [dict create test " + tl(arr(m.test).map(x => tq(strip(x)))) + "]\nset ::QUEUE " + queue + "\nset ::THEMES " + tl(arr(m.themes).map(x => tq(x))) + "\nset ::PLAN " + tl(plan) + "\nset ::RIVER " + tl(river) + "\nset ::QUESTIONS " + tl(qs) + "\nset ::INBOX " + tl(inbox) + "\nset ::FLOOR " + floor + "\n";
 }
@@ -163,7 +163,7 @@ const sound = {
   },
   set(on) {
     this.on = !!on;
-    try { localStorage.setItem("backroom-floor-sound", this.on ? "1" : "0"); } catch (_) {}
+    try { localStorage.setItem("hangar-floor-sound", this.on ? "1" : "0"); } catch (_) {}
     if (this.on) {
       // A chime when the sound comes on, after the context runs, so the person hears that it works.
       try { this.start(); Promise.resolve(this.ctx.resume()).then(() => { this.times = []; this.play("msg"); }).catch(e => console.warn("sound", e)); } catch (e) { console.warn("sound", e); }
@@ -171,14 +171,14 @@ const sound = {
   },
 };
 let soundSaved = false;
-try { soundSaved = localStorage.getItem("backroom-floor-sound") === "1"; } catch (_) {}
+try { soundSaved = localStorage.getItem("hangar-floor-sound") === "1"; } catch (_) {}
 sound.on = soundSaved;
 // With the sound on from an earlier visit, the first click of the person starts the context.
 addEventListener("pointerdown", () => { if (sound.on) { try { sound.start(); sound.ctx.resume(); } catch (_) {} } }, { capture: true });
 
 // The addresses that the floor can open: a pull request, an issue, or a
 // milestone of one of the repos of main.repos. The app sends only the parts.
-// BACKROOM-GENERIC: the address comes only from the checked parts of REPOS.
+// HANGAR-FLOOR-GENERIC: the address comes only from the checked parts of REPOS.
 function floorURL(req) {
   const kinds = { pr: "pull", issue: "issues", milestone: "milestone" };
   const n = Number(req.n);
@@ -268,7 +268,7 @@ if (db) {
     db.collection(name).onSnapshot(q => { S[name] = q.docs.map(d => ({ id: d.id, ...d.data() })); later(); }, fail);
   }
 } else {
-  // BACKROOM-GENERIC: outside the Claude viewer, the page reads data.json next
+  // HANGAR-FLOOR-GENERIC: outside the Claude viewer, the page reads data.json next
   // to it, and reads it again every 10 seconds, so a person or a script can
   // change the file. A failed read keeps the last good data. The file holds
   // the shapes of the store in one object: main, plan, floor, river,

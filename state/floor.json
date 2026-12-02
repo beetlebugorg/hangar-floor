@@ -30,26 +30,25 @@
    "note": "1217, 1220, 1222 in one tree",
    "since": "2026-12-02T18:36:18Z",
    "checks": {
-    "done": 19,
+    "done": 27,
     "total": 41
    }
   },
   {
    "id": "ztk",
    "label": "ztk",
-   "lamp": "amber",
-   "note": "738, 739, 740 in one tree",
-   "since": "2026-12-02T19:03:48Z"
+   "lamp": "",
+   "note": "idle: 17 checks passed on 738, 739, 740"
   },
   {
    "id": "hangar-floor",
    "label": "hangar-floor",
    "lamp": "",
-   "note": "idle: no open PR"
+   "note": "idle: 20 ok on PR 29"
   }
  ],
   "work": {
-  "L": "Gate of three ztcl PRs; ztk checks of three PRs",
+  "L": "Gate of three ztcl PRs",
   "M": "The scrollbar fault of the posters (ztk 714)",
   "W": "Widget reference pages (ztk 727)"
  },
@@ -82,33 +81,6 @@
    "gate": "ztcl"
   },
   {
-   "repo": "ztk",
-   "n": 738,
-   "who": "W",
-   "stage": "gate",
-   "gate": "ztk",
-   "t": "Windows: the drag picture of another app stays visible",
-   "since": "2026-12-02T19:03:48Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 739,
-   "who": "M",
-   "stage": "gate",
-   "gate": "ztk",
-   "t": "The drag picture of listbox, tree, text, and canvas",
-   "since": "2026-12-02T19:03:48Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 740,
-   "who": "W",
-   "stage": "gate",
-   "gate": "ztk",
-   "t": "A later neighbor does not cover a focus ring",
-   "since": "2026-12-02T19:03:48Z"
-  },
-  {
    "repo": "ztcl",
    "n": 1223,
    "who": "W",
@@ -126,6 +98,30 @@
   },
   {
    "repo": "ztk",
+   "n": 738,
+   "who": "W",
+   "stage": "shipped",
+   "t": "Windows: the drag picture of another app stays visible",
+   "since": "2026-12-02T19:15:16Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 739,
+   "who": "M",
+   "stage": "shipped",
+   "t": "The drag picture of listbox, tree, text, and canvas",
+   "since": "2026-12-02T19:15:16Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 740,
+   "who": "W",
+   "stage": "shipped",
+   "t": "A later neighbor does not cover a focus ring",
+   "since": "2026-12-02T19:15:16Z"
+  },
+  {
+   "repo": "ztk",
    "n": 731,
    "who": "W",
    "stage": "shipped",
@@ -133,26 +129,18 @@
    "since": "2026-12-02T19:03:48Z"
   },
   {
-   "repo": "ztk",
-   "n": 734,
-   "who": "M",
+   "repo": "hangar-floor",
+   "n": 29,
+   "who": "L",
    "stage": "shipped",
-   "t": "The site check keeps the pictures of a failed case",
-   "since": "2026-12-02T18:23:51Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 732,
-   "who": "W",
-   "stage": "shipped",
-   "t": "Android: a native list for a combobox",
-   "since": "2026-12-02T17:46:02Z"
+   "t": "The numbers of the day come from GitHub",
+   "since": "2026-12-02T19:14:01Z"
   }
  ],
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "26 ZTCL, 30 ZTK, 14 HANGAR FLOOR"
+   "value": "26 ZTCL, 33 ZTK, 15 HANGAR FLOOR"
   },
   {
    "label": "ISSUES OF BETA.8",
@@ -256,11 +244,21 @@
   "kind": "clear",
   "text": "Clear",
   "cloud": 0,
-  "temp_f": 52,
+  "temp_f": 54,
   "wind_mph": 7,
-  "wind_dir": 170,
-  "at": "2026-12-02T18:00:00+00:00",
+  "wind_dir": 160,
+  "at": "2026-12-02T18:55:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T19:08:47Z"
+  "updated": "2026-12-02T19:15:54Z",
+  "counts": {
+  "merged": 74,
+  "merged_by_repo": {
+   "ztcl": 26,
+   "ztk": 33,
+   "hangar-floor": 15
+  },
+  "issues_open": 20,
+  "issues_closed": 28
+ }
 }

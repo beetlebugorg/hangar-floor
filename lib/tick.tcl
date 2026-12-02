@@ -21,7 +21,7 @@
 # done, amber while it runs (a start), and idle with no start.
 
 namespace eval hangar::tick {
-    namespace export crates gates work line check
+    namespace export crates gates work line check patch init
 }
 
 # The crates as a typed JSON array (lib/json.tcl). open: rows of {repo n
@@ -194,4 +194,74 @@ proc hangar::tick::check {tick floor main merged} {
     set mu [${J}::plain [${J}::get $main updated]]
     if {$fu ne "" && $mu ne "" && [string compare $mu $fu] < 0} { lappend faults "the plan ($mu) is older than the floor ($fu)" }
     return $faults
+}
+
+# The keys of a new document that differ from the old one, as a typed
+# object: each new or changed key with its new value, and each key that
+# is gone as null. old and new: typed objects ({} for none).
+proc hangar::tick::patch {old new} {
+    set o [expr {[lindex $old 0] eq "o" ? [lindex $old 1] : {}}]
+    set n [expr {[lindex $new 0] eq "o" ? [lindex $new 1] : {}}]
+    set out {}
+    dict for {k v} $n {
+        if {![dict exists $o $k] || [hangar::json::write [dict get $o $k]] ne [hangar::json::write $v]} { lappend out $k $v }
+    }
+    dict for {k v} $o {
+        if {![dict exists $n $k]} { lappend out $k z }
+    }
+    list o $out
+}
+
+# A first tick.json from the plan (main) and the floor of a running
+# setup, typed. shift: a dict of start, work_end, and qa_end as HH:MM in
+# the zone of the plan ("" for unknown); paths: a dict of floor and main
+# (the files to write).
+proc hangar::tick::init {main floor shift paths} {
+    set J hangar::json
+    set s {{t} { list s $t }}
+    set repos [${J}::get $main repos]
+    if {[lindex $repos 0] ne "o"} { set repos {o {}} }
+    set rel [${J}::plain [${J}::get $floor release]]
+    set seats 0
+    dict for {who st} [lindex [${J}::get $floor status] 1] { if {[${J}::plain $st] eq "work"} { incr seats } }
+    set cfg [list repos $repos milestone [apply $s $rel] tz [apply $s [${J}::plain [${J}::get $main tz]]]]
+    if {[dict get $shift start] ne ""} {
+        lappend cfg shift [list o [list start [apply $s [dict get $shift start]] work_end [apply $s [dict get $shift work_end]] qa_end [apply $s [dict get $shift qa_end]]]]
+    }
+    if {$seats} { lappend cfg seats [list n $seats] }
+    lappend cfg history {a {}} authors {o {}} patterns [list o [list done [apply $s {^(ok|PASS|pass)\M}] failed [apply $s {^(?:FAIL|not ok|FAILED)\s*:?\s*(.*)$}]]]
+    if {$rel ne ""} { lappend cfg release [apply $s $rel] }
+    lappend cfg stores [list o [list floor [apply $s [dict get $paths floor]] main [apply $s [dict get $paths main]]]]
+    set out [list config [list o $cfg]]
+    foreach k {work status} {
+        set v [${J}::get $floor $k]
+        lappend out $k [expr {$v eq "" ? {o {}} : $v}]
+    }
+    # The gates in progress, with the crates in each, and the crates sent back.
+    set gates {}
+    set back {}
+    set prs [lindex [${J}::get $floor prs] 1]
+    foreach g [lindex [${J}::get $floor gates] 1] {
+        set id [${J}::plain [${J}::get $g id]]
+        set in {}
+        foreach p $prs {
+            if {[${J}::plain [${J}::get $p stage]] eq "gate" && [${J}::plain [${J}::get $p gate]] eq $id} {
+                lappend in [apply $s "[${J}::plain [${J}::get $p repo]]/[${J}::plain [${J}::get $p n]]"]
+            }
+        }
+        set e [list id [apply $s $id] note [apply $s [${J}::plain [${J}::get $g note]]]]
+        set since [${J}::plain [${J}::get $g since]]
+        if {$since ne ""} { lappend e start [apply $s $since] }
+        set total [${J}::plain [${J}::get $g checks total]]
+        if {$total ne ""} { lappend e checks [list n $total] }
+        lappend e log {s {}} prs [list a $in]
+        lappend gates [list o $e]
+    }
+    foreach p $prs {
+        if {[${J}::plain [${J}::get $p stage]] eq "back"} { lappend back [apply $s "[${J}::plain [${J}::get $p repo]]/[${J}::plain [${J}::get $p n]]"] }
+    }
+    lappend out gates [list a $gates] back [list a $back]
+    set q [${J}::get $main queue]
+    lappend out queue [expr {$q eq "" ? {o {}} : $q}]
+    list o $out
 }

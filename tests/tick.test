@@ -48,3 +48,19 @@ test tick-5 {the check: a seat with no work, a gate with no start, a merged crat
     set main [hangar::json::parse {{"updated": "2026-12-02T07:30:00Z"}}]
     list [hangar::tick::check $t2 $floor $main {lumen/38 lumen/39}] [hangar::tick::check $tick {} {} {}]
 } -result {{{the seat M has no work} {the seat L has no work} {the gate g has PRs and no start} {the crate lumen/38 is merged and not shipped} {the plan (2026-12-02T07:30:00Z) is older than the floor (2026-12-02T10:00:00Z)}} {{the gate web has PRs and no start}}}
+
+test tick-6 {the patch: the new and changed keys, and null for a key that is gone} -body {
+    set a [hangar::json::parse {{"updated": "1", "counts": {"merged": 1}, "talk": [], "x": 1}}]
+    set b [hangar::json::parse {{"updated": "2", "counts": {"merged": 1}, "talk": [], "prs": []}}]
+    list [hangar::json::write [hangar::tick::patch $a $b]] [hangar::json::write [hangar::tick::patch {} $b]] [hangar::json::write [hangar::tick::patch $b $b]]
+} -result {{{"updated": "2", "prs": [], "x": null}} {{"updated": "2", "counts": {"merged": 1}, "talk": [], "prs": []}} {{}}}
+
+test tick-7 {init: a first tick.json from the plan and the floor} -body {
+    set main [hangar::json::parse {{"repos": {"lumen": "acme/lumen"}, "tz": "Europe/Berlin", "queue": {"W": [{"s": "now", "t": "x"}]}}}]
+    set floor [hangar::json::parse {{"release": "v0.4.0", "status": {"W": "work", "M": "qa", "L": "work"}, "work": {"W": "x"},
+        "gates": [{"id": "lumen", "note": "n", "since": "2026-12-02T10:00:00Z", "checks": {"done": 3, "total": 41}}],
+        "prs": [{"repo": "lumen", "n": 41, "stage": "gate", "gate": "lumen"}, {"repo": "lumen", "n": 15, "stage": "back"}, {"repo": "lumen", "n": 9, "stage": "bench"}]}}]
+    set t [hangar::tick::init $main $floor {start 09:00 work_end 20:00 qa_end 00:00} {floor state/floor.json main state/main.json}]
+    list [hangar::json::write [hangar::json::get $t config shift]] [hangar::json::plain [hangar::json::get $t config seats]] [hangar::json::plain [hangar::json::get $t config milestone]] \
+        [hangar::json::write [hangar::json::get $t gates]] [hangar::json::write [hangar::json::get $t back]] [hangar::json::write [hangar::json::get $t queue]] [hangar::json::write [hangar::json::get $t config stores]]
+} -result {{{"start": "09:00", "work_end": "20:00", "qa_end": "00:00"}} 2 v0.4.0 {[{"id": "lumen", "note": "n", "start": "2026-12-02T10:00:00Z", "checks": 41, "log": "", "prs": ["lumen/41"]}]} {["lumen/15"]} {{"W": [{"s": "now", "t": "x"}]}} {{"floor": "state/floor.json", "main": "state/main.json"}}}

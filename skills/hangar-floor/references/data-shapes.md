@@ -128,7 +128,7 @@ The page reads the same shapes from two places:
 
 ## tick.json
 
-The file of the coordinator for `assets/tick.tcl`. The tool makes the rest of the floor and of the plan from GitHub.
+The file of the coordinator for `assets/tick.tcl`. The tool makes the rest of the floor and of the plan from GitHub. `assets/tick.example.json` is a full example for three repos and two helpers; `tick.tcl --init` writes a first file from `state/main` and `state/floor`.
 
 ```json
 {

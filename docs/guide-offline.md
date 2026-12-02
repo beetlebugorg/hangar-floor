@@ -14,6 +14,11 @@ tclsh assets/milestones.tcl list -R example-org/lumen --gh "$PWD/fake-gh"
 cat gh.log
 ```
 
+For a test, a reader run, or a release check, also take the real `gh` out of reach, so that a mistake in the setup cannot call it. A bare name, such as `"gh": "gh"` in `tick.json`, is a program on the PATH, not a file beside `tick.json`.
+
+- With a `tclsh` (or ztcl through a link with the name `tclsh`), run the tools with a PATH that has no `gh`, such as `env PATH="$PWD/bin" tclsh ...` with only the fake in `bin`. Then a bare `gh` fails at once.
+- `ztcl --tclsh` finds programs in the folders of the system, not in the PATH. A PATH with no `gh` does not stop it: give the fake by its full path in each run.
+
 `gh.log` then lists each call of the tool. To give data, add a `case` on the arguments, as in `tests/web/tick-routine.test.mjs`: for example, the lines of `pr list` are the number, the time of the merge, the title, and the author.
 
 With `--dry`, `tick` writes nothing. Each run of `tick` (also `--check` and `--dry`) reads the program of `--gh` or `config.gh`.

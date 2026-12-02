@@ -37,8 +37,9 @@
   {
    "id": "ztk",
    "label": "ztk",
-   "lamp": "",
-   "note": "idle: four PRs merged; 745, 764, and 766 are next"
+   "lamp": "amber",
+   "note": "745, 764, 766, 762 in one tree",
+   "since": "2026-12-02T21:05:00Z"
   },
   {
    "id": "hangar-floor",
@@ -71,12 +72,48 @@
    "n": 1233
   },
   "W": {
-   "t": "Repairs of two wrong results from the differential test",
+   "t": "The SQLite package hash differs by platform",
    "repo": "ztcl",
-   "n": 1236
+   "n": 1247
   }
  },
   "prs": [
+  {
+   "repo": "ztk",
+   "n": 762,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "The runner sends puts stderr to stderr",
+   "since": "2026-12-02T21:05:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 766,
+   "who": "M",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "macOS: the system drag picture",
+   "since": "2026-12-02T21:05:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 764,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "Widget reference: five entry pages",
+   "since": "2026-12-02T21:05:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 745,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "Widget reference: five classic pages",
+   "since": "2026-12-02T21:05:00Z"
+  },
   {
    "repo": "ztcl",
    "n": 1223,
@@ -92,31 +129,6 @@
    "stage": "shipped",
    "t": "puts stderr goes to stderr",
    "since": "2026-12-02T20:55:29Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 745,
-   "who": "W",
-   "stage": "back",
-   "t": "Widget reference: five classic pages",
-   "since": "2026-12-02T20:52:00Z",
-   "note": "needs a rebase after the merge of 742"
-  },
-  {
-   "repo": "ztk",
-   "n": 764,
-   "who": "W",
-   "stage": "bench",
-   "t": "Widget reference: five entry pages",
-   "since": "2026-12-02T20:52:00Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 766,
-   "who": "M",
-   "stage": "bench",
-   "t": "macOS: the system drag picture",
-   "since": "2026-12-02T20:52:00Z"
   },
   {
    "repo": "ztcl",
@@ -135,6 +147,22 @@
    "t": "A differential test against tclsh",
    "since": "2026-12-02T20:55:53Z",
    "gate": "ztcl"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1242,
+   "who": "W",
+   "stage": "bench",
+   "t": "string replace on an empty string",
+   "since": "2026-12-02T21:05:00Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1244,
+   "who": "W",
+   "stage": "bench",
+   "t": "An unset global does not take a namespace write",
+   "since": "2026-12-02T21:05:00Z"
   },
   {
    "repo": "ztcl",
@@ -281,7 +309,7 @@
   "at": "2026-12-02T20:20:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T21:04:34Z",
+  "updated": "2026-12-02T21:05:06Z",
   "counts": {
   "merged": 100,
   "merged_by_repo": {
@@ -497,7 +525,7 @@
     "merged": 99
    },
    {
-    "t": "2026-12-02T21:04:34Z",
+    "t": "2026-12-02T21:05:06Z",
     "open": 11,
     "closed": 30,
     "merged": 100

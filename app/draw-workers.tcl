@@ -261,7 +261,9 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
         lassign [$c bbox $id] a b cc d
         set th [expr {$d - $b}]
         set top [expr {$bottom - $th - $mh - 2 * $pad + 2}]
-        if {($th <= 54 && $top >= $minTop) || $chars <= 14} break
+        # The bubble grows up to more lines; it cuts the text only when it
+        # would reach above minTop. The card of the worker has the full text.
+        if {$top >= $minTop || $chars <= 14} break
         $c delete $id
         set chars [expr {max(14, int($chars * 0.82))}]
     }

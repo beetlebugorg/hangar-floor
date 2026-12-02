@@ -290,7 +290,23 @@ proc fbubbleof {who kind text {meta ""} {fade 1.0}} {
     if {![info exists ::fbub($who)]} return
     lassign $::fbub($who) x0 x1 bottom mintop
     set px [dict get $::fwk($who) x]
-    if {$kind eq "work"} { set meta [expr {$who eq "L" ? "[fwho L], coordinator" : [fwho $who]}] }
+    if {$kind eq "work"} {
+        # The bubble says "now:" with the work of now and names its issue
+        # or PR. When that PR is a crate on the bench, the tail points at it.
+        set meta [expr {$who eq "L" ? "[fwho L], coordinator" : [fwho $who]}]
+        set ref [floor::model::workRef $::FLOOR $who]
+        if {[dict size $ref]} {
+            append meta "  ·  [dict get $ref repo] [dict get $ref n]"
+            foreach i [fget $::fids bench-$who] {
+                set p $::fcrate($i)
+                if {[fget $p repo] eq [dict get $ref repo] && [fget $p n] eq [dict get $ref n]} {
+                    set bb [$::FC bbox cb$i]
+                    if {[llength $bb] == 4} { set px [expr {([lindex $bb 0] + [lindex $bb 2]) / 2.0}] }
+                }
+            }
+        }
+        if {$text ne ""} { set text "now: $text" }
+    }
     # A talk bubble may be wider than the station, inside the canvas.
 
     fbubble $::FC $who $x0 $x1 $bottom $px $text $kind $meta $mintop $fade

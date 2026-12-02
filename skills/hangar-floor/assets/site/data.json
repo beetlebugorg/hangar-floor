@@ -183,6 +183,15 @@
       },
       {
         "repo": "lumen",
+        "n": 47,
+        "who": "W",
+        "stage": "bench",
+        "t": "An install script for PowerShell",
+        "since": "2026-12-01T16:10:00Z",
+        "note": ""
+      },
+      {
+        "repo": "lumen",
         "n": 41,
         "who": "W",
         "stage": "gate",
@@ -338,7 +347,11 @@
     "work": {
       "L": "Gate of three PRs, then merge",
       "M": "QA pass of the CLI on macOS",
-      "W": "Long paths in the CLI (lumen 45)"
+      "W": {
+        "t": "Long paths in the CLI on Windows, with a test for each kind of path",
+        "repo": "lumen",
+        "n": 45
+      }
     },
     "weather": {
       "kind": "clouds",

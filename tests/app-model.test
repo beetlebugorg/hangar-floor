@@ -49,6 +49,19 @@ test app-model-8b {the numbers: counts first, then the lists, and a bad value fa
     list $a $b $c [floor::model::issueText $a] [floor::model::issueText $b]
 } -result {{merged 70 open 20 closed 28 by_repo {lumen 52}} {merged 3 open 19 closed {} by_repo {}} {merged 3 open 19 closed {} by_repo {}} {28 closed, 20 open} {19 open}}
 
+test app-model-8c {the bench says what is on it: 0, 1, and 3 crates, with the crate of the work of now} -body {
+    set prs [list {repo lumen n 45 who W stage bench t {Long paths}} {repo lumen n 47 who W stage bench t {Install script}} {repo lumen n 15 who W stage back t {Share link}} {repo lumen n 44 who M stage bench t Fonts} {repo lumen n 41 who W stage gate t Color}]
+    set f [dict create prs $prs workref {W {repo lumen n 45}}]
+    list [floor::model::benchWords {} W] [llength [floor::model::benchWords $f M]] \
+        [lmap e [floor::model::benchWords $f W] { list [dict get $e n] [dict get $e now] [dict get $e word] }] \
+        [floor::model::workRef $f W] [floor::model::workRef $f M] [floor::model::workRef {workref {W {repo lumen n x}}} W]
+} -result {{} 1 {{47 0 {waits for the gate}} {15 0 {sent back}} {45 1 {in work}}} {repo lumen n 45} {} {}}
+
+test app-model-8d {a long text wraps between words, and only the last line is cut} -body {
+    set long "The drag picture on Windows and the drop target of the file list, with a test for each case"
+    list [floor::model::wrap $long 24 2] [floor::model::wrap $long 24 5] [floor::model::wrap "25/41  23 h 50 m left" 12 2] [floor::model::wrap "" 10 2] [floor::model::wrap "abcdefghijkl" 6 2]
+} -result {{{The drag picture on} {Windows and the drop…}} {{The drag picture on} {Windows and the drop} {target of the file list,} {with a test for each} case} {{25/41 23 h} {50 m left}} {} abcde…}
+
 test app-model-9 {the title and the names of the repos} -body {
     list [floor::model::title ""] [floor::model::title "The Shop"] [floor::model::repoNames {a}] [floor::model::repoNames {a b}] [floor::model::repoNames {a b c}]
 } -result {{Hangar Floor} {The Shop} a {a and b} {a, b, and c}}

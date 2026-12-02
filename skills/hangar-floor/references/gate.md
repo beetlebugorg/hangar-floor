@@ -37,6 +37,7 @@ Rules:
 
 ## Run it
 
+<!-- run -->
 ```sh
 tclsh tools/gate.tcl --list           # the names and the commands
 tclsh tools/gate.tcl --logs ../gate-logs/batch-7
@@ -59,9 +60,13 @@ Exit status: 0 when no check failed, 1 when a check failed, 2 for a bad option o
 
 The floor shows the run of a gate from its output. Keep the output in a file:
 
+<!-- run -->
 ```sh
+mkdir -p ../gate-logs
 tclsh tools/gate.tcl --logs ../gate-logs/batch-7 | tee ../gate-logs/batch-7.out
 ```
+
+Make the folder first: `tee` opens its file before the gate makes the folder of `--logs`.
 
 In `tick.json`, give the gate `"log": "../gate-logs/batch-*.out"`: the newest file that matches is the log. The patterns that `tick --init` writes read this output: `^ok\s` is a check done, `^FAIL\s+(\S+)` is a failed check and its name, and `^gate: ` is the end of the run. The files of `--logs` have the output of each check, not these lines.
 

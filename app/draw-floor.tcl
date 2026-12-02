@@ -141,6 +141,7 @@ proc floorpaint {c} {
     # The flip board on the wall over the windows: the values of the last
     # drawing first, then the flaps flip to the new ones (not on the first drawing).
     fboard $c $W {*}$::fboardy
+    fburn $c $W
     fboardset [expr {$::fready && [floorshown]}]
     # Lamps and signs, then the backs of the stations, the belts, and the fronts.
     set li 0

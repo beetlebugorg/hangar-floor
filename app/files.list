@@ -10,6 +10,7 @@ weather.tcl
 traffic.tcl
 exchange.tcl
 board.tcl
+burn.tcl
 layout.tcl
 ui.tcl
 frame.tcl

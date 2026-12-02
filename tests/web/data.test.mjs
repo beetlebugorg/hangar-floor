@@ -2,7 +2,7 @@
 //
 // The checks of the settings and the Tcl text of web/data.mjs, with
 // hostile data. Run: node tests/web/data.test.mjs
-import { cfg, reposOf, placeOf, settings, plainText, tq, floorTcl, countsTcl, tokensTcl, gatesTcl, mainTcl, floorURL, PLACE0, tzLabel } from "../../web/data.mjs";
+import { cfg, reposOf, placeOf, settings, plainText, tq, floorTcl, countsTcl, burnTcl, tokensTcl, gatesTcl, mainTcl, floorURL, PLACE0, tzLabel } from "../../web/data.mjs";
 
 let fail = 0, n = 0;
 const check = (label, ok, got) => { n++; if (!ok) { fail++; console.log("FAIL " + label + " -> " + JSON.stringify(got)); } };
@@ -58,6 +58,11 @@ check("no address for an unknown repo, kind, or number", ["zz", "lumen"].every(r
 settings({ repos: { lumen: "acme/lumen" } }, {});
 check("counts keeps the good numbers and the known repos", countsTcl({ merged: 70, issues_open: 20, issues_closed: -1, merged_by_repo: { lumen: 52, other: 3, "lumen x": 1 } }) === "[dict create merged 70 issues_open 20 merged_by_repo [dict create lumen 52]]" && countsTcl("x") === "[dict create ]" && countsTcl({ merged: "70" }) === "[dict create ]", countsTcl({ merged: 70, issues_open: 20, merged_by_repo: { lumen: 52 } }));
 check("the floor passes the counts to the app", floorTcl({ counts: { merged: 7 } }, new Date(), "").includes(" counts [dict create merged 7] "), "");
+
+// The burn-down: the times in seconds and as words, good samples only, and no chart without a shift.
+const bt = burnTcl({ start: "2026-12-02T08:00:00Z", work_end: "2026-12-02T20:00:00Z", qa_end: "2026-12-02T22:00:00Z", samples: [{ t: "2026-12-02T08:00:00Z", open: 5, closed: 1, merged: 2 }, { t: "x", open: 1, closed: 1 }, { t: "2026-12-02T09:00:00Z", open: -1, closed: 0 }], candidates: [{ repo: "lumen", n: 3, t: "a <b>b</b>" }] });
+check("burn gives the shift, the good samples, and the candidates", bt.startsWith("[dict create start_s " + Date.parse("2026-12-02T08:00:00Z") / 1000 + " work_end_s " + Date.parse("2026-12-02T20:00:00Z") / 1000 + " qa_end_s " + Date.parse("2026-12-02T22:00:00Z") / 1000 + " ") && bt.includes(" samples [list [dict create t " + Date.parse("2026-12-02T08:00:00Z") / 1000 + " open 5 closed 1 merged 2]] ") && bt.includes('t "a b"') && burnTcl({ samples: [] }) === "[dict create]" && burnTcl(null) === "[dict create]", bt);
+check("the floor passes burn to the app", floorTcl({}, new Date(), "").includes(" burn [dict create] "), "");
 
 console.log(`tests/web/data.test.mjs: ${n} checks, ${fail} failed`);
 process.exit(fail ? 1 : 0);

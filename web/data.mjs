@@ -150,6 +150,23 @@ export function countsTcl(c) {
   return "[dict create " + parts.join(" ") + "]";
 }
 
+// The burn-down of the day (the key burn) as a Tcl dict: the times of the
+// shift in seconds and as words, at most 400 samples with whole numbers
+// from 0, and at most 40 candidates (open issues with no PR). No key
+// burn, or no good shift: an empty dict, and the wall shows no chart.
+export function burnTcl(b) {
+  const o = obj(b), st = epoch(o.start), we = epoch(o.work_end), qe = epoch(o.qa_end);
+  if (!st || !we || !qe) return "[dict create]";
+  const n = v => Number.isInteger(v) && v >= 0 && v < 1e7;
+  const samples = arr0(o.samples).slice(-400).flatMap(s => {
+    const x = obj(s), t = epoch(x.t);
+    return t && n(x.open) && n(x.closed) ? ["[dict create t " + t + " open " + x.open + " closed " + x.closed + " merged " + (n(x.merged) ? x.merged : 0) + "]"] : [];
+  });
+  const cand = each(arr0(o.candidates).slice(0, 40), p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " t " + tq(strip(p.t)) + "]", "a candidate of the burn-down");
+  const w = s => tq(shortTime(new Date(s * 1000)));
+  return "[dict create start_s " + st + " work_end_s " + we + " qa_end_s " + qe + " start_et " + w(st) + " work_end_et " + w(we) + " qa_end_et " + w(qe) + " samples " + tl(samples) + " candidates " + tl(cand) + "]";
+}
+
 export function floorTcl(doc, now, snapLabel, opts = {}) {
   const f = obj(doc);
   const lamps = obj(f.lamps), sh = obj(f.shift);
@@ -177,7 +194,7 @@ export function floorTcl(doc, now, snapLabel, opts = {}) {
   const board = each(arr0(f.board).slice(0, 6), b => "[dict create label " + tq(plainText(typeof b.label === "string" ? b.label : "", 14)) + " value " + tq(plainText(typeof b.value === "string" || typeof b.value === "number" ? String(b.value) : "", 30)) + "]", "a board row");
   // The talk of the sessions: messages and files, newest first.
   const talk = each(arr0(f.talk).slice(0, 20), x => "[dict create from " + tq(x.from) + " to " + tq(x.to) + " text " + tq(strip(x.text)) + " at_et " + tq(x.at ? fmtTime(new Date(x.at)) : "") + " at_s " + epoch(x.at) + " kind " + tq(x.kind === "file" ? "file" : "msg") + "]", "a talk entry");
-  return "[dict create prs " + tl(prs) + " gates " + gatesTcl(f.gates) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " counts " + countsTcl(f.counts) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] tokens " + (opts.tokens === false ? "[dict create]" : tokensTcl(f.tokens)) + " milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " board " + tl(board) + " work " + work + " status " + status + " sky " + skyTcl(now.getTime()) + " weather " + weather + " snapshot " + tq(snapLabel) + " release " + tq(f.release) + " release_state " + (["idle", "building", "publishing", "released"].includes(f.release_state) ? f.release_state : "{}") +
+  return "[dict create prs " + tl(prs) + " gates " + gatesTcl(f.gates) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " counts " + countsTcl(f.counts) + " burn " + burnTcl(f.burn) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] tokens " + (opts.tokens === false ? "[dict create]" : tokensTcl(f.tokens)) + " milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " board " + tl(board) + " work " + work + " status " + status + " sky " + skyTcl(now.getTime()) + " weather " + weather + " snapshot " + tq(snapLabel) + " release " + tq(f.release) + " release_state " + (["idle", "building", "publishing", "released"].includes(f.release_state) ? f.release_state : "{}") +
     " shift [dict create work_end " + tq(sh.work_end) + " qa_end " + tq(sh.qa_end) + " work_end_s " + we + " qa_end_s " + qe + " work_end_et " + tq(we ? shortTime(new Date(we * 1000)) : "") + " qa_end_et " + tq(qe ? shortTime(new Date(qe * 1000)) : "") + "]" +
     " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
 }

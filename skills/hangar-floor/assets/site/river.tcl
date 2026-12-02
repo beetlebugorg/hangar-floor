@@ -699,6 +699,117 @@ proc floor::board::path {a b r} {
     return $out
 }
 
+# ---- app/burn.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The burn-down of the day, as pure functions of the key burn of the
+# floor: the open issues of the milestone, the scope (open plus closed),
+# the ideal line, and the forecast for the release.
+#
+# The data (the page makes it from state/floor.burn): start_s, work_end_s,
+# qa_end_s (the times of the shift, in seconds), start_et, work_end_et,
+# qa_end_et (the same times as words), samples (a list of dicts of t (in
+# seconds), open, closed, and merged), and candidates (the open issues
+# with no PR, dicts of repo, n, and t).
+#
+# The forecast takes the pace of the last WINDOW seconds: the drop of the
+# open count per second between the first sample of the window and the
+# last sample at or before now. New issues make the drop smaller, so the
+# pace is the true pace of the team. A straight line at that pace gives
+# the open count at the end of work and at the end of QA (the release):
+#
+#   - on pace: no issue stays open at the end of work;
+#   - at risk: issues stay open at the end of work, none at the release;
+#   - cut needed: issues stay open at the release;
+#   - none: less than two samples in the window, or no shift.
+
+namespace eval floor::burn {
+    namespace export samples forecast scale
+    variable WINDOW 10800
+    variable WORDS {on_pace {ON PACE} at_risk {AT RISK} cut {CUT NEEDED} none {NO FORECAST}}
+    # A mark of each state, so that the state does not depend on color.
+    variable MARKS {on_pace ✓ at_risk ! cut ✂ none ·}
+}
+
+# The good samples in the order of time: each a dict of t open closed
+# merged, all whole numbers from 0.
+proc floor::burn::samples {b} {
+    set get floor::model::get
+    set out {}
+    set list [$get $b samples]
+    if {[catch {llength $list}]} { return {} }
+    foreach s $list {
+        if {[catch {dict size $s}]} continue
+        set ok 1
+        foreach k {t open closed} { if {![string is integer -strict [$get $s $k]] || [$get $s $k] < 0} { set ok 0 } }
+        if {!$ok} continue
+        set m [$get $s merged 0]
+        if {![string is integer -strict $m] || $m < 0} { set m 0 }
+        lappend out [dict create t [dict get $s t] open [dict get $s open] closed [dict get $s closed] merged $m]
+    }
+    lsort -integer -index 1 $out
+}
+
+# The forecast at now (seconds): a dict of state, left_end (the open
+# issues at the end of work), left_release (at the end of QA), rate (the
+# issues per hour), from (the time and the open count of the start of
+# the dotted line), word, mark, and text (one sentence for a person and a
+# screen reader).
+proc floor::burn::forecast {b now} {
+    variable WINDOW
+    variable WORDS
+    variable MARKS
+    set get floor::model::get
+    set we [$get $b work_end_s 0]
+    set qe [$get $b qa_end_s 0]
+    set st [$get $b start_s 0]
+    set none [dict create state none left_end "" left_release "" rate "" from {} word [dict get $WORDS none] mark [dict get $MARKS none] text "The burn-down has no forecast yet."]
+    foreach v [list $we $qe $st $now] { if {![string is integer -strict $v] || $v <= 0} { return $none } }
+    if {!($st < $we && $we <= $qe)} { return $none }
+    set past {}
+    foreach s [samples $b] { if {[dict get $s t] <= $now} { lappend past $s } }
+    if {[llength $past] < 2} { return $none }
+    set last [lindex $past end]
+    set lt [dict get $last t]
+    set first ""
+    foreach s $past { if {[dict get $s t] >= $lt - $WINDOW} { set first $s; break } }
+    set span [expr {$lt - [dict get $first t]}]
+    if {$span <= 0} { return $none }
+    set open [dict get $last open]
+    set rate [expr {double([dict get $first open] - $open) / $span}]
+    set at {{open rate lt t} {
+        if {$t <= $lt || $rate <= 0} { return $open }
+        expr {max(0, round($open - $rate * ($t - $lt)))}
+    }}
+    set le [apply $at $open $rate $lt $we]
+    set lr [apply $at $open $rate $lt $qe]
+    set wet [$get $b work_end_et]
+    set qet [$get $b qa_end_et]
+    set n {{k} { expr {$k == 1 ? "1 issue stays" : "$k issues stay"} }}
+    if {$open == 0 || $le == 0} {
+        set state on_pace
+        set text [expr {$open == 0 ? "On pace: no issue of the milestone is open." : "On pace: at this pace no issue stays open at $wet."}]
+    } elseif {$lr == 0} {
+        set state at_risk
+        set text "At risk: at this pace [apply $n $le] open at $wet, and none at $qet."
+    } else {
+        set state cut
+        set text "Cut needed: at this pace [apply $n $lr] open at $qet."
+    }
+    dict create state $state left_end $le left_release $lr rate [expr {round($rate * 36000) / 10.0}] from [list $lt $open] \
+        word [dict get $WORDS $state] mark [dict get $MARKS $state] text $text
+}
+
+# The plot box for the samples: a dict of t0 t1 (the time axis, from the
+# start of work to the end of QA) and top (the y axis from 0: the highest
+# scope, at least 1).
+proc floor::burn::scale {b} {
+    set get floor::model::get
+    set top 1
+    foreach s [samples $b] { set top [expr {max($top, [dict get $s open] + [dict get $s closed])}] }
+    dict create t0 [$get $b start_s 0] t1 [$get $b qa_end_s 0] top $top
+}
+
 # ---- app/layout.tcl ----
 # SPDX-License-Identifier: MIT
 #
@@ -4838,6 +4949,7 @@ proc floorpaint {c} {
     # The flip board on the wall over the windows: the values of the last
     # drawing first, then the flaps flip to the new ones (not on the first drawing).
     fboard $c $W {*}$::fboardy
+    fburn $c $W
     fboardset [expr {$::fready && [floorshown]}]
     # Lamps and signs, then the backs of the stations, the belts, and the fronts.
     set li 0
@@ -5552,6 +5664,26 @@ proc fboardcard {k} {
         ci { lappend L [list "CI of main" FBB] [list "GREEN: passed. RUNNING: a run is in work. RED: it failed. IDLE: no run." FB] }
         release { lappend L [list "Next release" FBB] [list "The name of the release and the time the plane leaves (the end of QA)." FB] }
         issues { lappend L [list "Issues open" FBB] [list "The issues of the milestone of today: [floor::model::issueText [floor::model::numbers $::FLOOR]]." FB] }
+        burn {
+            set b [fget $::FLOOR burn]
+            set f [floor::burn::forecast $b [fget $::FLOOR now 0]]
+            lappend L [list "Burn-down of the day" FBB] [list [dict get $f text] FB]
+            set ss [floor::burn::samples $b]
+            if {[llength $ss]} {
+                set s [lindex $ss end]
+                lappend L [list "[dict get $s open] open, [dict get $s closed] closed, [dict get $s merged] PRs merged" FS]
+            }
+            if {[dict get $f rate] ne ""} { lappend L [list "pace: [dict get $f rate] issues each hour, over the last hours" FS] }
+            lappend L [list "thick: open  ·  thin: scope  ·  dashed: ideal  ·  dotted: forecast" FS]
+            if {[dict get $f state] eq "cut"} {
+                set cand [fget $b candidates]
+                if {![catch {llength $cand} k] && $k > 0} {
+                    lappend L [list "Open issues with no PR, to move to the next milestone (the owner decides):" FB]
+                    foreach e [lrange $cand 0 7] { lappend L [list "[fget $e repo] [fget $e n]  [plain [fget $e t]]" FS] }
+                    if {$k > 8} { lappend L [list "and [expr {$k - 8}] more" FS] }
+                }
+            }
+        }
         stat { lappend L [list "The numbers of the floor" FBB] [list "Merged today, open PRs, in the gate, CI, the next release, and the issues open, one after the other." FB] }
         rot { lappend L [list "The turning line" FBB] [list "Every eight seconds: the last shipped PR, the weather, the sun, and the rows of the data." FB] }
     }
@@ -5559,6 +5691,99 @@ proc fboardcard {k} {
     if {$k in {release issues} && $ms} { lappend L [list "click for the milestone" hint] }
     if {$k eq "rot" && [llength $::fbrotreq] == 3} { lappend L [list "click to open the pull request" hint] }
     return $L
+}
+
+# ---- the burn-down chart: a framed paper chart on the wall beside the
+# board, when the data has the key burn and the wall has room. The x axis
+# is the day, from the start of work to the end of QA, with a mark at the
+# end of work. Lines: the scope (thin), the ideal line (dashed), the open
+# issues (thick), and the forecast at the pace of the last hours (dotted,
+# in the color of the state). The state is also a word and a mark, and
+# the app gives its sentence to the page for a screen reader.
+set ::fburntext ""
+proc fburn {c W} {
+    global FI P
+    set b [fget $::FLOOR burn]
+    if {[catch {dict size $b} n] || $n == 0} { fburnsay ""; return }
+    set f [floor::burn::forecast $b [fget $::FLOOR now 0]]
+    fburnsay [dict get $f text]
+    lassign $::fbbox bx0 by0 bx1 by1
+    lassign $::fboardy y0 y1
+    set x0 [expr {$bx1 + 18}]
+    set x1 [expr {min($W - 14, $x0 + 260)}]
+    if {$x1 - $x0 < 150} {
+        set x1 [expr {$bx0 - 18}]
+        set x0 [expr {max(14, $x1 - 260)}]
+        if {$x1 - $x0 < 150} return
+    }
+    set cy0 [expr {$y0 + 6}]
+    set cy1 [expr {$y1 - 10}]
+    if {$cy1 - $cy0 < 60} return
+    set st [dict get $f state]
+    set bg $FI([dict get {on_pace greenhi at_risk gold cut redhi none steelhi} $st])
+    set fc $FI([dict get {on_pace greensh at_risk flame cut redsh none steel} $st])
+    set ink $FI(paperink)
+    # The frame, the paper, and the words of the state.
+    fr $c [expr {$x0 - 3}] [expr {$cy0 - 3}] [expr {$x1 + 3}] [expr {$cy1 + 3}] $FI(woodsh) burn
+    fr $c [expr {$x0 - 2}] [expr {$cy0 - 2}] [expr {$x1 + 2}] [expr {$cy1 + 2}] $FI(wood) burn
+    fr $c $x0 $cy0 $x1 $cy1 $FI(paper) burn
+    $c create text [expr {$x0 + 6}] [expr {$cy0 + 3}] -anchor nw -text "BURN-DOWN" -font FS -fill [fmix $ink $FI(paper) 0.35] -tags burn
+    set tag [$c create text [expr {$x1 - 6}] [expr {$cy0 + 3}] -anchor ne -text "[dict get $f mark] [dict get $f word]" -font FS -fill $ink -tags burn]
+    lassign [$c bbox $tag] la lb lr ld
+    $c create rectangle [expr {$la - 3}] [expr {$lb - 1}] [expr {$lr + 3}] [expr {$ld + 1}] -width 0 -fill $bg -tags burn
+    $c raise $tag
+    fhoverbind $c burn board burn
+    # The plot.
+    set px0 [expr {$x0 + 8}]
+    set px1 [expr {$x1 - 8}]
+    set py0 [expr {$ld + 6}]
+    set py1 [expr {$cy1 - 6}]
+    set sc [floor::burn::scale $b]
+    set t0 [dict get $sc t0]
+    set t1 [dict get $sc t1]
+    set top [dict get $sc top]
+    if {![string is integer -strict $t0] || ![string is integer -strict $t1] || $t1 <= $t0 || $py1 - $py0 < 20} return
+    set X [list apply {{px0 px1 t0 t1 t} { expr {$px0 + ($px1 - $px0) * double(min(max($t, $t0), $t1) - $t0) / ($t1 - $t0)} }} $px0 $px1 $t0 $t1]
+    set Y [list apply {{py0 py1 top v} { expr {$py1 - ($py1 - $py0) * double($v) / $top} }} $py0 $py1 $top]
+    set grid [fmix $FI(paper) $ink 0.18]
+    $c create line $px0 $py1 $px1 $py1 -fill $grid -tags burn
+    $c create line $px0 $py0 $px0 $py1 -fill $grid -tags burn
+    set we [fget $b work_end_s 0]
+    set weok [expr {[string is integer -strict $we] && $we > $t0 && $we <= $t1}]
+    if {$weok} {
+        set xw [{*}$X $we]
+        $c create line $xw $py0 $xw $py1 -fill $grid -dash {2 3} -tags burn
+    }
+    set ss [floor::burn::samples $b]
+    if {![llength $ss]} return
+    # The ideal line: from the first open count to zero at the end of work.
+    if {$weok} {
+        $c create line [{*}$X $t0] [{*}$Y [dict get [lindex $ss 0] open]] [{*}$X $we] [{*}$Y 0] -fill [fmix $FI(paper) $ink 0.4] -dash {4 3} -tags burn
+    }
+    set scope {}
+    set open {}
+    foreach s $ss {
+        set x [{*}$X [dict get $s t]]
+        lappend scope $x [{*}$Y [expr {[dict get $s open] + [dict get $s closed]}]]
+        lappend open $x [{*}$Y [dict get $s open]]
+    }
+    if {[llength $open] == 2} { lappend scope {*}$scope; lappend open {*}$open }
+    $c create line {*}$scope -fill [fmix $FI(paper) $ink 0.45] -width 1 -tags burn
+    $c create line {*}$open -fill $ink -width 2 -tags burn
+    set from [dict get $f from]
+    if {[llength $from] == 2} {
+        lassign $from lt lo
+        set rate [dict get $f rate]
+        set end [expr {$rate > 0 ? min($t1, $lt + $lo / ($rate / 3600.0)) : $t1}]
+        set eo [expr {$rate > 0 ? max(0, $lo - $rate * ($end - $lt) / 3600.0) : $lo}]
+        if {$end > $lt} { $c create line [{*}$X $lt] [{*}$Y $lo] [{*}$X $end] [{*}$Y $eo] -fill $fc -width 2 -dash {2 3} -tags burn }
+    }
+}
+# The sentence of the forecast to the page, for a screen reader, when it changes.
+proc fburnsay {text} {
+    if {$text eq $::fburntext} return
+    set ::fburntext $text
+    tojs status text $text
 }
 
 # ---- app/refresh.tcl ----

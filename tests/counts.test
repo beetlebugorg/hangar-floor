@@ -2,6 +2,7 @@
 #
 # The numbers of the day from the rows of gh (lib/counts.tcl).
 source [file join [file dirname [info script]] .. lib data.tcl]
+source [file join [file dirname [info script]] .. lib dates.tcl]
 source [file join [file dirname [info script]] .. lib counts.tcl]
 
 test counts-1 {a value of @tsv gets its tab, new line, and backslash back} -body {
@@ -17,7 +18,7 @@ test counts-2 {merged counts each PR at or after the start once, by repo, with 0
 } -result {merged 3 by_repo {lumen 2 lumen-web 1 docs 0}}
 
 test counts-3 {the issues of the milestone: closed and open, and the open ones as boxes} -body {
-    set rows {{lumen 1 CLOSED a} {lumen 2 OPEN {The exit code}} {lumen 2 OPEN again} {lumen-web 3 closed b} {lumen 4 MERGED c} {lumen-web 5 OPEN d}}
+    set rows {{lumen 1 CLOSED t0 t1 a} {lumen 2 OPEN t0 {} {The exit code}} {lumen 2 OPEN t0 {} again} {lumen-web 3 closed t0 t1 b} {lumen 4 MERGED t0 t1 c} {lumen-web 5 OPEN t0 {} d}}
     hangar::counts::issues $rows
 } -result {open 2 closed 2 list {{repo lumen n 2 t {The exit code}} {repo lumen-web n 5 t d}}}
 
@@ -34,3 +35,25 @@ test counts-5 {merge puts the keys into a floor and keeps each other key in its 
 test counts-6 {merge of no floor gives only the keys} -body {
     hangar::counts::merge "" [list dock 0]
 } -result "\{\n  \"dock\": 0\n\}\n"
+
+test counts-7 {the seconds of a UTC stamp and back} -body {
+    list [hangar::counts::secs 1970-01-02T00:00:01Z] [hangar::counts::iso [hangar::counts::secs 2026-12-02T23:59:30Z]] [hangar::counts::secs 2026-12-02] [hangar::counts::secs 2026-12-02T08:00:00+01:00]
+} -result {86401 2026-12-02T23:59:30Z {} {}}
+
+test counts-8 {the burn-down: a sample each half hour and at now, open and closed at each time, merges, and the candidates} -body {
+    set shift [dict create day 2026-12-01T23:00:00Z start 2026-12-02T08:00:00Z work_end 2026-12-02T20:00:00Z qa_end 2026-12-02T22:00:00Z now 2026-12-02T09:10:00Z]
+    set issues {
+        {lumen 1 CLOSED 2026-11-30T10:00:00Z 2026-12-02T08:20:00Z a}
+        {lumen 2 OPEN 2026-12-01T10:00:00Z {} b}
+        {lumen 3 OPEN 2026-12-02T08:45:00Z {} {new "work"}}
+        {lumen 4 CLOSED 2026-12-01T10:00:00Z 2026-12-01T12:00:00Z old}
+    }
+    set merged {{lumen 9 2026-12-02T08:10:00Z} {lumen 8 2026-12-01T22:00:00Z}}
+    hangar::counts::burn $shift $issues $merged {lumen/2}
+} -result {{"start": "2026-12-02T08:00:00Z", "work_end": "2026-12-02T20:00:00Z", "qa_end": "2026-12-02T22:00:00Z", "samples": [{"t": "2026-12-02T08:00:00Z", "open": 2, "closed": 1, "merged": 0}, {"t": "2026-12-02T08:30:00Z", "open": 1, "closed": 2, "merged": 1}, {"t": "2026-12-02T09:00:00Z", "open": 2, "closed": 2, "merged": 1}, {"t": "2026-12-02T09:10:00Z", "open": 2, "closed": 2, "merged": 1}], "candidates": [{"repo": "lumen", "n": 3, "t": "new \"work\""}]}}
+
+test counts-9 {the burn-down stops at the end of QA, and a bad time is an error} -body {
+    set shift [dict create day 2026-12-01T23:00:00Z start 2026-12-02T20:00:00Z work_end 2026-12-02T21:00:00Z qa_end 2026-12-02T21:00:00Z now 2026-12-03T09:00:00Z]
+    set b [hangar::counts::burn $shift {} {} {}]
+    list [regexp -all {"t":} $b] [catch {hangar::counts::burn [dict set shift now x] {} {} {}}]
+} -result {3 1}

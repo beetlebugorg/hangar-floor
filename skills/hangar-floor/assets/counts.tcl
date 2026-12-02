@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: MIT
 #
 # The numbers of the day of the floor from GitHub: the keys counts, dock,
-# and issues of state/floor. No session types these numbers.
+# and issues of state/floor, and with the times of the shift the key burn
+# (the burn-down of the day). No session types these numbers.
 #
 #   tclsh counts.tcl -R SHORT=OWNER/NAME ?-R ...? --milestone TITLE \
-#       ?--tz ZONE? ?--day YYYY-MM-DD? ?--limit N? ?--into FILE? ?--gh PROGRAM?
+#       ?--tz ZONE? ?--day YYYY-MM-DD? ?--limit N? ?--into FILE? ?--gh PROGRAM? \
+#       ?--start HH:MM --work-end HH:MM --qa-end HH:MM? ?--now STAMP?
 #
 # -R          a repo of the floor: its short name (the key of repos in
 #             state/main) and its name on GitHub.
@@ -16,6 +18,11 @@
 # --into      a floor file: the tool writes the three keys into it and
 #             keeps each other key. Without it, the tool prints the keys.
 # --gh        the gh program to run (default: gh). The tests give a fake.
+# --start, --work-end, --qa-end
+#             the times of the shift on the day (in the zone), for the
+#             key burn. A time at or before the one before it is on the
+#             next day, so "--qa-end 00:00" is midnight.
+# --now       the time of now as a UTC stamp (default: the clock).
 #
 # It uses only the GitHub CLI gh, with the login of gh: the PR list of each
 # repo (merged, with mergedAt; not the search, which is late) and the
@@ -26,6 +33,7 @@ set here [file dirname [info script]]
 set lib [file join $here lib]
 if {![file exists [file join $lib counts.tcl]]} { set lib [file join $here .. .. .. lib] }
 source [file join $lib data.tcl]
+source [file join $lib dates.tcl]
 source [file join $lib counts.tcl]
 
 proc fail {text} {
@@ -33,7 +41,7 @@ proc fail {text} {
     exit 1
 }
 proc usage {} {
-    return "usage: tclsh counts.tcl -R SHORT=OWNER/NAME ?-R ...? --milestone TITLE ?--tz ZONE? ?--day YYYY-MM-DD? ?--limit N? ?--into FILE? ?--gh PROGRAM?"
+    return "usage: tclsh counts.tcl -R SHORT=OWNER/NAME ?-R ...? --milestone TITLE ?--tz ZONE? ?--day YYYY-MM-DD? ?--limit N? ?--into FILE? ?--gh PROGRAM? ?--start HH:MM --work-end HH:MM --qa-end HH:MM? ?--now STAMP?"
 }
 proc gh {args} {
     if {[catch {exec $::GH {*}$args 2>@1} out]} { fail "gh [join $args { }]: [string range $out 0 400]" }
@@ -44,7 +52,7 @@ proc rows {text} {
 }
 
 set repos {}
-set o [dict create milestone "" tz "" day "" limit 300 into "" gh gh]
+set o [dict create milestone "" tz "" day "" limit 300 into "" gh gh start "" work-end "" qa-end "" now ""]
 set args $argv
 while {[llength $args]} {
     set args [lassign $args k]
@@ -56,7 +64,7 @@ while {[llength $args]} {
             if {![regexp {^([a-z0-9_-]{1,40})=([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$} $v -> short full]} { fail "-R wants SHORT=OWNER/NAME, not $v" }
             dict set repos $short $full
         }
-        --milestone - --tz - --day - --limit - --into - --gh { dict set o [string range $k 2 end] $v }
+        --milestone - --tz - --day - --limit - --into - --gh - --start - --work-end - --qa-end - --now { dict set o [string range $k 2 end] $v }
         default { fail [usage] }
     }
 }
@@ -76,15 +84,41 @@ set start [clock format $t -format "%Y-%m-%dT%H:%M:%SZ" -timezone :UTC]
 
 set prs {}
 set iss {}
+set closing {}
 dict for {short full} $repos {
     foreach r [rows [gh pr list -R $full --state merged --limit [dict get $o limit] --json number,mergedAt --jq {.[] | [.number, .mergedAt] | @tsv}]] {
         lappend prs [list $short {*}$r]
     }
-    foreach r [rows [gh issue list -R $full --milestone [dict get $o milestone] --state all --limit 1000 --json number,state,title --jq {.[] | [.number, .state, .title] | @tsv}]] {
+    foreach r [rows [gh issue list -R $full --milestone [dict get $o milestone] --state all --limit 1000 --json number,state,createdAt,closedAt,title --jq {.[] | [.number, .state, .createdAt, (.closedAt // ""), .title] | @tsv}]] {
         lappend iss [list $short {*}$r]
+    }
+    if {[dict get $o work-end] ne ""} {
+        foreach r [rows [gh pr list -R $full --state open --limit 200 --json closingIssuesReferences --jq {.[] | .closingIssuesReferences[] | [.number] | @tsv}]] {
+            lappend closing $short/[lindex $r 0]
+        }
     }
 }
 set keys [hangar::counts::json [hangar::counts::merged $prs $start [dict keys $repos]] [hangar::counts::issues $iss]]
+
+# The burn-down, with the times of the shift.
+set shift [list [dict get $o start] [dict get $o work-end] [dict get $o qa-end]]
+if {[lsearch -exact -not $shift ""] >= 0} {
+    if {[lsearch -exact $shift ""] >= 0} { fail "the burn-down needs --start, --work-end, and --qa-end" }
+    set prev ""
+    set stamps {}
+    foreach hm $shift {
+        if {![regexp {^\d\d:\d\d$} $hm]} { fail "a time of the shift is HH:MM, not $hm" }
+        if {[catch {clock scan "$day $hm" -format "%Y-%m-%d %H:%M" {*}$zone} t]} { fail "cannot read the time $hm: $t" }
+        while {$prev ne "" && $t <= $prev} { set t [clock add $t 1 day {*}$zone] }
+        set prev $t
+        lappend stamps [clock format $t -format "%Y-%m-%dT%H:%M:%SZ" -timezone :UTC]
+    }
+    set now [dict get $o now]
+    if {$now eq ""} { set now [clock format [clock seconds] -format "%Y-%m-%dT%H:%M:%SZ" -timezone :UTC] }
+    lassign $stamps s0 s1 s2
+    if {[catch {hangar::counts::burn [dict create start $s0 day $start work_end $s1 qa_end $s2 now $now] $iss $prs $closing} burn]} { fail $burn }
+    lappend keys burn $burn
+}
 
 set into [dict get $o into]
 if {$into eq ""} {

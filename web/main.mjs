@@ -30,6 +30,8 @@ function onLog(text) {
     if (!line.startsWith("@@")) { if (line.trim()) console.log(line); continue; }
     let req; try { req = JSON.parse(line.slice(2)); } catch (_) { continue; }
     if (soundRequest(req)) continue;
+    // The sentence of the burn-down, for a screen reader.
+    if (req.op === "status") { const el = document.getElementById("a11y"); if (el) el.textContent = String(req.text || "").slice(0, 300); continue; }
     if (req.op === "open") { const url = floorURL(req); if (url) openURL(url, app); continue; }
     if (!db) {
       // With a token that may write, an answer and a message are commits.

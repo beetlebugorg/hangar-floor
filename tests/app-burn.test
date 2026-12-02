@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: MIT
+#
+# The burn-down and its forecast (app/burn.tcl).
+set here [file dirname [info script]]
+foreach f {model burn} { source [file join $here .. app $f.tcl] }
+
+# A day: work from 0 to 36000 s (10 h), QA to 43200 s (12 h). The samples
+# are every hour from the start; open drops from 20 at the pace given.
+proc day {opens} {
+    set s {}
+    set t 1
+    foreach o $opens { lappend s [dict create t $t open $o closed [expr {20 - $o}] merged 0]; incr t 3600 }
+    dict create start_s 1 work_end_s 36001 qa_end_s 43201 work_end_et {8 pm} qa_end_et {10 pm} samples $s
+}
+
+test app-burn-1 {on pace: the pace of the last hours ends the open issues before the end of work} -body {
+    set f [floor::burn::forecast [day {20 18 16 14 12}] 14401]
+    list [dict get $f state] [dict get $f left_end] [dict get $f rate] [dict get $f word] [dict get $f text]
+} -result {on_pace 0 2.0 {ON PACE} {On pace: at this pace no issue stays open at 8 pm.}}
+
+test app-burn-2 {at risk: issues stay at the end of work, none at the release} -body {
+    set f [floor::burn::forecast [day {20 19 18 17 15 13 11}] 21601]
+    list [dict get $f state] [dict get $f left_end] [dict get $f left_release] [dict get $f mark] [dict get $f text]
+} -result {at_risk 3 0 ! {At risk: at this pace 3 issues stay open at 8 pm, and none at 10 pm.}}
+
+test app-burn-3 {cut needed: issues stay at the release; new work counts against the pace} -body {
+    set b [day {20 19 18 17 17 17 17}]
+    set f [floor::burn::forecast $b 21601]
+    list [dict get $f state] [dict get $f left_release] [dict get $f word] [dict get $f text]
+} -result {cut 17 {CUT NEEDED} {Cut needed: at this pace 17 issues stay open at 10 pm.}}
+
+test app-burn-4 {no data: no samples, one sample, no shift, or a bad shift} -body {
+    list [dict get [floor::burn::forecast {} 100] state] \
+        [dict get [floor::burn::forecast [day {20}] 14401] state] \
+        [dict get [floor::burn::forecast [dict create samples [dict get [day {20 18}] samples]] 14401] state] \
+        [dict get [floor::burn::forecast [dict merge [day {20 18 16}] {work_end_s 50000}] 14401] state] \
+        [dict get [floor::burn::forecast [dict merge [day {20 18 16}] {work_end_s 50000}] 14401] text]
+} -result {none none none none {The burn-down has no forecast yet.}}
+
+test app-burn-5 {no open issue is on pace, and only the samples up to now count} -body {
+    list [dict get [floor::burn::forecast [day {20 10 0}] 7201] text] [dict get [floor::burn::forecast [day {20 19 0}] 3601] state]
+} -result {{On pace: no issue of the milestone is open.} cut}
+
+test app-burn-6 {the samples: bad entries go, the order is the order of time, and the scale} -body {
+    set b [dict create start_s 5 qa_end_s 99 samples [list {t 30 open 4 closed 9} {t 10 open 8 closed 1 merged x} "\{bad" {t 20 open -1 closed 0}]]
+    list [floor::burn::samples $b] [floor::burn::scale $b]
+} -result {{{t 10 open 8 closed 1 merged 0} {t 30 open 4 closed 9 merged 0}} {t0 5 t1 99 top 13}}

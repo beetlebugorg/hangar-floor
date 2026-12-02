@@ -172,6 +172,9 @@ proc fhomestep {f} {
         set lim [expr {4 * $u * $f}]
         set step [expr {max(-$lim, min($lim, $home - $x))}]
         dict set ::fwk($who) x [expr {$x + $step}]
+        # The leg swing has an amplitude of 2.4 units: one radian of the
+        # stride for each 2.4 units of the way.
+        dict set ::fwk($who) stride [expr {[dict get $::fwk($who) stride] + abs($step) / ($u * 2.4)}]
         dict set ::fwk($who) d [expr {abs($step) > 0.05 ? ($step < 0 ? -1 : 1) : [dict get $::fwk($who) d0]}]
         dict set ::fwk($who) walk [expr {abs($home - $x - $step) > 0.5}]
         if {abs($home - $x - $step) <= 0.5} { unset ::fhoming($who); dict set ::fwk($who) walk 0 }

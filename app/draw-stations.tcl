@@ -404,9 +404,17 @@ proc fgateplate {c x bottom sx0 w g f} {
     set chars [expr {max(6, int(($w - 12) / 7.2))}]
     set lines {}
     set cols {}
-    # The name and the run wrap to a second line; they are not cut.
-    foreach t [list $label $run] { if {$t ne ""} { foreach l [floor::model::wrap $t $chars 2] { lappend lines $l; lappend cols $FI(text) } } }
-    if {$failed ne ""} { foreach l [floor::model::wrap "failed: $failed" $chars 2] { lappend lines $l; lappend cols $FI(redhi) } }
+    # The name wraps to a second line. The run keeps one line: with no room
+    # for its time, it shows the checks only (the card has the time), so the
+    # plate stays low and the bubble of the coordinator keeps its room.
+    if {$label ne ""} { foreach l [floor::model::wrap $label $chars 2] { lappend lines $l; lappend cols $FI(text) } }
+    if {$run ne ""} {
+        if {[string length $run] > $chars && [regexp {^\d+/\d+} $run checks]} { set run $checks }
+        lappend lines [fshort $run $chars]
+        lappend cols $FI(text)
+    }
+    # A failed check keeps one line; the card of the press has its full name.
+    if {$failed ne ""} { lappend lines [fshort "failed: $failed" $chars]; lappend cols $FI(redhi) }
     set lh 15
     set done [dict get $g done]
     set total [dict get $g total]

@@ -2555,7 +2555,7 @@ proc fworker {c who x fy u d} {
         }
     }
     $c bind $t <Button-1> [list floorworker $who]
-    set ::fwk($who) [dict create x $x home $x fy $fy u $u d $d d0 $d mode idle hx 0 hy 0 nod 0 walk 0 sig ""]
+    set ::fwk($who) [dict create x $x home $x fy $fy u $u d $d d0 $d mode idle hx 0 hy 0 nod 0 walk 0 stride 0 sig ""]
 }
 # Moves the items of a worker to the pose of this frame.
 proc fpose {who} {
@@ -2567,10 +2567,14 @@ proc fpose {who} {
     dict with w {}
     set ph $::fphase
     set seed [string first $who WML]
-    set b [expr {sin($ph * 0.16 + $seed * 2.1) > 0.35 ? -1 : 0}]
+    # The breath and the blink of the idle state; reduced motion stops them.
+    set b [expr {!$::REDUCED && sin($ph * 0.16 + $seed * 2.1) > 0.35 ? -1 : 0}]
     set hb [expr {$b + ($nod > 0 ? 1 : 0) - ([info exists look] && $look ? 1 : 0)}]
-    set sw [expr {$walk ? round(2.4 * sin($ph * 0.9) * 2) / 2.0 : 0}]
-    set blink [expr {($ph + $seed * 13) % 43 < 2}]
+    # The swing of the legs follows the distance of the walk (stride), not
+    # the clock, so a planted foot moves back as fast as the body moves on:
+    # the feet do not slide.
+    set sw [expr {$walk ? round(2.4 * sin($stride) * 2) / 2.0 : 0}]
+    set blink [expr {!$::REDUCED && ($ph + $seed * 13) % 43 < 2}]
     set talking [expr {$mode eq "talk" && $ph % 4 < 2}]
     # The hands, in local units (x to the front, y up from the feet).
     switch -- $mode {
@@ -3204,9 +3208,17 @@ proc fgateplate {c x bottom sx0 w g f} {
     set chars [expr {max(6, int(($w - 12) / 7.2))}]
     set lines {}
     set cols {}
-    # The name and the run wrap to a second line; they are not cut.
-    foreach t [list $label $run] { if {$t ne ""} { foreach l [floor::model::wrap $t $chars 2] { lappend lines $l; lappend cols $FI(text) } } }
-    if {$failed ne ""} { foreach l [floor::model::wrap "failed: $failed" $chars 2] { lappend lines $l; lappend cols $FI(redhi) } }
+    # The name wraps to a second line. The run keeps one line: with no room
+    # for its time, it shows the checks only (the card has the time), so the
+    # plate stays low and the bubble of the coordinator keeps its room.
+    if {$label ne ""} { foreach l [floor::model::wrap $label $chars 2] { lappend lines $l; lappend cols $FI(text) } }
+    if {$run ne ""} {
+        if {[string length $run] > $chars && [regexp {^\d+/\d+} $run checks]} { set run $checks }
+        lappend lines [fshort $run $chars]
+        lappend cols $FI(text)
+    }
+    # A failed check keeps one line; the card of the press has its full name.
+    if {$failed ne ""} { lappend lines [fshort "failed: $failed" $chars]; lappend cols $FI(redhi) }
     set lh 15
     set done [dict get $g done]
     set total [dict get $g total]
@@ -5412,6 +5424,9 @@ proc fhomestep {f} {
         set lim [expr {4 * $u * $f}]
         set step [expr {max(-$lim, min($lim, $home - $x))}]
         dict set ::fwk($who) x [expr {$x + $step}]
+        # The leg swing has an amplitude of 2.4 units: one radian of the
+        # stride for each 2.4 units of the way.
+        dict set ::fwk($who) stride [expr {[dict get $::fwk($who) stride] + abs($step) / ($u * 2.4)}]
         dict set ::fwk($who) d [expr {abs($step) > 0.05 ? ($step < 0 ? -1 : 1) : [dict get $::fwk($who) d0]}]
         dict set ::fwk($who) walk [expr {abs($home - $x - $step) > 0.5}]
         if {abs($home - $x - $step) <= 0.5} { unset ::fhoming($who); dict set ::fwk($who) walk 0 }

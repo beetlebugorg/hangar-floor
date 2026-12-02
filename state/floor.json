@@ -1,0 +1,292 @@
+{
+  "release": "v1.0.0-beta.8",
+  "release_state": "building",
+  "milestones": {
+  "ztcl": 13,
+  "ztk": 9
+ },
+  "shift": {
+  "work_end": "2026-12-03T01:00:00Z",
+  "qa_end": "2026-12-03T05:00:00Z"
+ },
+  "status": {
+  "L": "work",
+  "M": "work",
+  "W": "work"
+ },
+  "lamps": {
+  "gate": "amber",
+  "ci": "amber"
+ },
+  "lamp_notes": {
+  "gate": "the gate runs ztcl 1210, 1214, 1215, 1216",
+  "ci": "the CI of ztcl main runs"
+ },
+  "gates": [
+  {
+   "id": "ztcl",
+   "label": "ztcl",
+   "lamp": "amber",
+   "note": "1210, 1214, 1215, 1216 in one tree",
+   "since": "2026-12-02T16:49:22Z",
+   "checks": {
+    "done": 25,
+    "total": 41
+   }
+  },
+  {
+   "id": "ztk",
+   "label": "ztk",
+   "lamp": "amber",
+   "note": "729: the site check runs",
+   "since": "2026-12-02T16:55:00Z",
+   "checks": {
+    "done": 17,
+    "total": 18
+   }
+  },
+  {
+   "id": "hangar-floor",
+   "label": "hangar-floor",
+   "lamp": "",
+   "note": "idle: PRs 23 and 24 passed"
+  }
+ ],
+  "work": {
+  "L": "Gate of four ztcl PRs; ztk checks of 729",
+  "M": "The cause of the picture fault on Linux (ztk 714)",
+  "W": "SQLite in the build (ztcl 1218)"
+ },
+  "prs": [
+  {
+   "repo": "ztcl",
+   "n": 1210,
+   "who": "M",
+   "stage": "gate",
+   "gate": "ztcl",
+   "t": "The Markdown reader, stage 2",
+   "since": "2026-12-02T16:49:22Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1214,
+   "who": "M",
+   "stage": "gate",
+   "gate": "ztcl",
+   "t": "Shell: Tab puts the command reference first",
+   "since": "2026-12-02T16:49:22Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1215,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztcl",
+   "t": "exec gives the env array to a program",
+   "since": "2026-12-02T16:49:22Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1216,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztcl",
+   "t": "The reference tool gets the words for widgets",
+   "since": "2026-12-02T16:49:22Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 729,
+   "who": "M",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "The site check runs each test",
+   "since": "2026-12-02T16:55:00Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1217,
+   "who": "M",
+   "stage": "bench",
+   "t": "Markdown reader: character positions by default",
+   "since": "2026-12-02T16:54:00Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1220,
+   "who": "W",
+   "stage": "bench",
+   "t": "The security page says the true state of sqlite",
+   "since": "2026-12-02T17:24:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 731,
+   "who": "W",
+   "stage": "bench",
+   "t": "Widget reference: design and ttk::button",
+   "since": "2026-12-02T16:45:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 732,
+   "who": "W",
+   "stage": "bench",
+   "t": "Android: a native list for a combobox",
+   "since": "2026-12-02T17:24:00Z"
+  },
+  {
+   "repo": "hangar-floor",
+   "n": 24,
+   "who": "L",
+   "stage": "shipped",
+   "t": "Only public floor data goes to GitHub",
+   "since": "2026-12-02T17:28:17Z"
+  },
+  {
+   "repo": "hangar-floor",
+   "n": 20,
+   "who": "L",
+   "stage": "shipped",
+   "t": "The floor as a static site with data from GitHub",
+   "since": "2026-12-02T17:21:18Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1211,
+   "who": "W",
+   "stage": "shipped",
+   "t": "The WASAPI sound device",
+   "since": "2026-12-02T16:48:40Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1212,
+   "who": "M",
+   "stage": "shipped",
+   "t": "The Hangar Floor menu entry and page",
+   "since": "2026-12-02T16:48:49Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 728,
+   "who": "W",
+   "stage": "shipped",
+   "t": "Android: native menus",
+   "since": "2026-12-02T16:28:49Z"
+  }
+ ],
+  "board": [
+  {
+   "label": "BETA.7",
+   "value": "RELEASED"
+  },
+  {
+   "label": "MERGED TODAY",
+   "value": "17 ZTCL, 12 ZTK, 14 OTHER"
+  }
+ ],
+  "dock": 19,
+  "issues": [
+  {
+   "n": 1213,
+   "repo": "ztcl",
+   "t": "Shell: Tab completion puts the entries of the command reference before"
+  },
+  {
+   "n": 1209,
+   "repo": "ztcl",
+   "t": "Docs site: a menu entry for Hangar Floor, and a section that says how "
+  },
+  {
+   "n": 1198,
+   "repo": "ztcl",
+   "t": "Design: ztcl::markdown, a fast Markdown reader, and Flight Manual, the"
+  },
+  {
+   "n": 1177,
+   "repo": "ztcl",
+   "t": "The scheduled CI run fails each night: two clock tests on the CI machi"
+  },
+  {
+   "n": 1170,
+   "repo": "ztcl",
+   "t": "tools/suite-run.sh runs its two passes at one time, and the http tests"
+  },
+  {
+   "n": 1165,
+   "repo": "ztcl",
+   "t": "ztcl lsp: a language server in the default build"
+  },
+  {
+   "n": 1142,
+   "repo": "ztcl",
+   "t": "Audio engine, stage 5: the sound devices of Windows (WASAPI), Linux (P"
+  },
+  {
+   "n": 1141,
+   "repo": "ztcl",
+   "t": "Audio engine, stage 4: interruptions, routes, background sound and its"
+  },
+  {
+   "n": 1140,
+   "repo": "ztcl",
+   "t": "Audio engine, stage 3: the sound devices of iOS and macOS (CoreAudio) "
+  },
+  {
+   "n": 1127,
+   "repo": "ztcl",
+   "t": "A script asks for its capabilities in its first lines, and the program"
+  },
+  {
+   "n": 1119,
+   "repo": "ztcl",
+   "t": "zig build stops with a general protection fault in CI, at random"
+  },
+  {
+   "n": 1104,
+   "repo": "ztcl",
+   "t": "Windows: file mtime/atime with a time, file attributes, file readlink,"
+  },
+  {
+   "n": 714,
+   "repo": "ztk",
+   "t": "The site check fails at random on a picture of the spreadsheet demo"
+  },
+  {
+   "n": 689,
+   "repo": "ztk",
+   "t": "Web build: a moved item draws the whole scene again, and filled shapes"
+  },
+  {
+   "n": 684,
+   "repo": "ztk",
+   "t": "Build a ztk app into one WebAssembly file for the web"
+  },
+  {
+   "n": 681,
+   "repo": "ztk",
+   "t": "Three test scripts run only on Linux: cli.sh, apps.sh, and the desktop"
+  },
+  {
+   "n": 680,
+   "repo": "ztk",
+   "t": "ztk::game: should a game pause when its desktop window is hidden?"
+  },
+  {
+   "n": 660,
+   "repo": "ztk",
+   "t": "A callback at each display frame, for a script that draws from a clock"
+  }
+ ],
+  "weather": {
+  "kind": "clear",
+  "text": "Clear",
+  "cloud": 0,
+  "temp_f": 48,
+  "wind_mph": 8,
+  "wind_dir": 170,
+  "at": "2026-12-02T16:00:00+00:00",
+  "place": "Washington, DC"
+ }
+}

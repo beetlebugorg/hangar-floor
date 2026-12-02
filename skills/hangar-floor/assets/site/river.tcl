@@ -36,7 +36,7 @@ proc floor::color::ease {t} {
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export get kind clean cleanList status relstate counts title repoNames
+    namespace export get kind clean cleanList status relstate counts title repoNames tokens fuel teamTokens short
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -165,6 +165,47 @@ proc floor::model::title {title} {
 proc floor::model::repoNames {repos} {
     if {[llength $repos] < 3} { return [join $repos " and "] }
     return "[join [lrange $repos 0 end-1] {, }], and [lindex $repos end]"
+}
+
+# The color of a gauge for a part of the context window (0 to 1): green
+# below 0.6, amber from 0.6, red from 0.85.
+proc floor::model::fuel {frac} {
+    expr {$frac >= 0.85 ? "red" : ($frac >= 0.6 ? "amber" : "green")}
+}
+
+# The tokens of a seat from the key tokens of the floor: a dict of frac
+# (the part of the context window in use, 0 to 1), level (the color of
+# fuel), out (the output tokens of the day, or "" when unknown), and at
+# (the time of the numbers, as text). A seat with no valid frac gives ""
+# and shows no gauge.
+proc floor::model::tokens {floor who} {
+    set t [get [get $floor tokens] $who]
+    set frac [get $t context]
+    if {![string is double -strict $frac] || $frac < 0} { return "" }
+    set frac [expr {min(1.0, double($frac))}]
+    set out [get $t out_today]
+    if {![string is integer -strict $out] || $out < 0} { set out "" }
+    dict create frac $frac level [fuel $frac] out $out at [get $t at_et]
+}
+
+# The output tokens of the day of the team: the sum of the seats that
+# have the number, or "" when no seat has it.
+proc floor::model::teamTokens {floor} {
+    set sum ""
+    foreach who {L M W} {
+        set t [tokens $floor $who]
+        if {$t ne "" && [dict get $t out] ne ""} { set sum [expr {($sum eq "" ? 0 : $sum) + [dict get $t out]}] }
+    }
+    return $sum
+}
+
+# A count of tokens in a few letters: 950, 12K, 228K, 1.2M, 14M.
+proc floor::model::short {n} {
+    if {![string is wide -strict $n] || $n < 0} { return "" }
+    if {$n < 1000} { return $n }
+    if {$n < 1000000} { return "[expr {int(round($n / 1000.0))}]K" }
+    if {$n < 10000000} { return "[format %.1f [expr {$n / 1000000.0}]]M" }
+    return "[expr {int(round($n / 1000000.0))}]M"
 }
 
 # ---- app/sky.tcl ----
@@ -459,7 +500,7 @@ proc floor::exchange::phase {kind t {reduced 0}} {
 # The rows of the flip board, as pure functions of the floor data: the
 # numbers (merged today, open PRs, in the gate), CI, the next release, the
 # issues left, and the lines of the turning row (the last shipped PR, the
-# weather, the sun, the custom rows of the data). A changed letter of a
+# weather, the tokens of the day, the sun, the custom rows of the data). A changed letter of a
 # flap steps around the drum of letters to the new one. It uses
 # floor::model.
 
@@ -504,7 +545,8 @@ proc floor::board::values {floor title} {
     return $v
 }
 
-# The lines of the turning row: {text request} for each.
+# The lines of the turning row: {text request} for each. The tokens of
+# the day of the team and of each seat follow the weather.
 proc floor::board::rotation {floor last title} {
     set get floor::model::get
     set plain {{s} { string map {<code> "" </code> ""} $s }}
@@ -517,6 +559,15 @@ proc floor::board::rotation {floor last title} {
         if {[string is double -strict [$get $w temp_f]]} { append line "  [expr {round([$get $w temp_f])}]F" }
         if {[string is double -strict [$get $w wind_mph]]} { append line "  WIND [expr {round([$get $w wind_mph])}] MPH" }
         lappend rot [list "WEATHER  $line" ""]
+    }
+    set team [floor::model::teamTokens $floor]
+    if {$team ne ""} {
+        set line "TOKENS TODAY [floor::model::short $team]"
+        foreach who {L M W} {
+            set t [floor::model::tokens $floor $who]
+            if {$t ne "" && [dict get $t out] ne ""} { append line "  $who [floor::model::short [dict get $t out]]" }
+        }
+        lappend rot [list $line ""]
     }
     set sky [$get $floor sky]
     if {[$get $sky rise_et] ne ""} { lappend rot [list "SUNRISE [$get $sky rise_et]  SUNSET [$get $sky set_et]" ""] }
@@ -2443,7 +2494,8 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
 # SPDX-License-Identifier: MIT
 #
 # The stations of the floor: the dock with the office, the benches, the
-# gate (the test press), and the CI tunnel.
+# gate (the test press), and the CI tunnel. The benches and the gate
+# hold the token gauge of their seat (app/draw-tokens.tcl).
 # The procs of this file are in the global namespace of the app: they are
 # the callbacks of Tk and share the state of the drawing.
 
@@ -2675,6 +2727,8 @@ proc fst_bench {c phase x0 w r f ids} {
             fr $c [expr {$mx0 + 2}] [expr {$my0 + 2}] [expr {$mx1 - 3}] [expr {$my1 - 3}] [fmix $P(shade) $P(mach2) 0.3]
         }
         ftagfrom $c $m0 station$who
+        # The token gauge of the seat, on the wall at the right of the screen.
+        fgauge $c $f $who [expr {$mx1 + 3 * $u}] $my1 $u
         if {$st eq "work"} { fworker $c $who $px $fy $u 1 }
         fstack $c [fget $ids bench-$who] [expr {$tb0 + 3}] [expr {$tb1 - 3}] $top 2
         set ::fdesk($who) [list [expr {$tb1 - 8 * $u}] $top]
@@ -2734,6 +2788,9 @@ proc fst_gate {c phase x0 w r f ids} {
         dict set ::fpress pvy $pvy
         dict set ::fpress len $len
         ftagfrom $c $m0 pressbody
+        # The token gauge of the coordinator, on the wall at the right of
+        # its head.
+        fgauge $c $f L [expr {$lx + 9 * $u + 22}] [expr {$fy - 50 * $u}] $u
         if {[fstatus L] eq "work"} { fworker $c L $lx $fy $u -1 }
         set ::fdesk(L) [list [expr {$px + 30 * $m}] [expr {$fy - 7 * $m}]]
     } else {
@@ -2923,6 +2980,60 @@ proc fscan {} {
     for {set k 0} {$k < $nl} {incr k} { $::FC itemconfigure cil$k -fill [expr {$k == $on ? [fmix $lc $::FI(paper) 0.4] : [fmix $lc $::FI(lampoff) 0.6]}] }
 }
 interp alias {} frelstate {} floor::model::relstate
+
+# ---- app/draw-tokens.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The token gauge of a seat, in the manner of the fuel gauge of a car: a
+# half dial from E (left, an empty context window) to F (right, a full
+# one), with bands of green, amber (from 60 percent), and red (from 85
+# percent), and a needle at the part of the window that the session uses
+# now. Under the dial a line gives the percent and the output tokens of
+# the day. The numbers come from floor::model::tokens; a seat with no
+# numbers has no gauge. The dial is lines and small rectangles only, as
+# large polygons and ovals cost much in the renderer.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
+# The gauge of seat who of the floor f, with the left edge of its plate at
+# x0 and the bottom of the plate at y1. The line of numbers is below the
+# plate. Returns the right edge of the plate, or x0 when the seat has no
+# gauge.
+proc fgauge {c f who x0 y1 u} {
+    global FI P
+    set t [floor::model::tokens $f $who]
+    if {$t eq ""} { return $x0 }
+    set frac [dict get $t frac]
+    set r [expr {max(9.0, min(16.0, 4.6 * $u))}]
+    set w [expr {2 * $r + 10}]
+    set cx [expr {$x0 + $w / 2.0}]
+    set cy [expr {$y1 - 5}]
+    set y0 [expr {$cy - $r - 5}]
+    set tags [list gauge$who station$who]
+    fbox $c $x0 $y0 [expr {$x0 + $w}] $y1 $P(mach2) [fmix $P(mach2) $P(edge) 0.45] $P(shade) $tags 1
+    fr $c [expr {$x0 + 3}] [expr {$y0 + 3}] [expr {$x0 + $w - 3}] [expr {$y1 - 3}] [fmix $FI(sil) $P(mach2) 0.25] $tags
+    # The three bands: a line of short steps along the arc.
+    set bw [expr {max(2, round(0.7 * $u))}]
+    foreach {f0 f1 col} [list 0.0 0.6 $FI(green) 0.6 0.85 $FI(flame) 0.85 1.0 $FI(redhi)] {
+        set pts {}
+        for {set f $f0} {$f < $f1 + 0.001} {set f [expr {$f + 0.05}]} {
+            set a [expr {3.14159265 * (1 - min($f, $f1))}]
+            lappend pts [expr {$cx + ($r - 1) * cos($a)}] [expr {$cy - ($r - 1) * sin($a)}]
+        }
+        $c create line {*}$pts -fill [fmix $col $FI(sil) 0.25] -width $bw -tags $tags
+    }
+    # The needle and its hub, in the color of the level.
+    set lev [dict get $t level]
+    set ncol [expr {$lev eq "red" ? $FI(redhi) : ($lev eq "amber" ? $FI(gold) : $FI(paper))}]
+    set a [expr {3.14159265 * (1 - $frac)}]
+    $c create line $cx $cy [expr {$cx + ($r - 3) * cos($a)}] [expr {$cy - ($r - 3) * sin($a)}] -fill $ncol -width 2 -tags $tags
+    fr $c [expr {$cx - 2}] [expr {$cy - 2}] [expr {$cx + 2}] [expr {$cy + 1}] $FI(steelhi) $tags
+    # The line under the plate: the percent, and the output of the day.
+    set text "[expr {round($frac * 100)}]%"
+    if {[dict get $t out] ne ""} { append text " · [floor::model::short [dict get $t out]]" }
+    $c create text $cx [expr {$y1 + 2}] -anchor n -text $text -font FS -fill [expr {$lev eq "green" ? $FI(dim) : $ncol}] -tags $tags
+    return [expr {$x0 + $w}]
+}
 
 # ---- app/draw-plane.tcl ----
 # SPDX-License-Identifier: MIT

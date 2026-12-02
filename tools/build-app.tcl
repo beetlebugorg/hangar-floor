@@ -13,7 +13,8 @@
 # live  writes a copy for a Claude artifact into DIR: river.html (the full
 #       page), floor.html (the shared floor), and river/ with river.tcl and
 #       the engine files. FILE is a JSON object with the settings of that
-#       copy: "title" (the <title>) and "home" (the element #home). The
+#       copy: "title" (the <title>) and "home" (the element #home; in
+#       floor.html, "tokens": false keeps the token data off). The
 #       settings of a copy stay outside this repo.
 # --check builds in memory and compares: exit 1 when an output is stale.
 #

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
 # The stations of the floor: the dock with the office, the benches, the
-# gate (the test press), and the CI tunnel.
+# gate (the test press), and the CI tunnel. The benches and the gate
+# hold the token gauge of their seat (app/draw-tokens.tcl).
 # The procs of this file are in the global namespace of the app: they are
 # the callbacks of Tk and share the state of the drawing.
 
@@ -233,6 +234,8 @@ proc fst_bench {c phase x0 w r f ids} {
             fr $c [expr {$mx0 + 2}] [expr {$my0 + 2}] [expr {$mx1 - 3}] [expr {$my1 - 3}] [fmix $P(shade) $P(mach2) 0.3]
         }
         ftagfrom $c $m0 station$who
+        # The token gauge of the seat, on the wall at the right of the screen.
+        fgauge $c $f $who [expr {$mx1 + 3 * $u}] $my1 $u
         if {$st eq "work"} { fworker $c $who $px $fy $u 1 }
         fstack $c [fget $ids bench-$who] [expr {$tb0 + 3}] [expr {$tb1 - 3}] $top 2
         set ::fdesk($who) [list [expr {$tb1 - 8 * $u}] $top]
@@ -292,6 +295,9 @@ proc fst_gate {c phase x0 w r f ids} {
         dict set ::fpress pvy $pvy
         dict set ::fpress len $len
         ftagfrom $c $m0 pressbody
+        # The token gauge of the coordinator, on the wall at the right of
+        # its head.
+        fgauge $c $f L [expr {$lx + 9 * $u + 22}] [expr {$fy - 50 * $u}] $u
         if {[fstatus L] eq "work"} { fworker $c L $lx $fy $u -1 }
         set ::fdesk(L) [list [expr {$px + 30 * $m}] [expr {$fy - 7 * $m}]]
     } else {

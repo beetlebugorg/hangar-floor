@@ -7,7 +7,7 @@
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export get kind clean cleanList status relstate counts title repoNames
+    namespace export get kind clean cleanList status relstate counts title repoNames tokens fuel teamTokens short
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -136,4 +136,45 @@ proc floor::model::title {title} {
 proc floor::model::repoNames {repos} {
     if {[llength $repos] < 3} { return [join $repos " and "] }
     return "[join [lrange $repos 0 end-1] {, }], and [lindex $repos end]"
+}
+
+# The color of a gauge for a part of the context window (0 to 1): green
+# below 0.6, amber from 0.6, red from 0.85.
+proc floor::model::fuel {frac} {
+    expr {$frac >= 0.85 ? "red" : ($frac >= 0.6 ? "amber" : "green")}
+}
+
+# The tokens of a seat from the key tokens of the floor: a dict of frac
+# (the part of the context window in use, 0 to 1), level (the color of
+# fuel), out (the output tokens of the day, or "" when unknown), and at
+# (the time of the numbers, as text). A seat with no valid frac gives ""
+# and shows no gauge.
+proc floor::model::tokens {floor who} {
+    set t [get [get $floor tokens] $who]
+    set frac [get $t context]
+    if {![string is double -strict $frac] || $frac < 0} { return "" }
+    set frac [expr {min(1.0, double($frac))}]
+    set out [get $t out_today]
+    if {![string is integer -strict $out] || $out < 0} { set out "" }
+    dict create frac $frac level [fuel $frac] out $out at [get $t at_et]
+}
+
+# The output tokens of the day of the team: the sum of the seats that
+# have the number, or "" when no seat has it.
+proc floor::model::teamTokens {floor} {
+    set sum ""
+    foreach who {L M W} {
+        set t [tokens $floor $who]
+        if {$t ne "" && [dict get $t out] ne ""} { set sum [expr {($sum eq "" ? 0 : $sum) + [dict get $t out]}] }
+    }
+    return $sum
+}
+
+# A count of tokens in a few letters: 950, 12K, 228K, 1.2M, 14M.
+proc floor::model::short {n} {
+    if {![string is wide -strict $n] || $n < 0} { return "" }
+    if {$n < 1000} { return $n }
+    if {$n < 1000000} { return "[expr {int(round($n / 1000.0))}]K" }
+    if {$n < 10000000} { return "[format %.1f [expr {$n / 1000000.0}]]M" }
+    return "[expr {int(round($n / 1000000.0))}]M"
 }

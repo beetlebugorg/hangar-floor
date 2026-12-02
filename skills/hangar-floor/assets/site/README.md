@@ -90,6 +90,7 @@ The settings of the project (`title`, `tz`, `place`, `repos`, `seats`) come from
   "issues": [{ "repo": "lumen", "n": 46, "t": "The CLI prints a stack trace for an empty file" }],
   "dock": 3,
   "lamps": { "gate": "amber", "ci": "green" },
+  "tokens": { "L": { "context": 0.41, "limit": 1000000, "out_today": 228000, "at": "2026-12-01T19:35:00Z" } },
   "lamp_notes": { "gate": "the gate runs on three PRs", "ci": "" },
   "milestones": { "lumen": 3 },
   "release": "v0.4.0",
@@ -105,6 +106,7 @@ The settings of the project (`title`, `tz`, `place`, `repos`, `seats`) come from
 - `prs`: one crate for each open pull request. `stage` is `bench` (in work at the seat `who`), `gate` (in the test tree), `ci` (merged, CI of main runs), `shipped` (in the release), or `back` (sent back to its seat).
 - `issues`: the boxes at the dock: the issues of the milestone of today. `dock` is their count.
 - `lamps`: `green`, `amber`, `red`, or empty, for the gate and for CI. `lamp_notes` replaces the words of a lamp.
+- `tokens`: the token use of each seat. `context` is the part of the context window in use now (0 to 1), `limit` the size of the window, `used` the tokens in it, `out_today` the output tokens of the day, and `at` the time. Each seat with a `context` has a gauge in the manner of a fuel gauge: green, then amber from 0.6, and red from 0.85. The flip board shows the output of the day of the team and of each seat. No entry: no gauge. The tool `tokens.tcl` in the folder `assets` of the skill prints the entry of one session. A shared floor page with `"tokens": false` in its element `#home` shows no token data.
 - `milestones`: a repo to the number of its milestone of today. A click on the dock opens it.
 - `release`: the name of the next release. The cargo plane on the tarmac carries it.
 - `release_state`: `idle` or `building` (the plane waits on the tarmac), `publishing` (the engine starts), or `released` (the plane takes off one time, and the tarmac stays empty). Without it, the plane leaves at the end of the QA pass.

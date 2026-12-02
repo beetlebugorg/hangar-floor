@@ -6,12 +6,14 @@
 // in the element #snapshot. The app only shows the floor: the page writes
 // nothing, and it knows no answer, message, or question. Its settings come
 // from the element #home only: title (default: the <title> of the page
-// with no word "floor" at its end), repos, tz, and place.
+// with no word "floor" at its end), repos, tz, place, and tokens (false
+// keeps the token numbers of the sessions off this page).
 import { settings, plainText, tq, tl, floorTcl, floorURL, fmtTime, fmtDay, tzLabel, skyTcl, partOfDay, cfg } from "./data.mjs";
 import { HOME, HOME_TITLE, stage, note, say, dark, openURL, sound, soundRequest, startTcl } from "./page.mjs";
 
 settings({}, HOME);
 const TITLE = plainText(HOME.title, 60) || plainText(HOME_TITLE.replace(/\s+floor$/, ""), 60) || "Hangar Floor";
+const SHOW_TOKENS = HOME.tokens !== false;
 const D = { doc: null, live: false, snap: null };
 let app = null, tcl = null, timer = 0, starting = false, again = false;
 
@@ -52,7 +54,7 @@ function data() {
     now = Number.isFinite(t) ? new Date(t) : new Date();
     label = Number.isFinite(t) ? (fmtDay(now) + ", " + fmtTime(now) + " " + tzLabel(now)).trim() : "an unknown time";
   }
-  return "set ::TITLE " + tq(TITLE) + "\nset ::REPOS " + tl([...cfg.REPOS.keys()].map(tq)) + "\nset ::TZLABEL " + tq(tzLabel(now)) + "\nset ::READONLY 1\nset ::FLOOR " + floorTcl(D.doc, now, label) + "\n";
+  return "set ::TITLE " + tq(TITLE) + "\nset ::REPOS " + tl([...cfg.REPOS.keys()].map(tq)) + "\nset ::TZLABEL " + tq(tzLabel(now)) + "\nset ::READONLY 1\nset ::FLOOR " + floorTcl(D.doc, now, label, { tokens: SHOW_TOKENS }) + "\n";
 }
 async function apply() {
   if (D.doc == null || tcl == null) return;

@@ -58,6 +58,11 @@
     ],
     "dock": 3,
     "lamps": { "gate": "amber", "ci": "green" },
+    "tokens": {
+      "L": { "context": 0.41, "limit": 1000000, "used": 410000, "out_today": 228000, "at": "2026-12-01T19:35:00Z" },
+      "M": { "context": 0.67, "limit": 200000, "used": 134000, "out_today": 96000, "at": "2026-12-01T19:30:00Z" },
+      "W": { "context": 0.88, "limit": 200000, "used": 176000, "out_today": 141000, "at": "2026-12-01T19:12:00Z" }
+    },
     "lamp_notes": { "gate": "the gate runs on three PRs", "ci": "" },
     "milestones": { "lumen": 3, "lumen-web": 2 },
     "release": "v0.4.0",

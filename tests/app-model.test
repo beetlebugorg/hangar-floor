@@ -46,3 +46,18 @@ test app-model-9 {the title and the names of the repos} -body {
 } -result {{Hangar Floor} {The Shop} a {a and b} {a, b, and c}}
 
 cleanupTests
+
+test app-model-10 {the color of a gauge changes at 60 and at 85 percent} -body {
+    lmap f {0 0.59 0.6 0.84 0.85 1} { floor::model::fuel $f }
+} -result {green green amber amber red red}
+
+test app-model-11 {the tokens of a seat: a missing or bad context gives no gauge, and the part stops at 1} -body {
+    set f {tokens {L {context 0.41 out_today 228000 at_et {2:02 pm}} M {context 1.7 out_today x} W {context full}}}
+    list [floor::model::tokens $f L] [floor::model::tokens $f M] [floor::model::tokens $f W] [floor::model::tokens {} L] [floor::model::tokens "\{bad" L]
+} -result {{frac 0.41 level green out 228000 at {2:02 pm}} {frac 1.0 level red out {} at {}} {} {} {}}
+
+test app-model-12 {the tokens of the team, and a count in few letters} -body {
+    list [floor::model::teamTokens {tokens {L {context 0.1 out_today 1000} M {context 0.2 out_today 2500} W {context 0.3}}}] \
+        [floor::model::teamTokens {tokens {W {context 0.3}}}] [floor::model::teamTokens {}] \
+        [lmap n {950 12400 228000 1240000 14600000 x} { floor::model::short $n }]
+} -result {3500 {} {} {950 12K 228K 1.2M 15M {}}}

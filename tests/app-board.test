@@ -45,3 +45,8 @@ test app-board-6 {a text cut or filled to the flaps} -body {
 } -result {{ABC  } ABC}
 
 cleanupTests
+
+test app-board-7 {the turning row has the tokens of the day of the team and of each seat} -body {
+    set f [dict create tokens {L {context 0.4 out_today 228000} M {context 0.2 out_today 51000} W {context 0.9}}]
+    lindex [dict get [floor::board::values $f t] rotlist] 0 0
+} -result {TOKENS TODAY 279K  L 228K  M 51K}

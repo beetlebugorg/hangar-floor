@@ -30,7 +30,7 @@
    "note": "1217 and 1220 in one tree",
    "since": "2026-12-02T18:00:24Z",
    "checks": {
-    "done": 18,
+    "done": 19,
     "total": 41
    },
    "failed": "shell-table"
@@ -39,12 +39,8 @@
    "id": "ztk",
    "label": "ztk",
    "lamp": "amber",
-   "note": "734: the site check runs",
-   "since": "2026-12-02T17:46:02Z",
-   "checks": {
-    "done": 17,
-    "total": 18
-   }
+   "note": "731 in the checks",
+   "since": "2026-12-02T18:24:30Z"
   },
   {
    "id": "hangar-floor",
@@ -54,7 +50,7 @@
   }
  ],
   "work": {
-  "L": "Gate of ztcl 1217 and 1220; ztk checks of 734",
+  "L": "Gate of ztcl 1217 and 1220; ztk checks of 731",
   "M": "The drag picture (ztk 736)",
   "W": "SQLite in the build (ztcl 1218)"
  },
@@ -63,19 +59,18 @@
    "repo": "ztk",
    "n": 734,
    "who": "M",
-   "stage": "gate",
-   "gate": "ztk",
+   "stage": "shipped",
    "t": "The site check keeps the pictures of a failed case",
-   "since": "2026-12-02T17:46:02Z"
+   "since": "2026-12-02T18:23:51Z"
   },
   {
    "repo": "ztcl",
    "n": 1217,
    "who": "M",
-   "stage": "gate",
+   "stage": "back",
    "t": "Markdown reader: character positions by default",
-   "since": "2026-12-02T18:00:24Z",
-   "gate": "ztcl"
+   "since": "2026-12-02T18:19:26Z",
+   "note": "the check shell-table failed"
   },
   {
    "repo": "ztcl",
@@ -90,9 +85,10 @@
    "repo": "ztk",
    "n": 731,
    "who": "W",
-   "stage": "bench",
+   "stage": "gate",
    "t": "Widget reference: design and ttk::button",
-   "since": "2026-12-02T16:45:00Z"
+   "since": "2026-12-02T18:24:30Z",
+   "gate": "ztk"
   },
   {
    "repo": "ztk",
@@ -106,7 +102,7 @@
    "repo": "ztcl",
    "n": 1210,
    "who": "M",
-   "stage": "ci",
+   "stage": "shipped",
    "t": "The Markdown reader, stage 2",
    "since": "2026-12-02T17:51:03Z"
   },
@@ -114,7 +110,7 @@
    "repo": "ztcl",
    "n": 1214,
    "who": "M",
-   "stage": "ci",
+   "stage": "shipped",
    "t": "Shell: Tab puts the command reference first",
    "since": "2026-12-02T17:51:03Z"
   },
@@ -122,7 +118,7 @@
    "repo": "ztcl",
    "n": 1215,
    "who": "W",
-   "stage": "ci",
+   "stage": "shipped",
    "t": "exec gives the env array to a program",
    "since": "2026-12-02T17:51:03Z"
   },
@@ -130,7 +126,7 @@
    "repo": "ztcl",
    "n": 1216,
    "who": "W",
-   "stage": "ci",
+   "stage": "shipped",
    "t": "The reference tool gets the words for widgets",
    "since": "2026-12-02T17:51:03Z"
   },
@@ -141,22 +137,6 @@
    "stage": "shipped",
    "t": "Android: a native list for a combobox",
    "since": "2026-12-02T17:46:02Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 729,
-   "who": "M",
-   "stage": "shipped",
-   "t": "The site check runs each test",
-   "since": "2026-12-02T17:32:24Z"
-  },
-  {
-   "repo": "hangar-floor",
-   "n": 26,
-   "who": "L",
-   "stage": "shipped",
-   "t": "The data writer reads the result of a push",
-   "since": "2026-12-02T17:31:30Z"
   }
  ],
   "board": [
@@ -166,7 +146,7 @@
   },
   {
    "label": "MERGED TODAY",
-   "value": "21 ZTCL, 14 ZTK, 15 OTHER"
+   "value": "21 ZTCL, 15 ZTK, 15 OTHER"
   }
  ],
   "dock": 17,
@@ -259,13 +239,13 @@
  ],
   "weather": {
   "kind": "clear",
-  "text": "",
+  "text": "Clear",
   "cloud": 0,
   "temp_f": 52,
-  "wind_mph": 8,
-  "wind_dir": 160,
-  "at": "2026-12-02T17:45:00+00:00",
+  "wind_mph": 7,
+  "wind_dir": 170,
+  "at": "2026-12-02T18:00:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T18:20:19Z"
+  "updated": "2026-12-02T18:24:33Z"
 }

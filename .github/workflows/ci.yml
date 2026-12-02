@@ -14,6 +14,12 @@ jobs:
       - uses: ./.github/actions/setup-ztcl
       - name: Test
         run: ztcl test
+      - name: Build the program
+        run: |
+          ztcl build
+          ./build/hangar-floor version
+          ./build/hangar-floor install "$RUNNER_TEMP/skills"
+          diff -r "$RUNNER_TEMP/skills/hangar-floor/assets/site" skills/hangar-floor/assets/site
       - name: Check the skill
         run: ztcl --allow file,channels --tclsh tools/check.tcl
       - name: Pack

@@ -3,10 +3,10 @@ description: Downloads a release of ztcl, checks its SHA-256, and puts it on the
 inputs:
   version:
     description: The tag of the ztcl release
-    default: v1.0.0-beta.6
+    default: v1.0.0-beta.7
   sha256:
     description: The SHA-256 of the archive for x86_64 Linux
-    default: bad70dde667047677bbfac6c280dce54f0f278879583eadf4e2450f59f1c8deb
+    default: 250c30835ee95a10c37ac0e689ac73c4ef05786dfd32281f9313c44e9ba2117d
 runs:
   using: composite
   steps:

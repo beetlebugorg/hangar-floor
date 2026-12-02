@@ -8,7 +8,7 @@ Read this page before the setup. The skill shows it to the owner and waits for a
 
 | Who | What it does on GitHub |
 |---|---|
-| The coordinator | Makes, edits, and closes issues. Makes, edits, and closes milestones, and moves issues between them. Comments on pull requests. **Merges pull requests into the main branch, by rebase.** Deletes the branch of a merged pull request. Pushes the version change of a release. **Makes tags and pushes them.** Reads the runs and the logs of the CI, and starts a run again. Edits the notes of a release. |
+| The coordinator | Makes, edits, and closes issues. Makes, edits, and closes milestones, and moves issues between them. Comments on pull requests. **Merges pull requests into the main branch, by rebase.** Deletes the branch of a merged pull request. Pushes the version change of a release. **Makes tags and pushes them.** Pushes the data branch of the status page, when the page reads its data from GitHub. Reads the runs and the logs of the CI, and starts a run again. Edits the notes of a release. |
 | A worker | Pushes branches. **Opens pull requests.** Pushes more commits to its own branches. Comments on issues and pull requests. |
 | Each session | Reads the code, the issues, the pull requests, the checks, and the releases. |
 
@@ -57,7 +57,7 @@ The safest setup gives the team its own narrow login:
 2. Give it to `gh` in the sessions of the team: `gh auth login --with-token`, or the variable `GH_TOKEN`.
 3. Keep your own login for the settings, the secrets, and the other repos.
 
-With your own full login, the team can do on GitHub what you can do. The rules below then are the only limit.
+With your own full login, the team can do on GitHub what you can do. The rules of this page and the protection of the main branch are then the only limits.
 
 ## Protect the main branch
 

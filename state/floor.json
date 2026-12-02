@@ -26,14 +26,13 @@
   {
    "id": "ztcl",
    "label": "ztcl",
-   "lamp": "red",
+   "lamp": "amber",
    "note": "1217 and 1220 in one tree",
-   "since": "2026-12-02T18:00:24Z",
+   "since": "2026-12-02T18:26:25Z",
    "checks": {
-    "done": 19,
+    "done": 0,
     "total": 41
-   },
-   "failed": "shell-table"
+   }
   },
   {
    "id": "ztk",
@@ -67,10 +66,10 @@
    "repo": "ztcl",
    "n": 1217,
    "who": "M",
-   "stage": "back",
+   "stage": "gate",
    "t": "Markdown reader: character positions by default",
-   "since": "2026-12-02T18:19:26Z",
-   "note": "the check shell-table failed"
+   "since": "2026-12-02T18:26:25Z",
+   "gate": "ztcl"
   },
   {
    "repo": "ztcl",
@@ -78,7 +77,7 @@
    "who": "W",
    "stage": "gate",
    "t": "The security page says the true state of sqlite",
-   "since": "2026-12-02T18:00:24Z",
+   "since": "2026-12-02T18:26:25Z",
    "gate": "ztcl"
   },
   {
@@ -247,5 +246,5 @@
   "at": "2026-12-02T18:00:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T18:26:33Z"
+  "updated": "2026-12-02T18:26:47Z"
 }

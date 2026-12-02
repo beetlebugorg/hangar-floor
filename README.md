@@ -88,9 +88,9 @@ app/                  the status page app
                       pure modules: no Tk and no clock; they take the time, the seed, and the size as arguments
   draw-*.tcl, tabs-*.tcl, motion*.tcl, sound.tcl, ...
                       the files that draw with Tk and use the pure modules
-web/                  the page: the shells (page.html, share.html) and the JavaScript modules (sun, data, sound, page)
+web/                  the page: the shells (page.html, share.html) and the JavaScript modules (sun, data, music, sound, page)
 tests/                the tests of lib/ and of the pure modules of app/ (app-*.test); they run with no capability
-tests/web/            the tests of the JavaScript modules, for node with no dependency
+tests/web/            the tests of the JavaScript modules, for node with no dependency (fake-audio.mjs is a fake Web Audio for them)
 skills/hangar-floor/  the skill as Claude Code reads it: SKILL.md, references/, assets/
   assets/*.tcl        the tools: thin scripts that use lib/ and touch the host
   assets/site/        the status page, built from app/ and web/ by tools/build-app.tcl
@@ -102,7 +102,7 @@ The rule of the layout: a file of `lib/` opens no file, starts no program, and r
 
 ```sh
 ztcl test                                                        # the tests of lib/ and app/, with no capability
-node tests/web/sun.test.mjs && node tests/web/data.test.mjs      # the tests of the page modules
+for t in tests/web/*.test.mjs; do node $t || break; done         # the tests of the page modules
 ztcl --allow file,channels --tclsh tools/build-app.tcl site      # build the status page from app/ and web/
 ztcl run version                                                 # run the program from the sources
 ztcl build                                                       # build/hangar-floor (needs ztcl 1.0.0-beta.7)

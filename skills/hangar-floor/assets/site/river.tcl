@@ -1324,6 +1324,7 @@ proc vim {w key} {
         Home { ends top }
         m { floorsound }
         M { floormusic }
+        s { floorstyle }
         plus - equal { floorvol [expr {min(4, $::fvol + 1)}] }
         minus { floorvol [expr {max(1, $::fvol - 1)}] }
         o { if {$tab eq ".nb.p"} { set r [prrow]; if {$r ne ""} { fopenreq pr [lindex $r 1] [lindex $r 2] } } }
@@ -1331,7 +1332,8 @@ proc vim {w key} {
         slash { .nb select .nb.r; after 30 { focus .nb.r.bar.q } }
     }
 }
-# The keys of the shared floor: m (sound), j k and the arrows (move), gg G
+# The keys of the shared floor: m (sound), M (music), s (the style of
+# the sound), j k and the arrows (move), gg G
 # Home End, and Enter (open the selected crate). No key changes a tab.
 proc sharekey {key} {
     set p $::pend
@@ -1341,6 +1343,7 @@ proc sharekey {key} {
         g { set ::pend g }
         m { floorsound }
         M { floormusic }
+        s { floorstyle }
         plus - equal { floorvol [expr {min(4, $::fvol + 1)}] }
         minus { floorvol [expr {max(1, $::fvol - 1)}] }
         j - Down { $::FC yview scroll 60 units }
@@ -1577,6 +1580,7 @@ if {![info exists ::fsound]} { set ::fsound 0 }
 # with the keyboard focus (0 sound, 1 music, 2 volume), or -1.
 if {![info exists ::fmusic] || ![string is boolean -strict $::fmusic]} { set ::fmusic 0 }
 if {![info exists ::fvol] || $::fvol ni {1 2 3 4}} { set ::fvol 3 }
+if {![info exists ::fstyle] || $::fstyle ni {smooth 16bit}} { set ::fstyle smooth }
 set ::fpfocus -1
 set ::fready 0
 set ::fparts {}
@@ -3468,7 +3472,7 @@ proc fhud {c W f hud} {
     set now [fget $f now 0]
     set ok [expr {[string is integer -strict $we] && [string is integer -strict $qe] && $we > 0 && $qe > $we}]
     set x0 14
-    set x1 [expr {$W - 132}]
+    set x1 [expr {$W - 170}]
     set what "SHIFT"
     if {$ok && [string is integer -strict $now] && $now > 0} {
         set phase [expr {$now < $we ? "work" : ($now < $qe ? "QA" : "the plane left")}]
@@ -3504,16 +3508,30 @@ proc fhud {c W f hud} {
     }
     fsoundbtn $c $W $hud
 }
-# The sound panel at the right of the top bar: the speaker (the sounds of
-# the floor), the note (the music), and four bars (the volume). Each one
-# works with a click, and with the keys: Tab moves the focus (a gold
-# ring), Enter or Space acts, m and M switch the sound and the music, and
-# + and - change the volume.
+# The sound panel at the right of the top bar: the style of the sound (a
+# soft wave for smooth, "16" for the manner of a 16-bit game console),
+# the speaker (the sounds of the floor), the note (the music), and four
+# bars (the volume). Each one works with a click, and with the keys: Tab
+# moves the focus (a gold ring), Enter or Space acts, s switches the
+# style, m and M switch the sound and the music, and + and - change the
+# volume.
 proc fsoundbtn {c W hud} {
     global FI P
-    $c delete fsnd fmus fvolc ffocus
+    $c delete fsty fsnd fmus fvolc ffocus
     set y [expr {$hud / 2.0 - 1}]
     set bg [fmix $P(pier) $P(shade) 0.35]
+    # The style: a soft wave (smooth) or the label "16" (16-bit).
+    set x [expr {$W - 158}]
+    set t [list fsty]
+    set col [expr {$::fsound || $::fmusic ? $FI(gold) : $FI(text)}]
+    $c create rectangle [expr {$x - 4}] [expr {$y - 12}] [expr {$x + 26}] [expr {$y + 12}] -width 0 -fill $bg -tags $t
+    if {$::fstyle eq "16bit"} {
+        $c create text [expr {$x + 11}] [expr {$y + 1}] -anchor center -text 16 -font FS -fill $col -tags $t
+    } else {
+        set pts {}
+        for {set k 0} {$k <= 12} {incr k} { lappend pts [expr {$x + 1 + $k * 1.7}] [expr {$y - 5 * sin($k * 3.14159265 / 6)}] }
+        $c create line {*}$pts -fill $col -width 2 -tags $t
+    }
     # The speaker: waves when on, a cross when off.
     set x [expr {$W - 122}]
     set t [list fsnd]
@@ -3547,11 +3565,12 @@ proc fsoundbtn {c W hud} {
         $c create rectangle $bx [expr {$y + 8 - $h}] [expr {$bx + 6}] [expr {$y + 8}] -width 0 -fill $col -tags [list fvolc fv$k]
         $c bind fv$k <Button-1> [list floorvol [expr {$k + 1}]]
     }
+    $c bind fsty <Button-1> floorstyle
     $c bind fsnd <Button-1> floorsound
     $c bind fmus <Button-1> floormusic
     # The focus ring of the keyboard.
     if {$::fpfocus >= 0} {
-        set b [$c bbox [lindex {fsnd fmus fvolc} $::fpfocus]]
+        set b [$c bbox [lindex {fsnd fmus fvolc fsty} $::fpfocus]]
         if {[llength $b] == 4} {
             lassign $b a bb cc d
             $c create rectangle [expr {$a - 2}] [expr {$bb - 2}] [expr {$cc + 2}] [expr {$d + 2}] -outline $FI(gold) -width 2 -tags [list ffocus shift]
@@ -3573,6 +3592,11 @@ proc floormusic {} {
     tojs music on $::fmusic
     fsoundbtnre
 }
+proc floorstyle {} {
+    set ::fstyle [expr {$::fstyle eq "smooth" ? "16bit" : "smooth"}]
+    tojs style v $::fstyle
+    fsoundbtnre
+}
 proc floorvol {v} {
     if {$v ni {1 2 3 4}} return
     set ::fvol $v
@@ -3580,8 +3604,8 @@ proc floorvol {v} {
     fsoundbtnre
 }
 proc fpfocusstep {d} {
-    # -1 (no focus), then sound, music, volume, and around.
-    set ::fpfocus [expr {(($::fpfocus + 1 + $d) % 4 + 4) % 4 - 1}]
+    # -1 (no focus), then sound, music, volume, style, and around.
+    set ::fpfocus [expr {(($::fpfocus + 1 + $d) % 5 + 5) % 5 - 1}]
     fsoundbtnre
 }
 proc fpactivate {} {
@@ -3589,6 +3613,7 @@ proc fpactivate {} {
         0 { floorsound }
         1 { floormusic }
         2 { floorvol [expr {$::fvol % 4 + 1}] }
+        3 { floorstyle }
     }
 }
 

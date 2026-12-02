@@ -4,7 +4,7 @@
 # the plan from GitHub, from the file tick.json, and from the logs of the
 # gates, and writes them to each store of the config:
 #
-#   tclsh tick.tcl ?--file tick.json? ?--check? ?--dry? ?--print-patch? ?--gh PROGRAM? ?--now STAMP?
+#   tclsh tick.tcl ?--file tick.json? ?--check? ?--dry? ?--print-patch? ?--patch-skip KEY? ?--gh PROGRAM? ?--now STAMP?
 #   tclsh tick.tcl --init ?--main state/main.json? ?--floor state/floor.json? ?--file tick.json? ?--force?
 #   hangar-floor tick ...                     (the same in the program)
 #
@@ -19,7 +19,11 @@
 #         prints only the keys that changed since the last update, as one
 #         JSON object {"floor": {...}, "main": {...}} (a key that is gone
 #         is null), for a store that a person or another tool updates by
-#         hand. The other lines go to stderr.
+#         hand. The other lines go to stderr. When only the samples of
+#         burn changed, the patch has burn_sample {"at": N, "samples":
+#         [...]} in place of burn: keep the first N samples of burn and
+#         add these. --patch-skip KEY (again, or KEY,KEY) leaves a key
+#         out of the patch, for example burn, to send it less often.
 # --init  writes a first tick.json from the plan and the floor files of a
 #         running setup (the repos, the zone, the shift, the release, the
 #         work, the gates in progress, the crates sent back, the queue).
@@ -33,6 +37,8 @@
 # milestone (counts, dock, issues, burn), and the lines estimate: and
 # actual: of the issues (the forecast in hours, and the estimate and the
 # start of the work of each seat). updated is the clock of this machine.
+# From the gates: the board (MERGED TODAY, ISSUES OF the milestone), the
+# lamps, and their notes. From config.weather_cmd: the weather.
 #
 # The stores: stores.floor and stores.main are JSON files. The tool keeps
 # each key of the file that it does not make (talk, tokens, weather, the
@@ -52,7 +58,7 @@ proc fail {text} {
     exit 1
 }
 proc usage {} {
-    return "usage: tclsh tick.tcl ?--file tick.json? ?--check? ?--dry? ?--print-patch? ?--gh PROGRAM? ?--now STAMP?\n   or: tclsh tick.tcl --init ?--main FILE? ?--floor FILE? ?--file tick.json? ?--force?"
+    return "usage: tclsh tick.tcl ?--file tick.json? ?--check? ?--dry? ?--print-patch? ?--patch-skip KEY? ?--gh PROGRAM? ?--now STAMP?\n   or: tclsh tick.tcl --init ?--main FILE? ?--floor FILE? ?--file tick.json? ?--force?"
 }
 proc gh {args} {
     if {[catch {exec $::GH {*}$args 2>@1} out]} { fail "gh [join $args { }]: [string range $out 0 400]" }
@@ -83,7 +89,7 @@ proc readJson {path} {
     return $v
 }
 
-set o [dict create file tick.json check 0 dry 0 print-patch 0 init 0 force 0 main state/main.json floor state/floor.json gh gh now ""]
+set o [dict create file tick.json check 0 dry 0 print-patch 0 init 0 force 0 main state/main.json floor state/floor.json gh gh now "" patch-skip {}]
 set args $argv
 while {[llength $args]} {
     set args [lassign $args k]
@@ -95,6 +101,7 @@ while {[llength $args]} {
     set args [lassign $args v]
     switch -- $k {
         --file - --gh - --now - --main - --floor { dict set o [string range $k 2 end] $v }
+        --patch-skip { dict set o patch-skip [concat [dict get $o patch-skip] [split $v ,]] }
         default { fail [usage] }
     }
 }
@@ -197,17 +204,32 @@ if {[llength $stamps] == 3} {
     lappend keys burn $burn shift "\{\"work_end\": [${J}::str $s1], \"qa_end\": [${J}::str $s2]\}"
 }
 
-# The logs of the gates.
+# The logs of the gates. A log can be a glob pattern (a ~ at the start is
+# the home folder): the newest file that matches is the log.
+proc newest {pattern} {
+    if {[string match ~/* $pattern]} {
+        if {[catch {set ::env(HOME)} home] && [catch {file home} home]} { return "" }
+        set pattern [file join $home [string range $pattern 2 end]]
+    }
+    set best ""
+    set at -1
+    foreach f [glob -nocomplain -types f -- $pattern] {
+        if {[catch {file mtime $f} t]} continue
+        if {$t > $at || ($t == $at && $f > $best)} { set best $f; set at $t }
+    }
+    return $best
+}
 set logs [dict create]
 foreach g [lindex [${J}::get $tick gates] 1] {
     set log [${J}::plain [${J}::get $g log]]
-    if {$log ne ""} { dict set logs [${J}::plain [${J}::get $g id]] [slurp $log] }
+    if {$log ne ""} { dict set logs [${J}::plain [${J}::get $g id]] [slurp [newest $log]] }
 }
 set pat [${J}::get $cfg patterns]
 set done [${J}::plain [${J}::get $pat done]]
 set failed [${J}::plain [${J}::get $pat failed]]
 if {$done eq ""} { set done {^(ok|PASS|pass)\M} }
 if {$failed eq ""} { set failed {^(?:FAIL|not ok|FAILED)\s*:?\s*(.*)$} }
+set end [${J}::plain [${J}::get $pat end]]
 
 # The stores, and the floor before this update.
 set stores [${J}::get $cfg stores]
@@ -218,14 +240,30 @@ set oldFloorText [slurp $floorFile]
 set oldFloor [expr {[string trim $oldFloorText] eq "" ? {} : [readJson $floorFile]}]
 set oldMain [expr {$mainFile eq "" ? {} : [readJson $mainFile]}]
 
+set gateList [hangar::tick::gates $tick $logs $done $failed $end]
+lassign [hangar::tick::lamps $gateList $oldFloor] lamps lampNotes
 lappend keys prs [${J}::write [hangar::tick::crates $open $mergedRows $start $tick $est $oldFloor]] \
-    gates [${J}::write [hangar::tick::gates $tick $logs $done $failed]] \
+    gates [${J}::write $gateList] \
+    lamps [${J}::write $lamps] lamp_notes [${J}::write $lampNotes] \
+    board [${J}::write [hangar::tick::board [dict get $m by_repo] [dict get $i open] [dict get $i closed] $milestone]] \
     work [${J}::write [hangar::tick::work $tick $est]] \
     updated [${J}::str $now]
 foreach k {status release} {
     set v [${J}::get $tick $k]
     if {$v eq ""} { set v [${J}::get $cfg $k] }
     if {$v ne ""} { lappend keys $k [${J}::write $v] }
+}
+
+# The weather: the JSON object that config.weather_cmd prints (a list of
+# words: the program and its arguments). With no command, or when it
+# fails, the floor keeps its weather.
+set wcmd [lmap w [lindex [${J}::get $cfg weather_cmd] 1] { ${J}::plain $w }]
+if {[llength $wcmd] && ![dict get $o check]} {
+    if {[catch {exec -ignorestderr {*}$wcmd} wout] || [catch {${J}::parse $wout} wv] || [lindex $wv 0] ne "o"} {
+        puts stderr "tick: the weather command failed; the floor keeps its weather: [string range $wout 0 200]"
+    } else {
+        lappend keys weather [${J}::write $wv]
+    }
 }
 
 if {[dict get $o check]} {
@@ -259,7 +297,7 @@ if {$mainFile ne ""} {
     puts "wrote $mainFile"
 }
 if {[dict get $o print-patch]} {
-    set pt [list floor [hangar::tick::patch $oldFloor [${J}::parse $floorText]]]
+    set pt [list floor [hangar::tick::patch $oldFloor [${J}::parse $floorText] [dict get $o patch-skip]]]
     if {$mainFile ne ""} { lappend pt main [hangar::tick::patch $oldMain [${J}::parse $mainText]] }
     _puts stdout [${J}::write [list o $pt]]
 }

@@ -22,11 +22,22 @@
 # the checks done and the failed check come from its log, line by line:
 # a line that matches the pattern done is a check done, and the first
 # line that matches the pattern failed names the failed check (its first
-# group). The lamp is red with a failed check, green when all checks are
-# done, amber while it runs (a start), and idle with no start.
+# group). A gate can have its own patterns (done, failed, end) in place
+# of those of the config. The lamp is red with a failed check, green when
+# all checks are done or a line matches the pattern end (the last line
+# of a run), amber while it runs (a start), and idle with no start.
+#
+# The keys of the board, the lamps, and the patch: board has the rows
+# MERGED TODAY (the merges of each repo) and ISSUES OF the milestone.
+# lamps.gate is the worst lamp of the gates (red, amber, green, idle),
+# and lamp_notes.gate says what the gates run or which check failed;
+# lamps.ci and its note are kept from the old floor. The patch of
+# --print-patch sends burn as burn_sample {at, samples} when only its
+# samples changed: a store keeps the first "at" samples of its burn and
+# adds "samples" after them.
 
 namespace eval hangar::tick {
-    namespace export crates gates work line check patch init
+    namespace export crates gates work line check patch init board lamps
 }
 
 # The crates as a typed JSON array (lib/json.tcl). open: rows of {repo n
@@ -122,12 +133,19 @@ proc hangar::tick::Est {est repo closes} {
 
 # The gates as a typed JSON array. logs: a dict of gate id to the text of
 # its log ("" for none). done and failed: the patterns of the config.
-proc hangar::tick::gates {tick logs done failed} {
+proc hangar::tick::gates {tick logs done failed {end ""}} {
     set J hangar::json
     set out {}
+    set all [list $done $failed $end]
     foreach g [lindex [${J}::get $tick gates] 1] {
         set id [${J}::plain [${J}::get $g id]]
         if {![regexp {^[A-Za-z0-9_.-]{1,40}$} $id]} continue
+        lassign $all done failed end
+        foreach k {done failed end} {
+            set v [${J}::plain [${J}::get $g patterns $k]]
+            if {$v ne ""} { set $k $v }
+        }
+        set over 0
         set start [${J}::plain [${J}::get $g start]]
         set total [${J}::plain [${J}::get $g checks]]
         set k 0
@@ -136,8 +154,9 @@ proc hangar::tick::gates {tick logs done failed} {
         foreach line [split $log \n] {
             if {$bad eq "" && $failed ne "" && [regexp -- $failed $line - name]} { set bad [string trim $name] }
             if {$done ne "" && [regexp -- $done $line]} { incr k }
+            if {$end ne "" && [regexp -- $end $line]} { set over 1 }
         }
-        set lamp [expr {$bad ne "" ? "red" : ([string is integer -strict $total] && $total > 0 && $k >= $total ? "green" : ($start ne "" ? "amber" : ""))}]
+        set lamp [expr {$bad ne "" ? "red" : ($over || ([string is integer -strict $total] && $total > 0 && $k >= $total) ? "green" : ($start ne "" ? "amber" : ""))}]
         set e [list id [list s $id] label [list s [string range $id 0 15]] lamp [list s $lamp] note [list s [${J}::plain [${J}::get $g note]]]]
         if {$start ne ""} { lappend e since [list s $start] }
         if {[string is integer -strict $total] && $total > 0} { lappend e checks [list o [list done [list n $k] total [list n $total]]] }
@@ -221,17 +240,80 @@ proc hangar::tick::check {tick floor main merged} {
 # The keys of a new document that differ from the old one, as a typed
 # object: each new or changed key with its new value, and each key that
 # is gone as null. old and new: typed objects ({} for none).
-proc hangar::tick::patch {old new} {
+proc hangar::tick::patch {old new {skip {}}} {
+    set W hangar::json::write
     set o [expr {[lindex $old 0] eq "o" ? [lindex $old 1] : {}}]
     set n [expr {[lindex $new 0] eq "o" ? [lindex $new 1] : {}}]
     set out {}
     dict for {k v} $n {
-        if {![dict exists $o $k] || [hangar::json::write [dict get $o $k]] ne [hangar::json::write $v]} { lappend out $k $v }
+        if {$k in $skip} continue
+        if {![dict exists $o $k] || [$W [dict get $o $k]] ne [$W $v]} {
+            if {$k eq "burn" && [dict exists $o $k] && [set s [Samples [dict get $o $k] $v]] ne ""} {
+                lappend out burn_sample $s
+            } else {
+                lappend out $k $v
+            }
+        }
     }
     dict for {k v} $o {
-        if {![dict exists $n $k]} { lappend out $k z }
+        if {![dict exists $n $k] && $k ni $skip} { lappend out $k z }
     }
     list o $out
+}
+
+# The burn_sample of a patch: {at, samples} when two burn objects differ
+# only in their samples, else "".
+proc hangar::tick::Samples {old new} {
+    set W hangar::json::write
+    if {[lindex $old 0] ne "o" || [lindex $new 0] ne "o"} { return "" }
+    set o [lindex $old 1]
+    set n [lindex $new 1]
+    if {[lsort [dict keys $o]] ne [lsort [dict keys $n]] || ![dict exists $n samples]} { return "" }
+    dict for {k v} $n {
+        if {$k ne "samples" && [$W [dict get $o $k]] ne [$W $v]} { return "" }
+    }
+    set a [lindex [dict get $o samples] 1]
+    set b [lindex [dict get $n samples] 1]
+    set at 0
+    while {$at < [llength $a] && $at < [llength $b] && [$W [lindex $a $at]] eq [$W [lindex $b $at]]} { incr at }
+    if {$at < [llength $a] - 1} { return "" }
+    list o [list at [list n $at] samples [list a [lrange $b $at end]]]
+}
+
+# The rows of the flip board, typed: merged is a dict of repo to merges
+# today (in the order of the config), and open and closed count the issues
+# of the milestone. A milestone such as v1.0.0-beta.8 shows as BETA.8.
+proc hangar::tick::board {merged open closed milestone} {
+    set parts {}
+    dict for {r k} $merged { lappend parts "$k [string toupper [string map {- " " _ " "} $r]]" }
+    set m $milestone
+    regexp {^v?[0-9][0-9.]*-(.+)$} $milestone - m
+    list a [list \
+        [list o [list label {s {MERGED TODAY}} value [list s [join $parts ", "]]]] \
+        [list o [list label [list s "ISSUES OF [string toupper $m]"] value [list s "$closed CLOSED, $open OPEN"]]]]
+}
+
+# lamps and lamp_notes, typed, from the gates (the typed array of gates)
+# and the old floor (for ci).
+proc hangar::tick::lamps {gates old} {
+    set J hangar::json
+    set rank {red 3 amber 2 green 1 {} 0}
+    set lamp ""
+    set notes {}
+    foreach g [lindex $gates 1] {
+        set l [${J}::plain [${J}::get $g lamp]]
+        set id [${J}::plain [${J}::get $g id]]
+        if {![dict exists $rank $l]} continue
+        if {[dict get $rank $l] > [dict get $rank $lamp]} { set lamp $l }
+        switch -- $l {
+            red { lappend notes [string trim "$id failed [${J}::plain [${J}::get $g failed]]"] }
+            amber { lappend notes "$id runs [${J}::plain [${J}::get $g note]]" }
+            green { lappend notes "$id passed" }
+        }
+    }
+    set note [expr {[llength $notes] ? "the gate: [join $notes {; }]" : ""}]
+    set ci [${J}::plain [${J}::get $old lamps ci]]
+    list [list o [list gate [list s $lamp] ci [list s $ci]]] [list o [list gate [list s $note] ci [list s ""]]]
 }
 
 # A first tick.json from the plan (main) and the floor of a running

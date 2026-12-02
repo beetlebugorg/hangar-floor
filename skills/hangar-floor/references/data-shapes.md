@@ -163,10 +163,11 @@ The file of the coordinator for `assets/tick.tcl`. The tool makes the rest of th
 | `config.tz`, `config.shift` | The zone of the day, and the times of the shift (`HH:MM`) for `shift` and `burn`. |
 | `config.seats` | The sessions that work on the milestone (`burn.seats`). |
 | `config.authors` | The seat of a GitHub login. A crate takes the seat whose `work` names the PR or an issue it closes, else the seat of its author, else `L`. |
-| `config.patterns` | Two regular expressions for a line of a gate log: a check done, and a failed check (its first group is the name). |
+| `config.patterns` | Regular expressions for a line of a gate log: `done` (a check done), `failed` (a failed check; its first group is the name), and `end` (optional: the last line of a run; with no failed check the lamp is green). A gate can have its own `patterns`. |
+| `config.weather_cmd` | Optional: a program and its arguments, as a list, that prints the `weather` object of the floor. When it fails, the floor keeps its weather. |
 | `config.stores` | `floor` and `main`: the JSON files to write (the keys that the tool does not make stay). `github.clone`: a clone of the repo; the floor goes to its data branch with `data.tcl` (public keys only). The plan never goes there. |
 | `work`, `status`, `release` | Copied to the floor. The work of a seat gets `est_min` and `start` from the `estimate:` line of its issue. |
-| `gates` | The gates in progress: `prs` (`repo/n`) are the crates in the gate; `start`, `checks` (the total), and `log` give the run. The lamp is red with a failed check, green with all checks done, and amber while it runs. |
+| `gates` | The gates in progress: `prs` (`repo/n`) are the crates in the gate; `start`, `checks` (the total), and `log` give the run. `log` can be a glob pattern, such as `~/gates/run*.out`: the newest file that matches is the log. The lamp is red with a failed check, green with all checks done or the `end` line, and amber while it runs. A gate with no `prs` and no `start` is idle; its `note` shows. The tool also makes `lamps`, `lamp_notes` (the gates; `ci` is kept), and the `board` rows MERGED TODAY and ISSUES OF the milestone. |
 | `back` | The PRs that a gate sent back (`repo/n`). |
 | `who` | The seat of a crate (`"repo/n": "W"`), when the work names neither the PR nor an issue it closes. With no entry, a crate keeps its seat of the floor before the update, then the seat of its author in `config.authors`, then `L`. Use it when all sessions use one GitHub login. |
 | `hide` | PRs that get no crate (`repo/n`), for an old PR or a draft that waits. |

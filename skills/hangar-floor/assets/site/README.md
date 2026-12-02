@@ -26,15 +26,48 @@ The page needs no build step. It loads only the files of this folder. It sends n
 ## Where the data comes from
 
 1. In a Claude artifact with a data store, the page reads the store (`state/main`, `state/plan`, `state/floor`, and the collections `river`, `questions`, `inbox`). The answers and the messages of the person go back to the store.
-2. In all other places, the page reads `data.json` next to it. It reads the file again every 10 seconds, so a script can write a new file and the page follows. A failed read keeps the last good data and shows no error.
+2. With the setting `"github"` in the element `#home`, the page reads the documents from a branch of a GitHub repository. See "Data from a GitHub branch" below.
+3. In all other places, the page reads `data.json` next to it. It reads the file again every 10 seconds, so a script can write a new file and the page follows. A failed read keeps the last good data and shows no error.
 
-Without the store, the page is read-only. The Questions tab shows each question and its options, with the note "Answers work in the Claude artifact." It has no answer buttons and no message box. A copy on a static host has no place to save an answer, so the page does not pretend to save one.
+Without the store, the page is read-only. With a GitHub branch, the note names the branch and the repository. The Questions tab shows each question and its options, with the note "Answers work in the Claude artifact." It has no answer buttons and no message box. A copy on a static host has no place to save an answer, so the page does not pretend to save one.
 
 To update the file safely, write a new file and rename it over the old one:
 
 ```sh
 tclsh make-data.tcl > data.json.new && mv data.json.new data.json
 ```
+
+## Data from a GitHub branch
+
+Put this setting into the element `#home` of `index.html`:
+
+```json
+{ "github": { "repo": "OWNER/NAME", "branch": "hangar-floor-data", "folder": "", "poll": 60 } }
+```
+
+- `repo`: the repository, as `OWNER/NAME`.
+- `branch`: the branch of the documents. The default is `hangar-floor-data`.
+- `folder`: the folder of the documents in the branch. The default is the top of the branch.
+- `poll`: the time between two reads, in seconds, from 15 to 3600. The default is 60.
+
+The branch holds one JSON file for each document, in the shapes of the sections below:
+
+| File | Document |
+|---|---|
+| `state/main.json` | main (required) |
+| `state/plan.json` | plan: a list, or `{ "items": [...] }` |
+| `state/floor.json` | floor |
+| `river/NAME.json` | one river entry, or `{ "entries": [...] }` |
+| `questions/ID.json` | one question; the file name is its id |
+| `inbox/ID.json` | one message |
+
+A name is 1 to 80 characters of `A-Z a-z 0-9 _ -`. The page ignores each other file.
+
+The page talks only to `https://api.github.com`. Each read is one request for the tree of the branch, with the ETag of the last tree. An answer 304 means no change. A new tree names each file by its SHA, so the page reads only the files that changed. A failed read, a file that is not JSON, or a branch with no `state/main.json` keeps the last good data. One line at the foot of the page says why the data is old.
+
+A public repository needs no token. GitHub permits about 60 requests each hour from one address with no token (to verify), so the default poll is 60 seconds. GitHub says that an answer 304 to a conditional request does not count against that limit (to verify). When GitHub says that the limit is used up, the page waits until the time of the reset.
+
+A private repository needs a token. This page has no place for a token yet, so a private repository shows the note "a private repository needs a token". The page is read-only with this source.
 
 ## The shape of data.json
 
@@ -162,4 +195,4 @@ The floor has its own sound, made at run time with Web Audio. There are no sound
 
 - The page builds each address from checked parts only. A `repos` entry that fails a check opens nothing.
 - The app never runs text of the data. Each text is shown as text.
-- The page talks to no host other than its own.
+- The page talks to no host other than its own, and to `https://api.github.com` only with the setting `"github"`.

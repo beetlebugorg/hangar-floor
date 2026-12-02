@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT
 //
 // The full page. It holds no content of its own: it reads the data of the
-// artifact's store (or the file data.json next to it), gives it to the ztk
-// app as a Tcl script (mainTcl), and writes the answers and the messages
-// of the app back to the store.
-import { mainTcl, floorURL, fmtTime, skyTcl } from "./data.mjs";
+// artifact's store, of a GitHub branch (#home "github", web/github.mjs),
+// or of the file data.json next to it, gives it to the ztk app as a Tcl
+// script (mainTcl), and writes the answers and the messages of the app
+// back to the store.
+import { mainTcl, stateOf, floorURL, fmtTime, skyTcl } from "./data.mjs";
+import { ghConfig, GitHubSource } from "./github.mjs";
 import { HOME, HOME_TITLE, note, stage, say, dark, openURL, sound, soundRequest, startTcl, moodOf } from "./page.mjs";
 
 note.textContent = "Loading " + HOME_TITLE + ".";
 const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
 let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
+const GH = ghConfig(HOME);
+const srcLine = document.getElementById("src");
 
 // The mood of the music and of the ambience follows the floor.
 sound.mood = () => moodOf(S.floor);
@@ -34,7 +38,7 @@ async function apply() {
   if (!S.main || tcl == null) return;
   let data;
   try {
-    const out = mainTcl(S, { home: HOME, homeTitle: HOME_TITLE, store: !!db });
+    const out = mainTcl(S, { home: HOME, homeTitle: HOME_TITLE, store: !!db, roText: !db && GH ? "This page reads the GitHub branch " + GH.branch + " of " + GH.repo + " and is read-only. Answers and messages work in the Claude artifact." : "" });
     document.title = out.title;
     data = out.tcl;
   } catch (e) { console.warn("the data was not read", e); return; }
@@ -77,7 +81,7 @@ const later = () => { clearTimeout(timer); timer = setTimeout(apply, 80); };
 
 fetch("river.tcl").then(r => { if (!r.ok) throw new Error("river.tcl " + r.status); return r.text(); }).then(t => { tcl = t; later(); }).catch(e => say("The app did not load: " + e.message));
 
-const wait = setTimeout(() => { if (!S.main) say(db ? "No data arrived. Open this page signed in to claude.ai." : "No data arrived. This page reads the file data.json next to it."); }, 10000);
+const wait = setTimeout(() => { if (!S.main) say(db ? "No data arrived. Open this page signed in to claude.ai." : GH ? "No data arrived from the branch " + GH.branch + " of " + GH.repo + "." + (srcLine && srcLine.textContent ? " " + srcLine.textContent : "") : "No data arrived. This page reads the file data.json next to it."); }, 10000);
 const fail = e => console.warn("store", e);
 db = window.claude && window.claude.use ? await window.claude.use("db") : null;
 if (db) {
@@ -91,13 +95,22 @@ if (db) {
   for (const name of ["questions", "inbox"]) {
     db.collection(name).onSnapshot(q => { S[name] = q.docs.map(d => ({ id: d.id, ...d.data() })); later(); }, fail);
   }
+} else if (GH) {
+  // The documents of a GitHub branch, polled with the ETag of its tree. A
+  // failed poll keeps the last good data and says why in #src.
+  const src = new GitHubSource(GH, {
+    fetch: (u, o) => fetch(u, o),
+    onData: d => { const x = stateOf(d); if (!x) return; Object.assign(S, x); clearTimeout(wait); later(); },
+    onState: t => { if (srcLine) srcLine.textContent = t; },
+  });
+  await src.poll();
+  setInterval(() => src.poll(), GH.poll * 1000);
 } else {
   // Outside the Claude viewer, the page reads data.json next to it, and reads
   // it again every 10 seconds, so a person or a script can change the file. A
   // failed read keeps the last good data. The file holds the shapes of the
   // store in one object: main, plan, floor, river, questions, inbox. This
   // copy of the page is read-only (::READONLY).
-  const list = x => (Array.isArray(x) ? x : []).filter(e => e && typeof e === "object" && !Array.isArray(e));
   let last = "";
   const poll = async () => {
     try {
@@ -105,15 +118,10 @@ if (db) {
       if (!r.ok) throw new Error("data.json " + r.status);
       const text = await r.text();
       if (text === last) return;
-      const d = JSON.parse(text);
-      if (!d || typeof d !== "object" || !d.main || typeof d.main !== "object" || Array.isArray(d.main)) throw new Error("data.json has no object main");
+      const x = stateOf(JSON.parse(text));
+      if (!x) throw new Error("data.json has no object main");
       last = text;
-      S.main = d.main;
-      S.floor = d.floor && typeof d.floor === "object" && !Array.isArray(d.floor) ? d.floor : null;
-      S.plan = list(Array.isArray(d.plan) ? d.plan : d.plan && d.plan.items);
-      S.river = list(d.river).flatMap(x => Array.isArray(x.entries) ? list(x.entries) : [x]);
-      S.questions = list(d.questions);
-      S.inbox = list(d.inbox);
+      Object.assign(S, x);
       clearTimeout(wait);
       later();
     } catch (e) { console.debug("data.json not read", e && e.message); }

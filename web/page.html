@@ -15,9 +15,13 @@ body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple
 #stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
 #note { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; color: var(--soft); padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); pointer-events: none; }
 #note[hidden] { display: none; }
+/* One line about the data source when its data is old, such as a failed poll of GitHub. */
+#src { position: fixed; right: 8px; bottom: 6px; max-width: min(520px, 90vw); font: 12px system-ui, sans-serif; color: var(--soft); padding: 2px 6px; pointer-events: none; }
+#src:empty { display: none; }
 </style>
 <div id="frame"><div id="stage"></div></div>
 <div id="note">Loading.</div>
+<div id="src" role="status"></div>
 <script type="module">
 @SCRIPT@
 </script>

@@ -170,11 +170,29 @@ export function floorTcl(doc, now, snapLabel, opts = {}) {
     " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
 }
 
+// The documents of one object in the shape of data.json (main, plan,
+// floor, river, questions, inbox) as the fields of the state S of the
+// full page. A list keeps only its objects; a river document with
+// "entries" gives each entry. null when main is not an object.
+export function stateOf(d) {
+  if (!d || typeof d !== "object" || !d.main || typeof d.main !== "object" || Array.isArray(d.main)) return null;
+  const list = x => arr0(x).filter(e => e && typeof e === "object" && !Array.isArray(e));
+  return {
+    main: d.main,
+    floor: d.floor && typeof d.floor === "object" && !Array.isArray(d.floor) ? d.floor : null,
+    plan: list(Array.isArray(d.plan) ? d.plan : d.plan && d.plan.items),
+    river: list(d.river).flatMap(x => Array.isArray(x.entries) ? list(x.entries) : [x]),
+    questions: list(d.questions),
+    inbox: list(d.inbox),
+  };
+}
+
 // The whole data S of the full page as a Tcl script: the settings, the
 // time stamp, the queue, the themes, the plan, the river, the questions,
 // the inbox, and the floor. ctx: home (the element #home), homeTitle (the
-// <title> of the page), and store (1 when a store saves answers). The
-// result: { tcl, title }.
+// <title> of the page), store (1 when a store saves answers), and
+// roText (the words of a read-only page about where answers work; "" for
+// the default). The result: { tcl, title }.
 export function mainTcl(S, ctx) {
   const m = obj(S.main);
   settings(m, ctx.home);
@@ -192,7 +210,7 @@ export function mainTcl(S, ctx) {
   const seats = obj(Object.hasOwn(m, "seats") ? m.seats : ctx.home.seats);
   const seat = ["L", "M", "W"].filter(k => plainText(seats[k], 24)).map(k => k + " " + tq(plainText(seats[k], 24))).join(" ");
   const title = plainText(Object.hasOwn(m, "title") ? m.title : ctx.home.title, 60) || (ctx.store ? plainText(ctx.homeTitle, 60) : "") || "Hangar Floor";
-  const project = "set ::TITLE " + tq(title) + "\nset ::REPOS " + tl([...cfg.REPOS.keys()].map(tq)) + "\nset ::TZLABEL " + tq(tzLabel(now)) + "\nset ::SEATS [dict create " + seat + "]\nset ::READONLY " + (ctx.store ? 0 : 1) + "\n";
+  const project = "set ::TITLE " + tq(title) + "\nset ::REPOS " + tl([...cfg.REPOS.keys()].map(tq)) + "\nset ::TZLABEL " + tq(tzLabel(now)) + "\nset ::SEATS [dict create " + seat + "]\nset ::READONLY " + (ctx.store ? 0 : 1) + "\nset ::ROTEXT " + tq(plainText(ctx.roText || "", 200)) + "\n";
   const tcl = project + "set ::UPDATED " + tq((fmtDay(up) + ", " + fmtTime(up) + " " + tzLabel(up)).trim()) + "\nset ::NOW [dict create test " + tl(arr0(m.test).map(x => tq(strip(x)))) + "]\nset ::QUEUE " + queue + "\nset ::THEMES " + tl(arr0(m.themes).map(x => tq(x))) + "\nset ::PLAN " + tl(plan) + "\nset ::RIVER " + tl(river) + "\nset ::QUESTIONS " + tl(qs) + "\nset ::INBOX " + tl(inbox) + "\nset ::FLOOR " + floorTcl(S.floor, now, "") + "\n";
   return { tcl, title };
 }

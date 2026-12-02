@@ -209,16 +209,6 @@ set failed [${J}::plain [${J}::get $pat failed]]
 if {$done eq ""} { set done {^(ok|PASS|pass)\M} }
 if {$failed eq ""} { set failed {^(?:FAIL|not ok|FAILED)\s*:?\s*(.*)$} }
 
-lappend keys prs [${J}::write [hangar::tick::crates $open $mergedRows $start $tick $est]] \
-    gates [${J}::write [hangar::tick::gates $tick $logs $done $failed]] \
-    work [${J}::write [hangar::tick::work $tick $est]] \
-    updated [${J}::str $now]
-foreach k {status release} {
-    set v [${J}::get $tick $k]
-    if {$v eq ""} { set v [${J}::get $cfg $k] }
-    if {$v ne ""} { lappend keys $k [${J}::write $v] }
-}
-
 # The stores, and the floor before this update.
 set stores [${J}::get $cfg stores]
 set floorFile [${J}::plain [${J}::get $stores floor]]
@@ -227,6 +217,16 @@ if {$floorFile eq ""} { set floorFile state/floor.json }
 set oldFloorText [slurp $floorFile]
 set oldFloor [expr {[string trim $oldFloorText] eq "" ? {} : [readJson $floorFile]}]
 set oldMain [expr {$mainFile eq "" ? {} : [readJson $mainFile]}]
+
+lappend keys prs [${J}::write [hangar::tick::crates $open $mergedRows $start $tick $est $oldFloor]] \
+    gates [${J}::write [hangar::tick::gates $tick $logs $done $failed]] \
+    work [${J}::write [hangar::tick::work $tick $est]] \
+    updated [${J}::str $now]
+foreach k {status release} {
+    set v [${J}::get $tick $k]
+    if {$v eq ""} { set v [${J}::get $cfg $k] }
+    if {$v ne ""} { lappend keys $k [${J}::write $v] }
+}
 
 if {[dict get $o check]} {
     set mk [lmap r $mergedRows { lassign $r short n at; if {[string compare $at $start] < 0} continue; set _ $short/$n }]

@@ -24,7 +24,8 @@ case "$*" in
   *"pr list -R acme/lumen --state open"*) printf '46\\tLong paths\\tfalse\\t2026-12-02T09:00:00Z\\tsomeone\\t45\\n41\\tColor\\ttrue\\t2026-12-02T08:30:00Z\\twinbot\\t\\n' ;;
   *"--json number,state"*) printf '45\\tOPEN\\t2026-12-01T10:00:00Z\\t\\tLong paths\\n44\\tOPEN\\t2026-12-01T10:00:00Z\\t\\tFonts\\n40\\tCLOSED\\t2026-12-01T10:00:00Z\\t2026-12-02T09:00:00Z\\tVer\\n' ;;
   *"--milestone v0.4.0"*"labels,comments"*) printf '45\\t\\tW\\testimate: 40 min, size S\\t2026-12-02T09:00:00Z\\n40\\t\\tW\\testimate: 30 min\\t2026-12-01T10:00:00Z\\n40\\t\\tW\\tactual: 45 min\\t2026-12-02T09:00:00Z\\n' ;;
-  *) echo "unknown: $*" >&2; exit 1 ;;
+  *"acme/other"*) echo "unknown: $*" >&2; exit 1 ;;
+  *) ;;
 esac
 `, { mode: 0o755 });
 const tick = {
@@ -36,7 +37,7 @@ const tick = {
 };
 writeFileSync(join(dir, "tick.json"), JSON.stringify(tick));
 writeFileSync(join(dir, "gate.log"), "ok unit\nFAIL lint: a long line\n");
-const run = (...args) => { const r = spawnSync("ztcl", ["--allow", "file,channels,exec,clock", "--tclsh", TOOL, "--gh", join(dir, "gh"), "--file", join(dir, "tick.json"), "--now", "2026-12-02T10:00:00Z", ...args], { encoding: "utf8", cwd: dir }); return { code: r.status, out: (r.stdout || "") + (r.stderr || "") }; };
+const run = (...args) => { const r = spawnSync("ztcl", ["--allow", "file,channels,exec,clock", "--tclsh", TOOL, "--gh", join(dir, "gh"), "--file", join(dir, "tick.json"), "--now", "2026-12-02T10:00:00Z", ...args], { encoding: "utf8", cwd: dir }); return { code: r.status, out: (r.stdout || "") + (r.stderr || ""), stdout: r.stdout || "", stderr: r.stderr || "" }; };
 try {
   // A floor of the last update with keys that the tool does not make.
   mkdirSync(join(dir, "state"));
@@ -58,6 +59,39 @@ try {
   check("after the update the check has no fault", c2.code === 0 && /check: 0 faults/.test(c2.out), c2);
   const d = run("--dry");
   check("--dry prints the floor", d.code === 0 && JSON.parse(d.out).updated === "2026-12-02T10:00:00Z", d.out.slice(0, 200));
+  // --print-patch: the keys that changed since the last update only.
+  writeFileSync(join(dir, "gate.log"), "ok unit\nok lint\nok e2e\n");
+  const pp = run("--print-patch", "--now", "2026-12-02T10:15:00Z");
+  let pj = null; try { pj = JSON.parse(pp.stdout); } catch (_) {}
+  check("--print-patch prints one JSON object with the changed keys only", pp.code === 0 && pj && JSON.stringify(Object.keys(pj.floor).sort()) === '["burn","gates","updated"]' && pj.floor.gates[0].lamp === "green" && JSON.stringify(pj.main) === '{"updated":"2026-12-02T10:15:00Z"}' && /merged 1/.test(pp.stderr), pp);
+  // --init: a first tick.json from the files of the setup.
+  const ti = join(dir, "tick2.json");
+  writeFileSync(join(dir, "state", "main.json"), JSON.stringify({ repos: { lumen: "acme/lumen" }, tz: "Europe/Berlin", queue: { W: [{ s: "now", t: "x" }] } }));
+  const it = run("--init", "--file", ti, "--main", join(dir, "state", "main.json"), "--floor", join(dir, "state", "floor.json"));
+  const tj = JSON.parse(readFileSync(ti, "utf8"));
+  check("--init writes tick.json from the plan and the floor", it.code === 0 && /check config.milestone \(v0.4.0\)/.test(it.stdout) && tj.config.repos.lumen === "acme/lumen" && tj.config.shift.work_end === "20:00" && tj.config.shift.start === "09:00" && tj.gates[0].prs[0] === "lumen/41" && tj.work.W.repo === "lumen" && tj.queue.W[0].t === "x", [it, tj]);
+  check("--init keeps a tick.json that is there", run("--init", "--file", ti, "--main", join(dir, "state", "main.json"), "--floor", join(dir, "state", "floor.json")).code === 1, "");
+  // The data branch: a bare repository is the remote, through a path.
+  const ENV = { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", HOME: "/nonexistent" };
+  const git = (cwd, ...a) => { const r = spawnSync("git", a, { cwd, encoding: "utf8", env: ENV }); if (r.status !== 0) throw new Error("git " + a.join(" ") + ": " + r.stderr); return r.stdout.trim(); };
+  const remote = join(dir, "remote.git"), clone = join(dir, "clone");
+  git(dir, "init", "-q", "--bare", "-b", "main", remote);
+  git(dir, "init", "-q", "-b", "main", clone);
+  git(clone, "config", "user.name", "Test Coordinator");
+  git(clone, "config", "user.email", "coordinator@example.invalid");
+  git(clone, "remote", "add", "origin", remote);
+  writeFileSync(join(clone, "README.md"), "x\n");
+  git(clone, "add", "README.md");
+  git(clone, "commit", "-q", "-m", "Start");
+  git(clone, "push", "-q", "origin", "main");
+  writeFileSync(join(dir, "tick.json"), JSON.stringify({ ...tick, config: { ...tick.config, stores: { ...tick.config.stores, github: { clone, branch: "floor-data" } } } }));
+  const g = run("--now", "2026-12-02T10:30:00Z");
+  const files = git(remote, "ls-tree", "-r", "--name-only", "floor-data");
+  const pub = JSON.parse(git(remote, "show", "floor-data:state/floor.json"));
+  check("the data branch gets the floor with its public keys only, in one run", g.code === 0 && /pushed [0-9a-f]+ to origin floor-data: 1 documents/.test(g.out) && files === "state/floor.json" && pub.updated === "2026-12-02T10:30:00Z" && !("talk" in pub) && pub.prs.length === 3, [g, files]);
+  check("the branch has no plan, and the work tree of the clone stays clean", !files.includes("main") && git(clone, "status", "--porcelain") === "", "");
+  const ex = run("--check", "--file", join(dirname(TOOL), "tick.example.json"));
+  check("the example tick.json is ready: it reads, and its check has no fault", ex.code === 0 && /check: 0 faults/.test(ex.out), ex);
   check("no tick.json gives a clear fault", /no .*nothing.json/.test(run("--file", join(dir, "nothing.json")).out), "");
 } finally {
   rmSync(dir, { recursive: true, force: true });

@@ -19,3 +19,9 @@ test json-3 {get walks keys and indexes; plain gives the text} -body {
     set v [hangar::json::parse {{"g": [{"id": "lumen", "n": 3}], "t": true}}]
     list [hangar::json::get $v g 0 id] [hangar::json::plain [hangar::json::get $v g 0 n]] [hangar::json::get $v g 5] [hangar::json::get $v x y] [hangar::json::plain [hangar::json::get $v t]] [hangar::json::plain [hangar::json::get $v g]]
 } -result {{s lumen} 3 {} {} true {}}
+
+test json-4 {pretty: objects and arrays of objects on lines, the rest on one line; it reads back} -body {
+    set v [hangar::json::parse {{"a": {"b": [1, 2], "c": [{"d": "x"}], "e": {}}, "f": []}}]
+    set t [hangar::json::pretty $v]
+    list $t [expr {[hangar::json::parse $t] eq $v}]
+} -result [list "\{\n  \"a\": \{\n    \"b\": \[1, 2\],\n    \"c\": \[\n      \{\n        \"d\": \"x\"\n      \}\n    \],\n    \"e\": \{\}\n  \},\n  \"f\": \[\]\n\}" 1]

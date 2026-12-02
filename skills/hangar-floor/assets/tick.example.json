@@ -1,0 +1,43 @@
+{
+  "config": {
+    "repos": {
+      "lumen": "example-org/lumen",
+      "lumen-web": "example-org/lumen-web",
+      "lumen-docs": "example-org/lumen-docs"
+    },
+    "milestone": "v0.4.0",
+    "tz": "Europe/Berlin",
+    "shift": { "start": "09:00", "work_end": "20:00", "qa_end": "00:00" },
+    "seats": 3,
+    "history": ["v0.3.0", "v0.2.0"],
+    "authors": { "windows-bot": "W", "macos-bot": "M" },
+    "patterns": { "done": "^(ok|PASS)\\M", "failed": "^(?:FAIL|not ok)\\s*:?\\s*(.*)$" },
+    "release": "v0.4.0",
+    "stores": {
+      "floor": "state/floor.json",
+      "main": "state/main.json",
+      "github": { "clone": "../lumen", "branch": "hangar-floor-data" }
+    }
+  },
+  "work": {
+    "W": { "t": "Long paths in the CLI", "repo": "lumen", "n": 45 },
+    "M": { "t": "Font fallback when a glyph is missing", "repo": "lumen", "n": 44 },
+    "L": {
+      "t": "Gate of three PRs, then merge",
+      "helpers": [
+        { "t": "An install script for PowerShell", "repo": "lumen", "n": 47 },
+        { "t": "The page of each flag of the CLI", "repo": "lumen-docs", "n": 12 }
+      ]
+    }
+  },
+  "status": { "W": "work", "M": "work", "L": "work" },
+  "gates": [
+    { "id": "lumen", "note": "three PRs", "start": "2026-12-02T10:00:00Z", "checks": 41, "log": "logs/gate-lumen.log", "prs": ["lumen/41", "lumen/43", "lumen-web/17"] }
+  ],
+  "back": ["lumen-web/15"],
+  "queue": {
+    "Windows session": [{ "s": "now", "t": "Long paths in the CLI (lumen 45)" }, { "s": "next", "t": "Color output on Windows terminals (lumen 46)" }],
+    "macOS session": [{ "s": "now", "t": "Font fallback when a glyph is missing (lumen 44)" }],
+    "Linux, coordinator": [{ "s": "now", "t": "Gate of three PRs, then merge" }]
+  }
+}

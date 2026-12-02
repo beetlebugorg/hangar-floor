@@ -19,7 +19,7 @@
 # text of a string, a number, or a boolean, and "" for the rest.
 
 namespace eval hangar::json {
-    namespace export parse write get plain str obj arr num
+    namespace export parse write pretty get plain str obj arr num
 }
 
 # One JSON value from text, or an error with the place of the fault.
@@ -118,6 +118,27 @@ proc hangar::json::write {v} {
         s { return [str [lindex $v 1]] }
         n - b { return [lindex $v 1] }
         default { return null }
+    }
+}
+
+# The text of a value for a person to edit: an object or an array of
+# objects and arrays on more lines, with two spaces for each level; the
+# rest on one line.
+proc hangar::json::pretty {v {pad ""}} {
+    set in "$pad  "
+    switch -- [lindex $v 0] {
+        o {
+            if {![dict size [lindex $v 1]]} { return "\{\}" }
+            set parts {}
+            dict for {k x} [lindex $v 1] { lappend parts "$in[str $k]: [pretty $x $in]" }
+            return "\{\n[join $parts ",\n"]\n$pad\}"
+        }
+        a {
+            set l [lindex $v 1]
+            if {[lsearch -index 0 -exact $l o] < 0 && [lsearch -index 0 -exact $l a] < 0} { return [write $v] }
+            return "\[\n[join [lmap x $l { set _ "$in[pretty $x $in]" }] ",\n"]\n$pad\]"
+        }
+        default { return [write $v] }
     }
 }
 

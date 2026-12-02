@@ -25,7 +25,7 @@ proc hangar::cli::usage {} {
   milestones create|shift|list ...
                               Make one milestone for each day, move open issues
                               forward, or list the open milestones. It needs gh.
-  tick ?--file tick.json? ?--check? ?--dry?
+  tick ?--file tick.json? ?--check? ?--dry? ?--print-patch? | --init
                               The update of the coordinator: make the floor and
                               the plan from GitHub, tick.json, and the gate logs,
                               and write them to each store. It needs gh.

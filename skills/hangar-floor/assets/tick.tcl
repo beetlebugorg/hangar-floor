@@ -4,7 +4,8 @@
 # the plan from GitHub, from the file tick.json, and from the logs of the
 # gates, and writes them to each store of the config:
 #
-#   tclsh tick.tcl ?--file tick.json? ?--check? ?--dry? ?--gh PROGRAM? ?--now STAMP?
+#   tclsh tick.tcl ?--file tick.json? ?--check? ?--dry? ?--print-patch? ?--gh PROGRAM? ?--now STAMP?
+#   tclsh tick.tcl --init ?--main state/main.json? ?--floor state/floor.json? ?--file tick.json? ?--force?
 #   hangar-floor tick ...                     (the same in the program)
 #
 # --file  the file of the coordinator (default: tick.json in the current
@@ -14,6 +15,16 @@
 #         is not shipped, and a plan older than the floor. The exit code
 #         is 1 with a fault.
 # --dry   prints the floor and writes nothing.
+# --print-patch
+#         prints only the keys that changed since the last update, as one
+#         JSON object {"floor": {...}, "main": {...}} (a key that is gone
+#         is null), for a store that a person or another tool updates by
+#         hand. The other lines go to stderr.
+# --init  writes a first tick.json from the plan and the floor files of a
+#         running setup (the repos, the zone, the shift, the release, the
+#         work, the gates in progress, the crates sent back, the queue).
+#         It keeps a tick.json that is there; --force replaces it. Check
+#         config.milestone after it: it is the name of the release.
 # --gh    the gh program to run (default: gh). The tests give a fake.
 # --now   the time of now as a UTC stamp (default: the clock).
 #
@@ -41,7 +52,7 @@ proc fail {text} {
     exit 1
 }
 proc usage {} {
-    return "usage: tclsh tick.tcl ?--file tick.json? ?--check? ?--dry? ?--gh PROGRAM? ?--now STAMP?"
+    return "usage: tclsh tick.tcl ?--file tick.json? ?--check? ?--dry? ?--print-patch? ?--gh PROGRAM? ?--now STAMP?\n   or: tclsh tick.tcl --init ?--main FILE? ?--floor FILE? ?--file tick.json? ?--force?"
 }
 proc gh {args} {
     if {[catch {exec $::GH {*}$args 2>@1} out]} { fail "gh [join $args { }]: [string range $out 0 400]" }
@@ -72,23 +83,46 @@ proc readJson {path} {
     return $v
 }
 
-set o [dict create file tick.json check 0 dry 0 gh gh now ""]
+set o [dict create file tick.json check 0 dry 0 print-patch 0 init 0 force 0 main state/main.json floor state/floor.json gh gh now ""]
 set args $argv
 while {[llength $args]} {
     set args [lassign $args k]
     switch -- $k {
         -h - --help { puts [usage]; exit 0 }
-        --check - --dry { dict set o [string range $k 2 end] 1; continue }
+        --check - --dry - --print-patch - --init - --force { dict set o [string range $k 2 end] 1; continue }
     }
     if {![llength $args]} { fail [usage] }
     set args [lassign $args v]
     switch -- $k {
-        --file - --gh - --now { dict set o [string range $k 2 end] $v }
+        --file - --gh - --now - --main - --floor { dict set o [string range $k 2 end] $v }
         default { fail [usage] }
     }
 }
 set GH [dict get $o gh]
 set J hangar::json
+
+# A first tick.json from the files of a running setup.
+if {[dict get $o init]} {
+    set out [dict get $o file]
+    if {[file exists $out] && ![dict get $o force]} { fail "$out is there; give --force to replace it" }
+    set main [readJson [dict get $o main]]
+    set floor [readJson [dict get $o floor]]
+    if {$main eq "" && $floor eq ""} { fail "no [dict get $o main] and no [dict get $o floor]" }
+    set tz [${J}::plain [${J}::get $main tz]]
+    set zone [expr {$tz eq "" ? [list] : [list -timezone :$tz]}]
+    set shift [dict create start "" work_end "" qa_end ""]
+    foreach k {work_end qa_end} {
+        set st [${J}::plain [${J}::get $floor shift $k]]
+        if {$st ne "" && ![catch {clock scan $st -format "%Y-%m-%dT%H:%M:%SZ" -timezone :UTC} t]} { dict set shift $k [clock format $t -format %H:%M {*}$zone] }
+    }
+    set st [${J}::plain [${J}::get $floor burn start]]
+    if {$st ne "" && ![catch {clock scan $st -format "%Y-%m-%dT%H:%M:%SZ" -timezone :UTC} t]} { dict set shift start [clock format $t -format %H:%M {*}$zone] }
+    if {[dict get $shift start] eq "" && [dict get $shift work_end] ne ""} { dict set shift start 09:00 }
+    set t [hangar::tick::init $main $floor $shift [dict create floor [dict get $o floor] main [dict get $o main]]]
+    spit $out "[${J}::pretty $t]\n"
+    puts "wrote $out; check config.milestone ([${J}::plain [${J}::get $t config milestone]]) and add the history, the authors, and the logs of the gates"
+    exit 0
+}
 if {![file exists [dict get $o file]]} { fail "no [dict get $o file]; see references/data-shapes.md, \"tick.json\"" }
 set tick [readJson [dict get $o file]]
 set cfg [${J}::get $tick config]
@@ -204,6 +238,16 @@ if {[dict get $o check]} {
 
 if {[catch {hangar::counts::merge $oldFloorText $keys} floorText]} { fail "$floorFile: $floorText" }
 if {[dict get $o dry]} { puts -nonewline $floorText; exit 0 }
+# With --print-patch, stdout has the patch only: each other line of the
+# tool (and of data.tcl) goes to stderr.
+if {[dict get $o print-patch]} {
+    rename puts _puts
+    proc puts {args} {
+        if {[llength $args] == 1} { return [_puts stderr [lindex $args 0]] }
+        if {[llength $args] == 2 && [lindex $args 0] eq "-nonewline"} { return [_puts -nonewline stderr [lindex $args 1]] }
+        _puts {*}$args
+    }
+}
 spit $floorFile $floorText
 puts "wrote $floorFile"
 if {$mainFile ne ""} {
@@ -213,6 +257,11 @@ if {$mainFile ne ""} {
     if {[catch {hangar::counts::merge [slurp $mainFile] $mkeys} mainText]} { fail "$mainFile: $mainText" }
     spit $mainFile $mainText
     puts "wrote $mainFile"
+}
+if {[dict get $o print-patch]} {
+    set pt [list floor [hangar::tick::patch $oldFloor [${J}::parse $floorText]]]
+    if {$mainFile ne ""} { lappend pt main [hangar::tick::patch $oldMain [${J}::parse $mainText]] }
+    _puts stdout [${J}::write [list o $pt]]
 }
 set old [dict create]
 if {$oldFloor ne ""} {

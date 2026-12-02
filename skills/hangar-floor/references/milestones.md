@@ -40,7 +40,7 @@ tclsh assets/milestones.tcl list -R example-org/lumen
 
 ## How to plan
 
-- **Fill a day to its capacity, not more.** About one PR for each worker in each work hour. An overfull milestone moves forward each night, and then it tells nothing.
+- **Fill a day to its capacity, not more.** For each worker, the PR limit of `PROCESS.md` (such as one) for each work hour. An overfull milestone moves forward each night, and then it tells nothing.
 - **Faults first.** The first day after setup takes the bugs that block users and the failures of CI.
 - **Group by theme.** One focus for each day makes the review faster and the release notes clearer.
 - **Leave room.** Keep about a fifth of a day free for the faults that the QA pass finds.

@@ -16,22 +16,11 @@ Some sandboxed Tcl runners start a program of `exec` with no environment. Then `
 
 ## Write the list
 
-The list has three fields for each check: the name, a program that the check needs, and the command.
-
-Shell version, in `checks()`:
-
-```sh
-build   | -    | cargo build --locked
-fmt     | -    | cargo fmt --check
-unit    | -    | cargo test --locked
-docs    | -    | cargo doc --no-deps
-web     | node | node tools/web-test.mjs
-```
-
-Tcl version, in `gate::checks`:
+The list is in `gate::checks`. It has three fields for each check: the name, a program that the check needs (`{}` for none), and the command:
 
 ```tcl
 build   {}      {cargo build --locked}
+fmt     {}      {cargo fmt --check}
 unit    {}      {cargo test --locked}
 web     node    {node tools/web-test.mjs}
 ```

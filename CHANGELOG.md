@@ -1,5 +1,34 @@
 # Changes
 
+## v0.3.0
+
+New:
+
+- The status page can read its data from a branch on GitHub, so it can live on a static host such as S3 with CloudFront. A public repository needs no token. A private repository needs a fine-grained token of the reader, which the browser keeps, or a sign-in with a GitHub App through one Lambda function. `docs/hosting-aws.md` has the setup, the costs, and the threat model.
+- The branch holds public data only: the floor, with the public keys. Questions, answers, the river, and the token numbers stay in the private store. The data writer (`hangar-floor data put` and `push`) refuses each other document and removes each key that is not public.
+- The shared floor page (`floor.html`) reads the same branch, and the static build writes both pages with a strict content security policy. `tools/deploy-aws.tcl` prints the upload commands, and runs them only with `--apply`.
+- The numbers of the day come from the key `counts`: the PRs merged today, by repo, and the open and closed issues of the milestone. The dock shows "N closed, M open" and a bar. The tool `counts.tcl` of the skill computes `counts`, `dock`, and `issues` from GitHub, so no session types them.
+- A burn-down chart on the wall shows the open issues, the scope, the ideal line, and a forecast at the pace of the last hours: on pace, at risk, or cut needed. When a cut is needed, its card lists the open issues with no PR. `counts.tcl` writes the data from the times of GitHub.
+- Each gate of the floor has its own press, lamp, crates, and run.
+- Each seat has a gauge of its context use and the output tokens of the day. A shared floor with `"tokens": false` shows none.
+- The tag on the front of each bench says what is on it. The bubble of a worker says "now:" and names its issue or PR, and points at its crate.
+- Smooth music and a hangar ambience, also while the page is hidden.
+- A click on the burn-down chart opens a large chart under the board, with the sentence of the forecast, the times of the shift, and a key. A second click closes it.
+- A bench with room for one crate shows the first crate with a badge of the count of the others.
+- Before a bubble cuts its text, it drops the line of the name, so the coordinator bubble shows the full work of now.
+
+Fixed:
+
+- MERGED TODAY counted the crates of the list, not the merges of the day.
+- The data writer reported a failure after a good push when git wrote to stderr.
+- The bubbles and the plates of the gates cut less of their text, the numbers under the bench gauges stay in view, and the signal light of a gate no longer covers a crate.
+- The feet of a worker no longer slide on a walk, and reduced motion stops the idle motion.
+
+Known limits:
+
+- `counts.tcl` reads at most 300 merged PRs of each repo, newest first, and uses the creation time of an issue, not the time it joined the milestone.
+- On a narrow bench, the tag shows only the start of each title. The card has the full text.
+
 ## v0.2.0
 
 - The floor has sound: one chip instrument for the workers, the board, and the planes, and background music that follows the time of day. Both are off until you turn them on.

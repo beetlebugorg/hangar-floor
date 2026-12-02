@@ -8,11 +8,18 @@
 # row with the five stations; a narrow one has three rows and scrolls.
 # The gate takes more width for each gate after the first (up to 4), and
 # the benches, the CI, and shipping give it that width.
+#
+# One grid for the edges and the gaps: the edge of each station is on a
+# step of GRID pixels (the last station ends at the width of the canvas),
+# and each line of a row (top, sill, head, by, fy, ret, bot) is on a whole
+# pixel. So two stations do not meet at a half pixel, and the lines of the
+# drawing that start from them stay sharp.
 
 namespace eval floor::layout {
     namespace export rows boardHeight gauge
     variable HUD 46
     variable FOOT 66
+    variable GRID 2
 }
 
 # The height of the strip of the flip board: three rows wide, two narrow.
@@ -28,6 +35,7 @@ proc floor::layout::boardHeight {W} {
 proc floor::layout::rows {W H {ng 1}} {
     variable HUD
     variable FOOT
+    variable GRID
     set bandh [expr {$W >= 1200 ? 132 : 158}]
     set bh [boardHeight $W]
     set ng [expr {[string is integer -strict $ng] ? max(1, min(4, $ng)) : 1}]
@@ -59,15 +67,20 @@ proc floor::layout::rows {W H {ng 1}} {
         set bu [expr {min($u, 2.2)}]
         dict set r u $u
         dict set r bu $bu
-        dict set r by [expr {$fyr - 15 * $bu}]
+        foreach k {top sill fy bot} { dict set r $k [expr {round([dict get $r $k])}] }
+        set fyr [dict get $r fy]
+        dict set r by [expr {round($fyr - 15 * $bu)}]
         dict set r ret [expr {$fyr + 32}]
-        dict set r head [expr {$fyr - 63 * $u}]
+        dict set r head [expr {round($fyr - 63 * $u)}]
         set x 0
         set edges {}
-        foreach {kind frac} [dict get $r kinds] {
-            set w [expr {$W * $frac}]
-            dict set edges $kind [list $x $w]
-            set x [expr {$x + $w}]
+        set kinds [dict get $r kinds]
+        set f 0.0
+        foreach {kind frac} $kinds {
+            set f [expr {$f + $frac}]
+            set x1 [expr {$kind eq [lindex $kinds end-1] ? $W : $GRID * round($W * $f / $GRID)}]
+            dict set edges $kind [list $x [expr {$x1 - $x}]]
+            set x $x1
         }
         dict set r edges $edges
         lappend out $r

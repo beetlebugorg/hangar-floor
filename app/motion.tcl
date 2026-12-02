@@ -146,7 +146,7 @@ proc fslidestep {dk} {
             if {[dict get $::fwk($who) mode] in {work idle push}} { dict set ::fwk($who) mode [expr {$k < $n * 0.4 ? "push" : [fwmode $who]}]; fpose $who }
         }
         if {$k >= $n + 2} {
-            if {$cw ne "" && [info exists ::fcarry($cw)]} { unset ::fcarry($cw); dict set ::fwk($cw) mode [fwmode $cw]; set ::fhoming($cw) 1 }
+            if {$cw ne "" && [info exists ::fcarry0($cw)]} { unset -nocomplain ::fcarry($cw) ::fcarry0($cw); dict set ::fwk($cw) mode [fwmode $cw]; set ::fhoming($cw) 1 }
             unset ::fslide($key)
             if {$to eq "shipped" && [info exists ::fshipbox]} {
                 lassign $::fshipbox bx by
@@ -168,7 +168,8 @@ proc fhomestep {f} {
         if {[info exists ::fcarry($who)] || ![info exists ::fwk($who)]} continue
         set u [dict get $::fwk($who) u]
         set x [dict get $::fwk($who) x]
-        set home [dict get $::fwk($who) home]
+        # The walk home stops short of another worker in the way.
+        set home [floor::model::keepClear $x [dict get $::fwk($who) home] [fothers $who] [expr {22 * $u}]]
         set lim [expr {4 * $u * $f}]
         set step [expr {max(-$lim, min($lim, $home - $x))}]
         dict set ::fwk($who) x [expr {$x + $step}]

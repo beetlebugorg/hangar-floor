@@ -36,7 +36,7 @@ proc floor::color::ease {t} {
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export nowText age helpers clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
+    namespace export grip approach keepClear nowText age helpers clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -465,6 +465,33 @@ proc floor::model::runText {gate now} {
         lappend parts [expr {$s >= 3600 ? "[expr {$s / 3600}] h [expr {($s % 3600) / 60}] min" : "[expr {$s / 60}] min"}]
     }
     join $parts "  "
+}
+
+# ---- the walk of a worker who carries a crate. The hands of the carry
+# pose are 9 units in front of the feet, so a worker who holds a crate
+# with its center at cx stands at cx - d * 9u, and faces d.
+
+# The place and the facing of a worker at x0 who takes a crate with its
+# center at cx: it faces the crate, so it does not turn on the way.
+proc floor::model::grip {cx x0 u} {
+    set d [expr {$cx >= $x0 ? 1 : -1}]
+    list [expr {$cx - $d * 9 * $u}] $d
+}
+
+# The walk to the place of the grip: part p (0 to 1) of the way from x0.
+proc floor::model::approach {x0 lock p} {
+    expr {$x0 + ($lock - $x0) * min(1.0, max(0.0, double($p)))}
+}
+
+# The end of a walk from x to target that keeps gap from each other
+# worker (at the x of others): the walk stops before it reaches one. A
+# worker never walks through another one.
+proc floor::model::keepClear {x target others gap} {
+    foreach o $others {
+        if {$o >= $x && $target > $o - $gap} { set target [expr {max($x, $o - $gap)}] }
+        if {$o < $x && $target < $o + $gap} { set target [expr {min($x, $o + $gap)}] }
+    }
+    return $target
 }
 
 # ---- app/sky.tcl ----
@@ -2073,6 +2100,7 @@ array set ::fpos {}
 array set ::fstage {}
 array set ::fslide {}
 array set ::fcarry {}
+array set ::fcarry0 {}
 array set ::fhoming {}
 set ::fquiet 0
 set ::fcalm 0
@@ -4458,18 +4486,31 @@ proc fslidestart {key from to old new {who ""}} {
     set sA -1
     set sB -1
     set carrier [expr {$who in {W M} && [fstatus $who] eq "work" && [info exists ::fwk($who)] && [info exists ::fbenchx($who)]}]
+    set half [expr {$::FCW / 2.0}]
     if {$carrier && $from eq "bench" && abs($oy - $ny) < 260} {
         lassign $::fbenchx($who) tb0 tb1 top
+        set x0 [dict get $::fwk($who) x]
         set hy [expr {[dict get $::fwk($who) fy] - 40 * $u}]
+        # The worker takes the crate where it is, and carries it to the end
+        # of the bench; the walk stops short of another worker.
+        # It faces the way of the carry, so it does not turn with the crate.
         set dropx [expr {$tb1 + 4}]
+        set dd [expr {$dropx >= $ox ? 1 : -1}]
+        set lock [expr {$ox + $half - $dd * 9 * $u}]
+        set end [floor::model::keepClear $lock [expr {$dropx + $half - $dd * 9 * $u}] [fothers $who] [expr {22 * $u}]]
+        set dropx [expr {$end - $half + $dd * 9 * $u}]
         set pts [list $ox $oy $ox $hy $dropx $hy $dropx $lane $nx $lane $nx $ny]
         set sA 0
         set sB [expr {abs($hy - $oy) + abs($dropx - $ox)}]
+        set ::fcarry0($who) [list $x0 $lock $dd]
     } elseif {$carrier && $to eq "bench" && abs($oy - $ny) < 260} {
+        set x0 [dict get $::fwk($who) x]
         set hy [expr {[dict get $::fwk($who) fy] - 40 * $u}]
+        lassign [floor::model::grip [expr {$nx + $half}] $x0 $u] lock d
         set pts [list $ox $oy $nx $oy $nx $hy $nx $ny]
         set sA [expr {abs($nx - $ox)}]
         set sB [expr {$sA + abs($oy - $hy) + abs($hy - $ny)}]
+        set ::fcarry0($who) [list $x0 $lock $d]
     } elseif {abs($oy - $ny) > 260} {
         set pts [list $ox $oy $ox [expr {$oy - 24}] $nx [expr {$ny - 24}] $nx $ny]
     } else {
@@ -4492,12 +4533,26 @@ proc fslidestart {key from to old new {who ""}} {
     }
 }
 proc fcarrystep {tag key nx ny} {
-    # The author walks with the crate in the hands, then goes back home.
+    # The author walks to the crate before the carry, holds it in the
+    # hands during the carry (its place follows the crate, so the crate
+    # does not leave the hands), then goes back home. The part of the path
+    # is the part of fslideat, so the two agree in each frame.
     lassign $::fslide($key) pts len k n from to who sA sB
-    if {$who eq "" || ![info exists ::fwk($who)]} return
-    set s [expr {[fease [expr {$k / double($n)}]] * $len}]
+    if {$who eq "" || ![info exists ::fwk($who)] || ![info exists ::fcarry0($who)]} return
+    lassign $::fcarry0($who) x0 lock d
+    set s [expr {[fease [expr {max(0, $k - 2) / double(max(1, $n - 2))}]] * $len}]
     set u [dict get $::fwk($who) u]
-    if {$s >= $sA && $s <= $sB} {
+    set xprev [dict get $::fwk($who) x]
+    if {$s < $sA || ($sA == 0 && $k < 2)} {
+        # The walk to the grip: over the part before the carry, or over
+        # the two frames of anticipation when the carry starts at once.
+        set p [expr {$sA > 0 ? $s / $sA : $k / 2.0}]
+        set x [floor::model::approach $x0 $lock $p]
+        dict set ::fwk($who) x $x
+        dict set ::fwk($who) d $d
+        dict set ::fwk($who) walk [expr {abs($x - $xprev) > 0.2}]
+        dict set ::fwk($who) stride [expr {[dict get $::fwk($who) stride] + abs($x - $xprev) / ($u * 2.4)}]
+    } elseif {$s <= $sB} {
         if {![info exists ::fcarry($who)]} {
             set ::fcarry($who) 1
             $::FC raise wk$who
@@ -4505,19 +4560,29 @@ proc fcarrystep {tag key nx ny} {
             $::FC raise bub
             $::FC raise part
         }
-        set home [dict get $::fwk($who) home]
-        set target [expr {$nx + $::FCW / 2.0 - 9 * $u}]
-        set x0 [dict get $::fwk($who) x]
-        set step [expr {max(-4 * $u, min(4 * $u, $target - $x0))}]
-        dict set ::fwk($who) x [expr {$x0 + $step}]
-        dict set ::fwk($who) d [expr {$step < -0.5 ? -1 : 1}]
+        set x [expr {$nx + $::FCW / 2.0 - $d * 9 * $u}]
+        dict set ::fwk($who) x $x
+        dict set ::fwk($who) d $d
         dict set ::fwk($who) mode carry
-        dict set ::fwk($who) walk [expr {abs($step) > 0.5}]
-    } elseif {[info exists ::fcarry($who)] && $s > $sB} {
+        dict set ::fwk($who) walk [expr {abs($x - $xprev) > 0.2}]
+        dict set ::fwk($who) stride [expr {[dict get $::fwk($who) stride] + abs($x - $xprev) / ($u * 2.4)}]
+    } elseif {[info exists ::fcarry($who)]} {
         unset ::fcarry($who)
+        unset ::fcarry0($who)
         dict set ::fwk($who) mode [fwmode $who]
         set ::fhoming($who) 1
     }
+}
+# The x of the other workers in the row of a worker.
+proc fothers {who} {
+    set out {}
+    if {![info exists ::fwk($who)]} { return {} }
+    set fy [dict get $::fwk($who) fy]
+    foreach o [array names ::fwk] {
+        if {$o eq $who || abs([dict get $::fwk($o) fy] - $fy) > 1} continue
+        lappend out [dict get $::fwk($o) x]
+    }
+    return $out
 }
 proc floordrag {y} {
     # A drag on the canvas scrolls a tall floor (on a narrow screen).
@@ -5247,6 +5312,7 @@ proc floorpaint {c} {
     foreach w {W M L} { if {[fstatus $w] ne "off"} { incr n } }
     set ::fcalm [expr {$n <= 1}]
     array unset ::fcarry
+    array unset ::fcarry0
     array unset ::fhoming
     array unset ::fbenchx
     catch {unset ::fpress}
@@ -5515,6 +5581,7 @@ proc floorpaint {c} {
     # The helpers stand in front of the next station.
     $c raise helper
     fburnbig draw
+    fsnaptext $c
     $c configure -scrollregion [list 0 0 $W $H]
     floorgo
 }
@@ -5527,6 +5594,20 @@ bind $FC <Escape> { if {$::fpfocus >= 0} { set ::fpfocus -1; fsoundbtnre } }
 bind $FC <ButtonPress-1> { set ::fdrag [list %y 0] }
 bind $FC <B1-Motion> { floordrag %y }
 bind $FC <ButtonRelease-1> { unset -nocomplain ::fdrag }
+
+# Each text of the scene on whole pixels: a text at a half pixel is soft,
+# and two texts of one row at 10.4 and 10.6 do not share a baseline.
+proc fsnaptext {c} {
+    foreach id [$c find all] {
+        if {[$c type $id] ne "text"} continue
+        set xy [$c coords $id]
+        if {[llength $xy] != 2} continue
+        lassign $xy x y
+        set rx [expr {round($x)}]
+        set ry [expr {round($y)}]
+        if {$rx != $x || $ry != $y} { $c coords $id $rx $ry }
+    }
+}
 
 # ---- app/motion.tcl ----
 # SPDX-License-Identifier: MIT
@@ -5677,7 +5758,7 @@ proc fslidestep {dk} {
             if {[dict get $::fwk($who) mode] in {work idle push}} { dict set ::fwk($who) mode [expr {$k < $n * 0.4 ? "push" : [fwmode $who]}]; fpose $who }
         }
         if {$k >= $n + 2} {
-            if {$cw ne "" && [info exists ::fcarry($cw)]} { unset ::fcarry($cw); dict set ::fwk($cw) mode [fwmode $cw]; set ::fhoming($cw) 1 }
+            if {$cw ne "" && [info exists ::fcarry0($cw)]} { unset -nocomplain ::fcarry($cw) ::fcarry0($cw); dict set ::fwk($cw) mode [fwmode $cw]; set ::fhoming($cw) 1 }
             unset ::fslide($key)
             if {$to eq "shipped" && [info exists ::fshipbox]} {
                 lassign $::fshipbox bx by
@@ -5699,7 +5780,8 @@ proc fhomestep {f} {
         if {[info exists ::fcarry($who)] || ![info exists ::fwk($who)]} continue
         set u [dict get $::fwk($who) u]
         set x [dict get $::fwk($who) x]
-        set home [dict get $::fwk($who) home]
+        # The walk home stops short of another worker in the way.
+        set home [floor::model::keepClear $x [dict get $::fwk($who) home] [fothers $who] [expr {22 * $u}]]
         set lim [expr {4 * $u * $f}]
         set step [expr {max(-$lim, min($lim, $home - $x))}]
         dict set ::fwk($who) x [expr {$x + $step}]

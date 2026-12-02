@@ -56,6 +56,7 @@ array set ::fpos {}
 array set ::fstage {}
 array set ::fslide {}
 array set ::fcarry {}
+array set ::fcarry0 {}
 array set ::fhoming {}
 set ::fquiet 0
 set ::fcalm 0

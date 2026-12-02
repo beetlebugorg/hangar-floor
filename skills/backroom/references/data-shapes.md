@@ -1,0 +1,153 @@
+# The data of The Backroom
+
+The page reads the same shapes from two places:
+
+- **A Claude artifact with a data store.** The page calls `window.claude.use("db")` and watches the documents below. Publish the artifact with the data store capability. The answers and the messages of the owner go back to the store.
+- **`data.json` next to the page,** in all other places. One object holds all documents: `{ "main": {}, "plan": [], "floor": {}, "river": [], "questions": [], "inbox": [] }`. The page reads the file again every 10 seconds. A failed read keeps the last good data. This copy is read-only.
+
+| Store path | Key of data.json | Kind |
+|---|---|---|
+| `state/main` | `main` | one document |
+| `state/plan` | `plan` | one document `{ "items": [...] }`; in the file, the list itself (both forms work) |
+| `state/floor` | `floor` | one document |
+| `river/<id>` | `river` | a collection; in the file, a list |
+| `questions/<id>` | `questions` | a collection; the page adds `answer` and `answeredAt` |
+| `inbox/<id>` | `inbox` | a collection; the page adds new messages |
+
+## General rules
+
+- **Times** are ISO 8601 in UTC: `"2026-12-01T19:40:00Z"`. Take them from the system clock: `date -u +%Y-%m-%dT%H:%M:%SZ`. Never estimate a time.
+- **Text** is plain. The page removes each HTML tag except `<code>`. The app shows text as text and never runs it.
+- **Seats** are `L` (the coordinator), `M`, and `W`. They are the three places of the floor.
+- **References** to a PR or an issue are a short repo name and a number: `"lumen 41"`.
+- **Missing keys** are fine. A missing document gives an empty part of the page.
+- **Write the file atomically:** write `data.json.new`, then rename it to `data.json`. A reader never sees half a file.
+- **No secret and no private data.** Anyone with the link can read the page.
+
+## state/main
+
+```json
+{
+  "updated": "2026-12-01T19:40:00Z",
+  "title": "The Backroom",
+  "tz": "Europe/Berlin",
+  "repos": { "lumen": "example-org/lumen", "lumen-web": "example-org/lumen-web" },
+  "seats": { "L": "Linux", "M": "macOS", "W": "Windows" },
+  "test": ["Three PRs in one gate: lumen 41, lumen 43, lumen-web 17"],
+  "queue": {
+    "Linux, coordinator": [{ "s": "now", "t": "Gate of three PRs, then merge" }, { "s": "next", "t": "v0.4.0" }],
+    "macOS session": [{ "s": "now", "t": "Font fallback (lumen 44)" }]
+  },
+  "themes": ["Releases", "Library", "CLI", "Web demo", "Docs"]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `updated` | The time of the last change. Set it on each write. |
+| `title` | The heading. Plain text; the page cuts it at 60 characters. Default "The Backroom". |
+| `tz` | An IANA time zone for each time on the page. An unknown zone gives the zone of the browser. |
+| `repos` | A short name to `"owner/name"` on GitHub. The short name: 1 to 40 characters of `a-z 0-9 _ -`. The owner and the name: 1 to 100 characters of `A-Z a-z 0-9 _ . -`, with no leading dot. The page ignores each other entry and uses 12 at most. Only a repo of this map can open from the page, and the page builds the address only from these checked parts. The order sets the crate colors: blue, wood, green, violet, then steel. |
+| `seats` | A label of 24 characters at most for `L`, `M`, `W`. Default Linux, macOS, Windows. A session of `queue` belongs to a seat when its name starts with the label. |
+| `test` | The lines of "in test now". |
+| `queue` | The name of each session to its items. `s` is `now` (one item) or `next`. `t` is the text. |
+| `themes` | The rows of the Plan tab, in order. |
+
+## state/plan
+
+```json
+{ "items": [
+  { "th": "CLI", "s": "now", "who": "W", "t": "Paths longer than 260 characters on Windows", "d": "", "o": 1 },
+  { "th": "Docs", "s": "done", "who": "L", "t": "The install page names the three platforms", "d": "Tuesday, December 1" }
+] }
+```
+
+| Field | Rule |
+|---|---|
+| `th` | A theme of `main.themes`. |
+| `s` | `now`, `next`, `week`, `later`, or `done`. |
+| `who` | A seat. It sets the color of the mark. |
+| `t` | The item, one sentence. |
+| `d` | For a done item: the day text, such as "Tuesday, December 1". The Done tab groups by it. |
+| `o` | The order in a cell (optional). |
+
+## state/floor
+
+```json
+{
+  "prs": [
+    { "repo": "lumen", "n": 44, "who": "M", "stage": "bench", "t": "Font fallback", "since": "2026-12-01T18:55:00Z", "note": "" },
+    { "repo": "lumen-web", "n": 15, "who": "M", "stage": "back", "t": "Share link", "since": "2026-12-01T17:30:00Z", "note": "The gate failed: one test of the link format." }
+  ],
+  "issues": [{ "repo": "lumen", "n": 46, "t": "The CLI prints a stack trace for an empty file" }],
+  "dock": 3,
+  "lamps": { "gate": "amber", "ci": "green" },
+  "lamp_notes": { "gate": "the gate runs on three PRs", "ci": "" },
+  "milestones": { "lumen": 3, "lumen-web": 2 },
+  "release": "v0.4.0",
+  "shift": { "work_end": "2026-12-01T21:00:00Z", "qa_end": "2026-12-01T23:00:00Z" },
+  "talk": [{ "from": "W", "to": "L", "text": "lumen 45 pushed, tests pass on Windows", "at": "2026-12-01T19:12:00Z", "kind": "msg" }]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `prs` | One crate for each open PR. `repo` is a short name of `main.repos`; a crate of an unknown repo shows in steel and does not open. `n` is the PR number. `who` is the seat of its author. `t` is a short title. `since` is the time it reached this stage. `note` is shown on a click. |
+| `prs[].stage` | `bench`: in work at its seat. `gate`: in the test tree. `ci`: merged, CI of `main` runs. `shipped`: in a release. `back`: sent back to its seat after a failure; put the reason in `note`. |
+| `issues` | The boxes of the dock: the open issues of today's milestone. |
+| `dock` | The count of open issues of today (a number). |
+| `lamps` | `gate` and `ci`, each `green`, `amber` (busy), `red` (failed), or empty (idle). |
+| `lamp_notes` | Words that replace the default text of a lamp. |
+| `milestones` | A short repo name to the number of today's milestone. A click on the dock opens it. |
+| `release` | The name of the next release. The truck carries it. |
+| `shift` | `work_end` and `qa_end`. The bar at the top shows the phase: work, QA, or after. |
+| `talk` | The messages between seats, newest first, 20 at most. `from` and `to` are seats; `to` can be `all`. `kind` is `msg` or `file`. Write one for each message or file that you send to a worker, in a few words. |
+
+## river/<id>
+
+```json
+{ "t": "2026-12-01T19:30:00Z", "k": "problem", "r": ["lumen-web 15"], "h": "The share link PR goes back to its bench", "b": ["One test of the link format fails in the gate."] }
+```
+
+| Field | Rule |
+|---|---|
+| `t` | The time of the event. |
+| `k` | `merged`, `problem`, `fixed`, `decision`, `design` (in work), or `you` (the owner must act). |
+| `r` | References, such as `"lumen 41"`. Each one is a link to its PR. The Pull requests tab lists them. |
+| `h` | The head line: one sentence. |
+| `b` | The paragraphs: what happened, what ran, what did not, what is next. |
+
+Use the document id `YYYYMMDD-HHMMSS-<word>` so the ids sort by time. A document can also hold a block of older entries as `{ "entries": [...] }`; use that to keep the count of documents small.
+
+## questions/<id>
+
+```json
+{ "id": "q-demo-theme", "from": "macOS session", "at": "2026-12-01T19:00:00Z", "text": "May lumen-web 17 merge with the next gate?", "options": ["Merge it", "I want changes"], "answer": "" }
+```
+
+| Field | Rule |
+|---|---|
+| `id` | 1 to 80 characters of `A-Z a-z 0-9 _ -`. The same as the document id. |
+| `from` | Who asks. |
+| `text` | One question with the facts the owner needs. Name the PR or the file. |
+| `options` | Two to four short answers. The owner can also type an answer. |
+| `answer` | Empty while open. The page writes the answer and `answeredAt`. |
+
+## inbox/<id>
+
+```json
+{ "at": "2026-12-01T13:50:00Z", "from": "owner", "text": "Keep the web demo out of tonight's release.", "reply": "" }
+```
+
+The page adds a message with an empty `reply`. Read it at the next step of the loop, act, and write `reply` in one or two sentences. An inbox message is the owner's own word, unlike a report of a worker.
+
+## A small writer for data.json
+
+```python
+import json, os, time
+def save(path, data):
+    data["main"]["updated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(path + ".new", path)
+```

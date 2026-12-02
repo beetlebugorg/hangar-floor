@@ -1,0 +1,300 @@
+<title>The Backroom</title>
+<link rel="icon" href="data:,"><!-- BACKROOM-GENERIC: no request for a favicon -->
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: the ztk app fills the page. The page itself has only a short note while the app loads. */
+:root { --bg: #f7f3e8; --fg: #26231c; --soft: #6a6456; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #171612; --fg: #ece7da; --soft: #a39c8a; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #171612; --fg: #ece7da; --soft: #a39c8a; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+#frame { position: fixed; top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
+/* The app sets the position of its own element, so the element sits inside the fixed frame. */
+#stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
+#note { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; color: var(--soft); padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); pointer-events: none; }
+#note[hidden] { display: none; }
+</style>
+<div id="frame"><div id="stage"></div></div>
+<div id="note">Loading The Backroom.</div>
+<script type="module">
+// The page holds no content of its own. It reads the data of the artifact's
+// store, gives it to the ztk app as a Tcl script, and writes the answers and
+// messages of the app back to the store.
+// BACKROOM-GENERIC: the settings of a project come from the data (state/main
+// or data.json), never from this page. Each one is checked here:
+//   main.tz     an IANA time zone, such as "Europe/Berlin" (default: the browser's)
+//   main.title  the heading, plain text, at most 60 characters
+//   main.repos  a short name of the data -> "owner/name" on GitHub
+//   main.seats  a label for each seat of the floor: L (the coordinator), M, W
+let TZ;
+const zoneOK = z => { try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch (_) { return false; } };
+const tzName = d => { try { return new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: "short" }).formatToParts(d).find(p => p.type === "timeZoneName").value; } catch (_) { return ""; } };
+const plainText = (x, n) => typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "";
+// The repos: at most 12 entries; a short name of [a-z0-9_-], and an owner and a
+// name of [A-Za-z0-9_.-] with no leading dot. The page ignores each other entry.
+const SHORT = /^[a-z0-9_-]{1,40}$/, PART = /^(?!\.)[A-Za-z0-9_.-]{1,100}$/;
+let REPOS = new Map();
+function reposOf(m) {
+  const out = new Map(), r = m && m.repos;
+  if (!r || typeof r !== "object" || Array.isArray(r)) return out;
+  for (const [k, v] of Object.entries(r)) {
+    if (out.size >= 12) break;
+    if (!SHORT.test(k) || typeof v !== "string") continue;
+    const p = v.split("/");
+    if (p.length !== 2 || !PART.test(p[0]) || !PART.test(p[1])) continue;
+    out.set(k, [p[0], p[1]]);
+  }
+  return out;
+}
+const note = document.getElementById("note"), stage = document.getElementById("stage");
+const say = t => { note.textContent = t; note.hidden = false; };
+const dark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+
+const fmtTime = d => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ }).toLowerCase().replace(/\s+/g, " ");
+// A short time for the shift bar: "8 pm", "midnight", "7:30 pm".
+const shortTime = d => { const t = fmtTime(d); return t === "12:00 am" ? "midnight" : t === "12:00 pm" ? "noon" : t.replace(":00", ""); };
+const epoch = s => { const t = Date.parse(s); return Number.isFinite(t) ? Math.floor(t / 1000) : 0; };
+
+function script(S) {
+  const arr = x => Array.isArray(x) ? x : [];
+  const m0 = S.main && typeof S.main === "object" ? S.main : {};
+  TZ = typeof m0.tz === "string" && m0.tz.length <= 64 && zoneOK(m0.tz) ? m0.tz : undefined;
+  REPOS = reposOf(m0);
+  const tq = s => '"' + String(s == null ? "" : s).replace(/[  ]/g, " ").replace(/[\\\[\]$"{}]/g, m => "\\" + m) + '"';
+  const tl = a => "[list " + a.join(" ") + "]";
+  const strip = s => String(s == null ? "" : s).replace(/<(?!\/?code>)[^>]*>/g, "");
+  const fmtDay = d => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TZ });
+  const hour = d => d.toLocaleTimeString("en-US", { hour: "numeric", hour12: true, timeZone: TZ }).toLowerCase();
+  const m = S.main || {}; const up = new Date(m.updated || Date.now());
+  const river = [...S.river].sort((a, b) => (a.t < b.t ? 1 : -1)).map(e => { const d = new Date(e.t); return "[dict create time " + tq(fmtTime(d)) + " day " + tq(fmtDay(d)) + " hour " + tq(hour(d)) + " kind " + tq(e.k) + " refs " + tl(arr(e.r).map(x => tq(x))) + " head " + tq(strip(e.h)) + " body " + tl(arr(e.b).map(p => tq(strip(p)))) + "]"; });
+  const order = { now: 0, next: 1, week: 2, later: 3, done: 4 };
+  const plan = [...S.plan].sort((a, b) => (order[a.s] - order[b.s]) || ((a.o || 0) - (b.o || 0))).map(p => "[dict create th " + tq(p.th) + " s " + tq(p.s) + " d " + tq(p.d) + " who " + tq(p.who) + " t " + tq(strip(p.t)) + "]");
+  const qs = [...S.questions].sort((a, b) => (a.at < b.at ? 1 : -1)).map(q => "[dict create id " + tq(q.id) + " from " + tq(q.from) + " time " + tq(fmtTime(new Date(q.at))) + " text " + tq(strip(q.text)) + " options " + tl(arr(q.options).map(o => tq(o))) + " answer " + tq(q.answer || "") + "]");
+  const inbox = [...S.inbox].sort((a, b) => (a.at < b.at ? 1 : -1)).map(x => "[dict create time " + tq(fmtTime(new Date(x.at))) + " from " + tq(x.from || "you") + " text " + tq(x.text) + " reply " + tq(x.reply || "") + "]");
+  // The floor: the one document state/floor. A missing document gives an empty floor.
+  const f = S.floor && typeof S.floor === "object" ? S.floor : {};
+  const lamps = f.lamps && typeof f.lamps === "object" ? f.lamps : {};
+  const sh = f.shift && typeof f.shift === "object" ? f.shift : {};
+  const we = epoch(sh.work_end), qe = epoch(sh.qa_end), now = new Date();
+  const prs = (Array.isArray(f.prs) ? f.prs : []).filter(p => p && typeof p === "object").map(p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " who " + tq(p.who) + " stage " + tq(p.stage) + " t " + tq(strip(p.t)) + " since_s " + epoch(p.since) + " note " + tq(strip(p.note)) + "]");
+  const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
+  const issues = (Array.isArray(f.issues) ? f.issues : []).filter(p => p && typeof p === "object").map(p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " t " + tq(strip(p.t)) + "]");
+  const notes = obj(f.lamp_notes), ms = obj(f.milestones);
+  const msl = [...REPOS.keys()].filter(r => Number.isInteger(ms[r]) && ms[r] > 0 && ms[r] < 1e6).map(r => r + " " + ms[r]).join(" ");
+  // The talk of the sessions: messages and files, newest first.
+  const talk = (Array.isArray(f.talk) ? f.talk : []).filter(x => x && typeof x === "object").slice(0, 20).map(x => "[dict create from " + tq(x.from) + " to " + tq(x.to) + " text " + tq(strip(x.text)) + " at_et " + tq(x.at ? fmtTime(new Date(x.at)) : "") + " kind " + tq(x.kind === "file" ? "file" : "msg") + "]");
+  const floor = "[dict create prs " + tl(prs) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " release " + tq(f.release) +
+    " shift [dict create work_end " + tq(sh.work_end) + " qa_end " + tq(sh.qa_end) + " work_end_s " + we + " qa_end_s " + qe + " work_end_et " + tq(we ? shortTime(new Date(we * 1000)) : "") + " qa_end_et " + tq(qe ? shortTime(new Date(qe * 1000)) : "") + "]" +
+    " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
+  const queue = "[dict create " + Object.entries(obj(m.queue)).map(([who, items]) => tq(who) + " " + tl(arr(items).filter(it => it && typeof it === "object").map(it => tl([tq(it.s), tq(strip(it.t))])))).join(" ") + "]";
+  const seats = obj(m.seats), seat = ["L", "M", "W"].filter(k => plainText(seats[k], 24)).map(k => k + " " + tq(plainText(seats[k], 24))).join(" ");
+  const title = plainText(m.title, 60);
+  document.title = title || "The Backroom";
+  const generic = "set ::REPOS " + tl([...REPOS.keys()].map(tq)) + "\nset ::TITLE " + tq(title) + "\nset ::TZLABEL " + tq(tzName(up)) + "\nset ::SEATS [dict create " + seat + "]\nset ::READONLY " + (db ? 0 : 1) + "\n";
+  return generic + "set ::UPDATED " + tq((fmtDay(up) + ", " + fmtTime(up) + " " + tzName(up)).trim()) + "\nset ::NOW [dict create test " + tl(arr(m.test).map(x => tq(strip(x)))) + "]\nset ::QUEUE " + queue + "\nset ::THEMES " + tl(arr(m.themes).map(x => tq(x))) + "\nset ::PLAN " + tl(plan) + "\nset ::RIVER " + tl(river) + "\nset ::QUESTIONS " + tl(qs) + "\nset ::INBOX " + tl(inbox) + "\nset ::FLOOR " + floor + "\n";
+}
+
+const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
+let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
+
+// The sound of the floor: effects made at run time with Web Audio, from
+// oscillators, noise, and envelopes, as in a small game. The app
+// names an effect from the fixed list FX; no sound data comes from the store.
+// Each voice: a wave, a start and end frequency, a length, a peak gain, an
+// attack, a delay, and for noise a filter frequency.
+const FX = {
+  stamp: [{ wave: "sine", f0: 150, f1: 55, len: 0.18, gain: 0.16 }, { wave: "noise", filter: 520, len: 0.07, gain: 0.05 }],
+  belt: [{ wave: "noise", filter: 1800, len: 0.035, gain: 0.025 }, { wave: "triangle", f0: 660, f1: 640, len: 0.04, gain: 0.025, at: 0.01 }],
+  msg: [{ wave: "triangle", f0: 988, f1: 988, len: 0.11, gain: 0.05 }, { wave: "triangle", f0: 1319, f1: 1319, len: 0.24, gain: 0.05, at: 0.08 }],
+  file: [{ wave: "noise", filter: 2600, len: 0.24, gain: 0.035, attack: 0.06 }, { wave: "triangle", f0: 523, f1: 784, len: 0.18, gain: 0.02, at: 0.04 }],
+  ship: [0, 0.07, 0.14].map((at, i) => ({ wave: "triangle", f0: [523, 659, 784][i], f1: [523, 659, 784][i], len: i === 2 ? 0.3 : 0.1, gain: 0.05, at })),
+  reject: [{ wave: "triangle", f0: 196, f1: 165, len: 0.3, gain: 0.05 }, { wave: "sine", f0: 98, f1: 92, len: 0.32, gain: 0.04 }],
+  truck: [{ wave: "noise", filter: 320, len: 0.45, gain: 0.06, attack: 0.06 }, { wave: "sine", f0: 72, f1: 55, len: 0.42, gain: 0.08 }, { wave: "noise", filter: 1400, len: 0.08, gain: 0.03, at: 0.36 }],
+  letter: [{ wave: "sine", f0: 1568, f1: 1568, len: 0.4, gain: 0.05 }, { wave: "sine", f0: 2093, f1: 2093, len: 0.34, gain: 0.03, at: 0.06 }],
+};
+const sound = {
+  ctx: null, on: false, times: [],
+  // The context, made only after a click of the person (the speaker of the floor).
+  start(ctx) {
+    if (this.ctx) return this.ctx;
+    const c = this.ctx = ctx || new AudioContext();
+    // A compressor as a limiter: several effects at once never clip.
+    this.out = c.createDynamicsCompressor();
+    this.out.threshold.value = -10; this.out.ratio.value = 12; this.out.attack.value = 0.003; this.out.release.value = 0.15;
+    // The effects are quiet by design; the bus brings them to a level a person hears, and the limiter after it stops a clip.
+    this.bus = c.createGain(); this.bus.gain.value = 3.6;
+    this.bus.connect(this.out); this.out.connect(c.destination);
+    const n = c.sampleRate; this.noise = c.createBuffer(1, n, n);
+    const d = this.noise.getChannelData(0); let s = 7;
+    for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) >>> 0; d[i] = (s / 2 ** 31) - 1; }
+    return c;
+  },
+  voice(v, t) {
+    const c = this.ctx, g = c.createGain(), attack = v.attack ?? 0.004;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(v.gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(attack + 0.01, v.len));
+    g.connect(this.bus);
+    let src;
+    if (v.wave === "noise") {
+      src = c.createBufferSource(); src.buffer = this.noise; src.loop = true;
+      const fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = v.filter ?? 2000;
+      src.connect(fl); fl.connect(g);
+    } else {
+      src = c.createOscillator(); src.type = v.wave;
+      src.frequency.setValueAtTime(v.f0, t);
+      if (v.f1 !== v.f0) src.frequency.exponentialRampToValueAtTime(Math.max(20, v.f1), t + v.len);
+      src.connect(g);
+    }
+    src.start(t); src.stop(t + v.len + 0.05);
+  },
+  // At most four effects in a second: the page drops the others.
+  play(name) {
+    if (!this.on || !Object.hasOwn(FX, name)) return false;
+    const now = performance.now();
+    this.times = this.times.filter(x => now - x < 1000);
+    if (this.times.length >= 4) return false;
+    this.times.push(now);
+    // TEST-HOOK
+    if (!this.ctx || this.ctx.state !== "running") return false;
+    const t = this.ctx.currentTime + 0.005;
+    for (const v of FX[name]) this.voice(v, t + (v.at ?? 0));
+    return true;
+  },
+  set(on) {
+    this.on = !!on;
+    try { localStorage.setItem("backroom-floor-sound", this.on ? "1" : "0"); } catch (_) {}
+    if (this.on) {
+      // A chime when the sound comes on, after the context runs, so the person hears that it works.
+      try { this.start(); Promise.resolve(this.ctx.resume()).then(() => { this.times = []; this.play("msg"); }).catch(e => console.warn("sound", e)); } catch (e) { console.warn("sound", e); }
+    }
+  },
+};
+let soundSaved = false;
+try { soundSaved = localStorage.getItem("backroom-floor-sound") === "1"; } catch (_) {}
+sound.on = soundSaved;
+// With the sound on from an earlier visit, the first click of the person starts the context.
+addEventListener("pointerdown", () => { if (sound.on) { try { sound.start(); sound.ctx.resume(); } catch (_) {} } }, { capture: true });
+
+// The addresses that the floor can open: a pull request, an issue, or a
+// milestone of one of the repos of main.repos. The app sends only the parts.
+// BACKROOM-GENERIC: the address comes only from the checked parts of REPOS.
+function floorURL(req) {
+  const kinds = { pr: "pull", issue: "issues", milestone: "milestone" };
+  const n = Number(req.n);
+  if (!Object.hasOwn(kinds, req.kind) || typeof req.repo !== "string" || !REPOS.has(req.repo) || !Number.isInteger(n) || n <= 0 || n >= 1000000 || String(req.n) !== String(n)) return "";
+  const [owner, name] = REPOS.get(req.repo);
+  return "https://github.com/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/" + kinds[req.kind] + "/" + n;
+}
+function openURL(url) {
+  let w = null;
+  try { w = window.open(url, "_blank", "noopener,noreferrer"); } catch (_) {}
+  if (w) return;
+  // A blocked window: a link that the page clicks, and last the address as text.
+  try {
+    const a = document.createElement("a");
+    a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (_) {
+    try { app.eval("set ::finfo {" + url + "}; finfoshow"); } catch (_) {}
+  }
+}
+
+// A line of the app that starts with "@@" is a request to the page.
+function onLog(text) {
+  for (const line of String(text).split("\n")) {
+    if (!line.startsWith("@@")) { if (line.trim()) console.log(line); continue; }
+    let req; try { req = JSON.parse(line.slice(2)); } catch (_) { continue; }
+    if (req.op === "sfx") { sound.play(String(req.name)); continue; }
+    if (req.op === "sound") { sound.set(req.on === "1"); continue; }
+    if (req.op === "open") { const url = floorURL(req); if (url) openURL(url); continue; }
+    if (!db) continue;
+    const at = new Date().toISOString();
+    if (req.op === "answer" && /^[A-Za-z0-9_-]{1,80}$/.test(req.id || "")) db.doc("questions/" + req.id).update({ answer: String(req.text).slice(0, 2000), answeredAt: at }).catch(e => console.warn("answer not saved", e));
+    else if (req.op === "say") db.collection("inbox").add({ text: String(req.text).slice(0, 4000), at, from: "owner", reply: "" }).catch(e => console.warn("message not saved", e));
+  }
+}
+
+async function apply() {
+  if (!S.main || tcl == null) return;
+  const data = script(S);
+  if (!app) {
+    if (starting) { again = true; return; }
+    starting = true;
+    try {
+      const { mount } = await import("./ztk.js");
+      app = await mount(stage, { script: "set ::DARK " + (dark() ? 1 : 0) + "\nset ::fsound " + (sound.on ? 1 : 0) + "\n" + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
+      note.hidden = true;
+      fit();
+      addEventListener("resize", fit);
+      // The shift bar of the floor shows the time: the page gives it each minute.
+      setInterval(() => { try { app.eval("floornow " + Math.floor(Date.now() / 1000) + " {" + fmtTime(new Date()).replace(/[^0-9a-z: ]/g, "") + "}"); } catch (_) {} }, 60000);
+    } catch (e) { say("The app did not start: " + (e && e.message ? e.message : e)); }
+    starting = false;
+    if (again) { again = false; later(); }
+    return;
+  }
+  try { app.eval(data + "refresh\n"); } catch (e) { console.warn("refresh failed", e); }
+  fit();
+}
+// The window of the app takes the size of the page. A script can change the
+// size that its content asks for, so the page sets the size again after it.
+function fit() {
+  if (!app) return;
+  const r = stage.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0)) return;
+  const w = Math.round(r.width), h = Math.round(r.height);
+  // The same size two times does nothing, so the page sets another size first.
+  app.resize(w, h - 1);
+  app.resize(w, h);
+  try { app.eval("wm geometry . " + w + "x" + h + "; after 150 {plandraw; donedraw; redraw; floordraw}"); } catch (_) {}
+}
+const later = () => { clearTimeout(timer); timer = setTimeout(apply, 80); };
+
+fetch("river.tcl").then(r => { if (!r.ok) throw new Error("river.tcl " + r.status); return r.text(); }).then(t => { tcl = t; later(); }).catch(e => say("The app did not load: " + e.message));
+
+const wait = setTimeout(() => { if (!S.main) say(db ? "No data arrived. Open this page signed in to claude.ai." : "No data arrived. This page reads the file data.json next to it."); }, 10000);
+const fail = e => console.warn("store", e);
+db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+if (db) {
+  db.doc("state/main").onSnapshot(s => { S.main = s.exists ? s.data() : null; if (S.main) clearTimeout(wait); later(); }, fail);
+  // The plan is one document with a list of items.
+  db.doc("state/plan").onSnapshot(s => { S.plan = s.exists ? (s.data().items || []) : []; later(); }, fail);
+  // The floor is one document: crates, dock, lamps, release, and shift.
+  db.doc("state/floor").onSnapshot(s => { S.floor = s.exists ? s.data() : null; later(); }, fail);
+  // A river document is one entry, or a block of older entries in `entries`.
+  db.collection("river").onSnapshot(q => { S.river = q.docs.flatMap(d => { const x = d.data(); return Array.isArray(x.entries) ? x.entries : [x]; }); later(); }, fail);
+  for (const name of ["questions", "inbox"]) {
+    db.collection(name).onSnapshot(q => { S[name] = q.docs.map(d => ({ id: d.id, ...d.data() })); later(); }, fail);
+  }
+} else {
+  // BACKROOM-GENERIC: outside the Claude viewer, the page reads data.json next
+  // to it, and reads it again every 10 seconds, so a person or a script can
+  // change the file. A failed read keeps the last good data. The file holds
+  // the shapes of the store in one object: main, plan, floor, river,
+  // questions, inbox. This copy of the page is read-only (::READONLY).
+  const list = x => (Array.isArray(x) ? x : []).filter(e => e && typeof e === "object" && !Array.isArray(e));
+  let last = "";
+  const poll = async () => {
+    try {
+      const r = await fetch("data.json?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) throw new Error("data.json " + r.status);
+      const text = await r.text();
+      if (text === last) return;
+      const d = JSON.parse(text);
+      if (!d || typeof d !== "object" || !d.main || typeof d.main !== "object" || Array.isArray(d.main)) throw new Error("data.json has no object main");
+      last = text;
+      S.main = d.main;
+      S.floor = d.floor && typeof d.floor === "object" && !Array.isArray(d.floor) ? d.floor : null;
+      S.plan = list(Array.isArray(d.plan) ? d.plan : d.plan && d.plan.items);
+      S.river = list(d.river).flatMap(x => Array.isArray(x.entries) ? list(x.entries) : [x]);
+      S.questions = list(d.questions);
+      S.inbox = list(d.inbox);
+      clearTimeout(wait);
+      later();
+    } catch (e) { console.debug("data.json not read", e && e.message); }
+  };
+  await poll();
+  setInterval(poll, 10000);
+}
+</script>

@@ -1,0 +1,132 @@
+# The Backroom: static build
+
+The Backroom is a status page for a small team of AI coding sessions and the person who directs them. It shows the plan, a factory floor of the open pull requests, the questions for the person, the work that is done, a river of events, the queue of each session, and a table of the pull requests.
+
+## Run it
+
+Serve this folder from any static host. For a local test:
+
+```sh
+cd site
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Then open <http://127.0.0.1:8000/>.
+
+The page needs no build step. It loads only the files of this folder. It sends no analytics and loads no outside font.
+
+| File | What it is |
+|---|---|
+| `index.html` | The page. It reads the data and gives it to the app. |
+| `river.tcl` | The app: a Tcl/Tk script. |
+| `ztk.js`, `webgpu.js`, `ztk.wasm` | The Tk runtime for the browser (WebAssembly, BSD-2-Clause). |
+| `data.json` | The data. Change this file to change the page. |
+
+## Where the data comes from
+
+1. In a Claude artifact with a data store, the page reads the store (`state/main`, `state/plan`, `state/floor`, and the collections `river`, `questions`, `inbox`). The answers and the messages of the person go back to the store.
+2. In all other places, the page reads `data.json` next to it. It reads the file again every 10 seconds, so a script can write a new file and the page follows. A failed read keeps the last good data and shows no error.
+
+Without the store, the page is read-only. The Questions tab shows each question and its options, with the note "Answers work in the Claude artifact." It has no answer buttons and no message box. A copy on a static host has no place to save an answer, so the page does not pretend to save one.
+
+To update the file safely, write a new file and rename it over the old one:
+
+```sh
+python3 make-data.py > data.json.new && mv data.json.new data.json
+```
+
+## The shape of data.json
+
+One object with six keys. Each key is optional except `main`.
+
+```json
+{ "main": {}, "plan": [], "floor": {}, "river": [], "questions": [], "inbox": [] }
+```
+
+Times are ISO 8601 in UTC, such as `"2026-12-01T19:40:00Z"`. Text is plain. The page removes HTML tags, except `<code>`.
+
+### main
+
+```json
+{
+  "updated": "2026-12-01T19:40:00Z",
+  "title": "The Backroom",
+  "tz": "Europe/Berlin",
+  "repos": { "lumen": "example-org/lumen", "lumen-web": "example-org/lumen-web" },
+  "seats": { "L": "Linux", "M": "macOS", "W": "Windows" },
+  "test": ["Three PRs in one gate: lumen 41, lumen 43, lumen-web 17"],
+  "queue": { "Linux, coordinator": [{ "s": "now", "t": "Gate of three PRs" }, { "s": "next", "t": "v0.4.0" }] },
+  "themes": ["Releases", "Library", "CLI"]
+}
+```
+
+- `updated`: the time of the last change. The heading shows it.
+- `title`: the heading text. Plain text, 60 characters at most. The default is "The Backroom".
+- `tz`: an IANA time zone for each time on the page. The default is the zone of the browser.
+- `repos`: a short name, as the data uses it, to `owner/name` on GitHub. The floor opens a pull request, an issue, or a milestone only of a repo in this map. A short name has 1 to 40 characters of `a-z 0-9 _ -`. An owner and a name have 1 to 100 characters of `A-Z a-z 0-9 _ . -` and do not start with a dot. The page ignores each other entry, and uses 12 entries at most. The first repo gives the blue crates, the second the wood crates, the third and the fourth green and violet, and the others steel.
+- `seats`: the label of each of the three seats of the floor. `L` is the coordinator. `M` and `W` are two workers. A label has 24 characters at most. A session of `queue` belongs to a seat when its name starts with the label.
+- `test`: the lines of "in test now".
+- `queue`: the name of each session to its list of items. `s` is `now` or `next`.
+- `themes`: the rows of the Plan tab, in order.
+
+### plan
+
+```json
+[{ "th": "CLI", "s": "now", "who": "W", "t": "Paths longer than 260 characters", "d": "", "o": 1 }]
+```
+
+`th` is a theme of `main.themes`. `s` is `now`, `next`, `week`, `later`, or `done`. `who` is a seat (`L`, `M`, `W`). `d` is the day text of a done item, such as "Tuesday, December 1". `o` sets the order in a cell. The store keeps the same list as `{ "items": [...] }` in `state/plan`; the file accepts both forms.
+
+### floor
+
+```json
+{
+  "prs": [{ "repo": "lumen", "n": 44, "who": "M", "stage": "bench", "t": "Font fallback", "since": "2026-12-01T18:55:00Z", "note": "" }],
+  "issues": [{ "repo": "lumen", "n": 46, "t": "The CLI prints a stack trace for an empty file" }],
+  "dock": 3,
+  "lamps": { "gate": "amber", "ci": "green" },
+  "lamp_notes": { "gate": "the gate runs on three PRs", "ci": "" },
+  "milestones": { "lumen": 3 },
+  "release": "v0.4.0",
+  "shift": { "work_end": "2026-12-01T21:00:00Z", "qa_end": "2026-12-01T23:00:00Z" },
+  "talk": [{ "from": "W", "to": "L", "text": "lumen 45 pushed", "at": "2026-12-01T19:12:00Z", "kind": "msg" }]
+}
+```
+
+- `prs`: one crate for each open pull request. `stage` is `bench` (in work at the seat `who`), `gate` (in the test tree), `ci` (merged, CI of main runs), `shipped` (in the release), or `back` (sent back to its seat).
+- `issues`: the boxes at the dock: the issues of the milestone of today. `dock` is their count.
+- `lamps`: `green`, `amber`, `red`, or empty, for the gate and for CI. `lamp_notes` replaces the words of a lamp.
+- `milestones`: a repo to the number of its milestone of today. A click on the dock opens it.
+- `release`: the name of the next release.
+- `shift`: the end of the work hours and the end of the QA pass.
+- `talk`: the messages (`kind` `msg`) and files (`kind` `file`) between seats, newest first. `to` is a seat or `all`.
+
+### river
+
+```json
+[{ "t": "2026-12-01T19:30:00Z", "k": "problem", "r": ["lumen-web 15"], "h": "The share link PR goes back", "b": ["One test fails in the gate."] }]
+```
+
+`k` is `merged`, `problem`, `fixed`, `decision`, `design` (in work), or `you` (for the person). `r` holds references as `"repo number"`. `h` is the head line, and `b` the paragraphs. An item can also be a block of older entries: `{ "entries": [...] }`.
+
+### questions
+
+```json
+[{ "id": "q-demo-theme", "from": "macOS session", "at": "2026-12-01T19:00:00Z", "text": "May it merge?", "options": ["Merge it", "I want changes"], "answer": "" }]
+```
+
+`id` has 1 to 80 characters of `A-Z a-z 0-9 _ -`. An empty `answer` makes the question open.
+
+### inbox
+
+```json
+[{ "at": "2026-12-01T13:50:00Z", "from": "owner", "text": "Keep the web demo out of tonight's release.", "reply": "Done." }]
+```
+
+The messages of the person to the coordinator, with the reply of the coordinator.
+
+## Safety
+
+- The page builds each address from checked parts only. A `repos` entry that fails a check opens nothing.
+- The app never runs text of the data. Each text is shown as text.
+- The page talks to no host other than its own.

@@ -7,7 +7,7 @@
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export nowText age helpers clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
+    namespace export grip approach keepClear nowText age helpers clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -436,4 +436,31 @@ proc floor::model::runText {gate now} {
         lappend parts [expr {$s >= 3600 ? "[expr {$s / 3600}] h [expr {($s % 3600) / 60}] min" : "[expr {$s / 60}] min"}]
     }
     join $parts "  "
+}
+
+# ---- the walk of a worker who carries a crate. The hands of the carry
+# pose are 9 units in front of the feet, so a worker who holds a crate
+# with its center at cx stands at cx - d * 9u, and faces d.
+
+# The place and the facing of a worker at x0 who takes a crate with its
+# center at cx: it faces the crate, so it does not turn on the way.
+proc floor::model::grip {cx x0 u} {
+    set d [expr {$cx >= $x0 ? 1 : -1}]
+    list [expr {$cx - $d * 9 * $u}] $d
+}
+
+# The walk to the place of the grip: part p (0 to 1) of the way from x0.
+proc floor::model::approach {x0 lock p} {
+    expr {$x0 + ($lock - $x0) * min(1.0, max(0.0, double($p)))}
+}
+
+# The end of a walk from x to target that keeps gap from each other
+# worker (at the x of others): the walk stops before it reaches one. A
+# worker never walks through another one.
+proc floor::model::keepClear {x target others gap} {
+    foreach o $others {
+        if {$o >= $x && $target > $o - $gap} { set target [expr {max($x, $o - $gap)}] }
+        if {$o < $x && $target < $o + $gap} { set target [expr {min($x, $o + $gap)}] }
+    }
+    return $target
 }

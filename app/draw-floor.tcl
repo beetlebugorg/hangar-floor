@@ -29,6 +29,7 @@ proc floorpaint {c} {
     foreach w {W M L} { if {[fstatus $w] ne "off"} { incr n } }
     set ::fcalm [expr {$n <= 1}]
     array unset ::fcarry
+    array unset ::fcarry0
     array unset ::fhoming
     array unset ::fbenchx
     catch {unset ::fpress}
@@ -297,6 +298,7 @@ proc floorpaint {c} {
     # The helpers stand in front of the next station.
     $c raise helper
     fburnbig draw
+    fsnaptext $c
     $c configure -scrollregion [list 0 0 $W $H]
     floorgo
 }
@@ -309,3 +311,17 @@ bind $FC <Escape> { if {$::fpfocus >= 0} { set ::fpfocus -1; fsoundbtnre } }
 bind $FC <ButtonPress-1> { set ::fdrag [list %y 0] }
 bind $FC <B1-Motion> { floordrag %y }
 bind $FC <ButtonRelease-1> { unset -nocomplain ::fdrag }
+
+# Each text of the scene on whole pixels: a text at a half pixel is soft,
+# and two texts of one row at 10.4 and 10.6 do not share a baseline.
+proc fsnaptext {c} {
+    foreach id [$c find all] {
+        if {[$c type $id] ne "text"} continue
+        set xy [$c coords $id]
+        if {[llength $xy] != 2} continue
+        lassign $xy x y
+        set rx [expr {round($x)}]
+        set ry [expr {round($y)}]
+        if {$rx != $x || $ry != $y} { $c coords $id $rx $ry }
+    }
+}

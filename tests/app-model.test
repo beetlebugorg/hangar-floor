@@ -136,3 +136,15 @@ test app-model-41-4 {the helpers of a seat: a text or a ref, at most 3, bad entr
     set f {helpers {L {{t {Build the tool} repo lumen n 47} {t {} repo lumen n x} {t Docs} bad {t a} {t b}}}}
     list [floor::model::helpers $f L] [floor::model::helpers $f W] [floor::model::helpers {helpers {L x}} L]
 } -result {{{t {Build the tool} repo lumen n 47} {t Docs repo {} n {}} {t a repo {} n {}}} {} {}}
+test app-model-carry-1 {the grip: the worker faces the crate and stands with its hands at the center} -body {
+    list [floor::model::grip 100 50 2] [floor::model::grip 100 150 2] [floor::model::grip 100 100 2]
+} -result {{82 1} {118 -1} {82 1}}
+
+test app-model-carry-2 {the walk to the grip has no jump: it starts at x0 and ends at the grip} -body {
+    lmap p {-1 0 0.5 1 2} { floor::model::approach 50 82 $p }
+} -result {50.0 50.0 66.0 82.0 82.0}
+
+test app-model-carry-3 {a walk stops short of another worker, on each side, and never moves toward one that is near} -body {
+    list [floor::model::keepClear 100 300 {250} 40] [floor::model::keepClear 300 100 {150} 40] \
+        [floor::model::keepClear 100 200 {400 20} 40] [floor::model::keepClear 100 300 {120} 40] [floor::model::keepClear 100 60 {} 40]
+} -result {210 190 200 100 60}

@@ -29,6 +29,15 @@ Only the coordinator merges. A change reaches the main branch only after the gat
 
 Hangar Floor is made to own the daily work of a repo. Through the GitHub CLI `gh` and your login, the team makes issues and milestones, opens pull requests, **merges them into the main branch**, and **tags releases**. Read [GitHub access](../skills/hangar-floor/references/github.md) first: it lists each action, the access that `gh` needs, and how to limit it to a narrow token and to protected branches.
 
+## How we use it
+
+The projects ztcl and ztk are run with Hangar Floor. ztcl is a sandboxed Tcl in Zig. ztk is Tk, made again in Zig on ztcl. One coordinator session on Linux and one worker session for each platform (Linux, macOS, and Windows) do the work. Each project writes its work model in its `PROCESS.md`.
+
+| Project | Repository | Work model | Site |
+|---|---|---|---|
+| ztcl | [beetlebugorg/ztcl](https://github.com/beetlebugorg/ztcl) | [PROCESS.md](https://github.com/beetlebugorg/ztcl/blob/main/PROCESS.md) | [beetlebug.org/ztcl](https://beetlebug.org/ztcl/) |
+| ztk | [beetlebugorg/ztk](https://github.com/beetlebugorg/ztk) | [PROCESS.md](https://github.com/beetlebugorg/ztk/blob/main/PROCESS.md) | [beetlebug.org/ztk](https://beetlebug.org/ztk/) |
+
 ## Start
 
 1. Read [GitHub access](../skills/hangar-floor/references/github.md).

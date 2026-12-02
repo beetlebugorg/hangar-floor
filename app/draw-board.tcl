@@ -223,7 +223,7 @@ proc fboardcard {k} {
         issues { lappend L [list "Issues open" FBB] [list "The issues of the milestone of today: [floor::model::issueText [floor::model::numbers $::FLOOR]]." FB] }
         burn {
             set b [fget $::FLOOR burn]
-            set f [floor::burn::forecast $b [fget $::FLOOR now 0]]
+            set f [floor::burn::forecast $b [floor::model::clock $::FLOOR]]
             lappend L [list "Burn-down of the day" FBB] [list [dict get $f text] FB]
             set ss [floor::burn::samples $b]
             if {[llength $ss]} {
@@ -262,7 +262,7 @@ proc fburn {c W} {
     global FI P
     set b [fget $::FLOOR burn]
     if {[catch {dict size $b} n] || $n == 0} { fburnsay ""; return }
-    set f [floor::burn::forecast $b [fget $::FLOOR now 0]]
+    set f [floor::burn::forecast $b [floor::model::clock $::FLOOR]]
     fburnsay [dict get $f text]
     lassign $::fbbox bx0 by0 bx1 by1
     lassign $::fboardy y0 y1
@@ -375,7 +375,7 @@ proc fburnbig {what} {
     if {!$::fburnopen} return
     set b [fget $::FLOOR burn]
     if {[catch {dict size $b} n] || $n == 0} { set ::fburnopen 0; return }
-    set f [floor::burn::forecast $b [fget $::FLOOR now 0]]
+    set f [floor::burn::forecast $b [floor::model::clock $::FLOOR]]
     set st [dict get $f state]
     set bg $FI([dict get {on_pace greenhi at_risk gold cut redhi none steelhi} $st])
     set fc $FI([dict get {on_pace greensh at_risk flame cut redsh none steel} $st])

@@ -45,3 +45,26 @@ test app-burn-6 {the samples: bad entries go, the order is the order of time, an
     set b [dict create start_s 5 qa_end_s 99 samples [list {t 30 open 4 closed 9} {t 10 open 8 closed 1 merged x} "\{bad" {t 20 open -1 closed 0}]]
     list [floor::burn::samples $b] [floor::burn::scale $b]
 } -result {{{t 10 open 8 closed 1 merged 0} {t 30 open 4 closed 9 merged 0}} {t0 5 t1 99 top 13}}
+
+# The forecast in hours: at 14401 s, 6 h remain to the end of work and
+# 8 h to the end of QA.
+test app-burn-7 {hours: the open work times the factor against the time of the seats} -body {
+    set b [dict merge [day {20 18 16 14 12}] {open_min 300 factor 1.5 seats 1}]
+    set f [floor::burn::forecast $b 14401]
+    list [dict get $f state] [dict get $f work_min] [dict get $f end_min] [dict get $f release_min] [dict get $f mark] [dict get $f text] [dict get $f rate]
+} -result {at_risk 450 360 480 ! {At risk: the open work is 7 h 30 min (the estimates × 1.5), and only 6 h remain to 8 pm (8 h to 10 pm).} 2.0}
+
+test app-burn-8 {hours: on pace, at risk, and cut need the seats and the factor} -body {
+    set d [day {20 19}]
+    lmap x {{open_min 300} {open_min 400} {open_min 600 seats 2} {open_min 600 seats 2 factor 2} {open_min 0}} {
+        set f [floor::burn::forecast [dict merge $d $x] 14401]
+        list [dict get $f state] [dict get $f text]
+    }
+} -result {{on_pace {On pace: The open work is 5 h, and 6 h remain to 8 pm.}} {at_risk {At risk: the open work is 6 h 40 min, and only 6 h remain to 8 pm (8 h to 10 pm).}} {on_pace {On pace: The open work is 10 h, and 12 h of 2 sessions remain to 8 pm.}} {cut {Cut needed: the open work is 20 h (the estimates × 2), and only 16 h of 2 sessions remain to 10 pm.}} {on_pace {On pace: no open work has an estimate.}}}
+
+test app-burn-9 {hours: a bad open_min, factor, or seats falls back} -body {
+    set d [day {20 18 16 14 12}]
+    list [dict get [floor::burn::forecast [dict merge $d {open_min x}] 14401] state] \
+        [dict get [floor::burn::forecast [dict merge $d {open_min 300 factor 99 seats 0}] 14401] text] \
+        [floor::burn::hours {open_min 10} 5]
+} -result {on_pace {On pace: The open work is 5 h, and 6 h remain to 8 pm.} {}}

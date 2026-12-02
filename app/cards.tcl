@@ -90,6 +90,13 @@ proc fcardlines {kind key} {
                 set now [fget $f now 0]
                 if {[string is integer -strict $since] && $since > 0 && [string is integer -strict $now] && $now > $since} { lappend L [list "for [fdur [expr {$now - $since}]]" FS] }
                 if {[fget $p note] ne ""} { lappend L [list [plain [fget $p note]] FS] }
+                # The estimate: the time used of the work of now, else the
+                # estimate and the actual time of the PR.
+                set ref [floor::model::workRef $f [fget $p who]]
+                set est {}
+                if {[dict size $ref] && [dict get $ref repo] eq [fget $p repo] && [dict get $ref n] eq [fget $p n]} { set est [floor::model::workEst $f [fget $p who]] }
+                if {![dict size $est]} { set est [floor::model::prEst $p] }
+                if {[dict size $est]} { lappend L [list [dict get $est text] FS] }
             }
             lappend L [list "click to open" hint]
         }
@@ -101,6 +108,8 @@ proc fcardlines {kind key} {
             }
             set now [fnow $key]
             lappend L [list "now: [expr {$now eq "" ? "nothing in work" : $now}]" FB]
+            set est [floor::model::workEst $f $key]
+            if {[dict size $est]} { lappend L [list "time: [dict get $est text]" FS] }
             set nx [fnext $key]
             if {$nx ne ""} { lappend L [list "next: $nx" FS] }
         }

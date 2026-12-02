@@ -7,7 +7,7 @@
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
+    namespace export clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -170,6 +170,69 @@ proc floor::model::workRef {floor who} {
     set r [get [get $floor workref] $who]
     if {[catch {dict size $r}] || ![string is integer -strict [get $r n]] || [get $r repo] eq ""} { return {} }
     dict create repo [get $r repo] n [get $r n]
+}
+
+# The minutes as words: 40 min, 2 h, or 1 h 20 min.
+proc floor::model::mins {m} {
+    set m [expr {max(0, round($m))}]
+    set h [expr {$m / 60}]
+    set r [expr {$m % 60}]
+    if {!$h} { return "$r min" }
+    expr {$r ? "$h h $r min" : "$h h"}
+}
+
+# The clock of the estimates and the forecast: now, or the time of the
+# data (updated_s) when the data is more than one hour old, so that an
+# old floor does not count the hours since its last write.
+proc floor::model::clock {floor} {
+    set now [get $floor now 0]
+    set up [get $floor updated_s 0]
+    if {[string is integer -strict $up] && $up > 0 && [string is integer -strict $now] && $now > $up + 3600} { return $up }
+    return $now
+}
+
+# A good count of minutes: a whole number from 1 to 100000.
+proc floor::model::goodMin {v} {
+    expr {[string is integer -strict $v] && $v > 0 && $v <= 100000}
+}
+
+# The estimate of the work of now of a seat: {} when the data has none,
+# else a dict of est (minutes), used (the minutes since its start, or ""
+# with no start), over (1 when used is more than est), and text ("25 of
+# 40 min", with "▲ over" when over, so that the mark does not depend on
+# color), and short (the same in few letters: "25/40 min", "50/40 min ▲").
+proc floor::model::workEst {floor who} {
+    set w [get [get $floor workest] $who]
+    if {[catch {dict size $w}]} { return {} }
+    set est [get $w est_min]
+    if {![goodMin $est]} { return {} }
+    set st [get $w start_s]
+    set now [clock $floor]
+    set used ""
+    if {[string is integer -strict $st] && $st > 0 && [string is integer -strict $now] && $now >= $st} {
+        set used [expr {($now - $st) / 60}]
+    }
+    set over [expr {$used ne "" && $used > $est}]
+    set text [expr {$used eq "" ? "estimate [mins $est]" : "[mins $used] of [mins $est]"}]
+    if {$over} { append text "  ▲ over" }
+    set short [expr {$used eq "" ? "est [mins $est]" : "$used/$est min"}]
+    if {$over} { append short " ▲" }
+    dict create est $est used $used over $over text $text short $short
+}
+
+# The estimate and the actual time of a crate (a PR of the floor): {}
+# when it has no estimate, else a dict of est, actual (or ""), over, and
+# text ("estimate 40 min, took 1 h 5 min  ▲ over").
+proc floor::model::prEst {p} {
+    set est [get $p est_min]
+    if {![goodMin $est]} { return {} }
+    set act [get $p actual_min]
+    if {![goodMin $act]} { set act "" }
+    set over [expr {$act ne "" && $act > $est}]
+    set text "estimate [mins $est]"
+    if {$act ne ""} { append text ", took [mins $act]" }
+    if {$over} { append text "  ▲ over" }
+    dict create est $est actual $act over $over text $text
 }
 
 # The crates on the bench of a seat, as words: a list of dicts of repo,

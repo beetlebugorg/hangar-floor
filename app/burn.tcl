@@ -20,9 +20,16 @@
 #   - at risk: issues stay open at the end of work, none at the release;
 #   - cut needed: issues stay open at the release;
 #   - none: less than two samples in the window, or no shift.
+#
+# When the data has open_min (the sum of the estimates of the open issues,
+# in minutes), the state comes from hours in place of the count: the open
+# work is open_min times factor (the correction factor of the estimates,
+# default 1), and the time that remains is the time to the end of work
+# (or QA) times seats (the sessions that work, default 1). The dotted
+# line stays the pace of the count.
 
 namespace eval floor::burn {
-    namespace export samples forecast scale
+    namespace export samples forecast scale hours
     variable WINDOW 10800
     variable WORDS {on_pace {ON PACE} at_risk {AT RISK} cut {CUT NEEDED} none {NO FORECAST}}
     # A mark of each state, so that the state does not depend on color.
@@ -54,6 +61,57 @@ proc floor::burn::samples {b} {
 # the dotted line), word, mark, and text (one sentence for a person and a
 # screen reader).
 proc floor::burn::forecast {b now} {
+    set f [countForecast $b $now]
+    set h [hours $b $now]
+    if {![dict size $h]} { return $f }
+    variable WORDS
+    variable MARKS
+    set state [dict get $h state]
+    dict merge $f $h [dict create word [dict get $WORDS $state] mark [dict get $MARKS $state]]
+}
+
+# The forecast in hours at now: {} when the data has no good open_min or
+# no good shift, else a dict of state, work_min (the open work after the
+# factor), end_min and release_min (the minutes of the seats that remain
+# to the end of work and of QA), and text.
+proc floor::burn::hours {b now} {
+    set get floor::model::get
+    set om [$get $b open_min]
+    set we [$get $b work_end_s 0]
+    set qe [$get $b qa_end_s 0]
+    if {![string is integer -strict $om] || $om < 0} { return {} }
+    foreach v [list $we $qe $now] { if {![string is integer -strict $v] || $v <= 0} { return {} } }
+    if {$we > $qe} { return {} }
+    set fa [$get $b factor 1]
+    if {![string is double -strict $fa] || $fa < 0.05 || $fa > 20} { set fa 1 }
+    set seats [$get $b seats 1]
+    if {![string is integer -strict $seats] || $seats < 1 || $seats > 20} { set seats 1 }
+    set work [expr {round($om * $fa)}]
+    set em [expr {max(0, ($we - $now) / 60) * $seats}]
+    set rm [expr {max(0, ($qe - $now) / 60) * $seats}]
+    set of [expr {$fa == 1 ? "" : " (the estimates × [format %g $fa])"}]
+    set who [expr {$seats == 1 ? "" : " of $seats sessions"}]
+    set wet [$get $b work_end_et]
+    set qet [$get $b qa_end_et]
+    set open "the open work is [floor::model::mins $work]$of"
+    if {$work == 0} {
+        set state on_pace
+        set text "On pace: no open work has an estimate."
+    } elseif {$work <= $em} {
+        set state on_pace
+        set text "On pace: [string toupper $open 0 0], and [floor::model::mins $em]$who remain to $wet."
+    } elseif {$work <= $rm} {
+        set state at_risk
+        set text "At risk: $open, and only [floor::model::mins $em]$who remain to $wet ([floor::model::mins $rm] to $qet)."
+    } else {
+        set state cut
+        set text "Cut needed: $open, and only [floor::model::mins $rm]$who remain to $qet."
+    }
+    dict create state $state work_min $work end_min $em release_min $rm text $text
+}
+
+# The forecast from the count of the open issues (see the top).
+proc floor::burn::countForecast {b now} {
     variable WINDOW
     variable WORDS
     variable MARKS

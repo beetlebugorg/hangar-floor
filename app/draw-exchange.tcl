@@ -305,6 +305,14 @@ proc fbubbleof {who kind text {meta ""} {fade 1.0}} {
                 }
             }
         }
+        # The time used of its estimate, with a mark when over.
+        # The name gives way to it, so that the line stays one line: the
+        # color of the frame and the worker below say who speaks.
+        set est [floor::model::workEst $::FLOOR $who]
+        if {[dict size $est]} {
+            set meta [expr {[dict size $ref] ? "[dict get $ref repo] [dict get $ref n]" : [fwho $who]}]
+            append meta "  ·  [dict get $est short]"
+        }
         if {$text ne ""} { set text "now: $text" }
     }
     # A talk bubble may be wider than the station, inside the canvas.

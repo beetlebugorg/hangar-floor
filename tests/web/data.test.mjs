@@ -68,5 +68,12 @@ check("the floor passes burn to the app", floorTcl({}, new Date(), "").includes(
 const wkt = floorTcl({ work: { W: { t: "Long paths", repo: "lumen", n: 45 }, M: "Fonts", L: { t: "x", repo: "lumen", n: -1 } } }, new Date(), "");
 check("work takes a text or an object, and workref names the PR", wkt.includes(' work [dict create W "Long paths" M "Fonts" L "x"] ') && wkt.includes(' workref [dict create W [dict create repo "lumen" n 45] M {} L {}] '), wkt.slice(wkt.indexOf(" work "), wkt.indexOf(" status ")));
 
+const est = floorTcl({ work: { W: { t: "a", est_min: 40, start: "2026-12-02T10:00:00Z" }, M: { t: "b", est_min: 0 }, L: "c" }, prs: [{ repo: "lumen", n: 1, who: "W", stage: "bench", est_min: 40, actual_min: 65 }, { repo: "lumen", n: 2, who: "W", stage: "bench", est_min: "x" }] }, new Date(), "");
+check("workest has the estimate and the start; a bad estimate is none", est.includes(" workest [dict create W [dict create est_min 40 start_s " + Date.parse("2026-12-02T10:00:00Z") / 1000 + "] M {} L {}] "), est.slice(est.indexOf(" workest "), est.indexOf(" status ")));
+check("a PR keeps its estimate and actual time; a bad one is {}", est.includes(" est_min 40 actual_min 65]") && est.includes(" est_min {} actual_min {}]"), est.slice(0, 400));
+const bh = burnTcl({ start: "2026-12-02T08:00:00Z", work_end: "2026-12-02T20:00:00Z", qa_end: "2026-12-02T22:00:00Z", open_min: 540, factor: 1.4, seats: 3 });
+const bx = burnTcl({ start: "2026-12-02T08:00:00Z", work_end: "2026-12-02T20:00:00Z", qa_end: "2026-12-02T22:00:00Z", open_min: -5, factor: 99, seats: 3 });
+check("burn keeps open_min, factor, and seats when they are good", bh.endsWith(" open_min 540 factor 1.4 seats 3]") && !bx.includes("open_min") && !bx.includes("factor"), [bh.slice(-60), bx.slice(-60)]);
+
 console.log(`tests/web/data.test.mjs: ${n} checks, ${fail} failed`);
 process.exit(fail ? 1 : 0);

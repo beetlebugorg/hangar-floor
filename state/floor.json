@@ -15,19 +15,24 @@
   "W": "work"
  },
   "lamps": {
-  "gate": "green",
+  "gate": "amber",
   "ci": "amber"
  },
   "lamp_notes": {
-  "gate": "41 ok on ztcl 1210, 1214, 1215, 1216",
+  "gate": "the gate runs ztcl 1217 and 1220",
   "ci": "the CI of ztcl main runs on four merges"
  },
   "gates": [
   {
    "id": "ztcl",
    "label": "ztcl",
-   "lamp": "",
-   "note": "idle: 41 ok on four PRs; waits for two rebases"
+   "lamp": "amber",
+   "note": "1217 and 1220 in one tree",
+   "since": "2026-12-02T18:00:24Z",
+   "checks": {
+    "done": 0,
+    "total": 41
+   }
   },
   {
    "id": "ztk",
@@ -44,7 +49,7 @@
   }
  ],
   "work": {
-  "L": "The ztk checks of 734",
+  "L": "Gate of ztcl 1217 and 1220; ztk checks of 734",
   "M": "The drag picture (ztk 736)",
   "W": "SQLite in the build (ztcl 1218)"
  },
@@ -62,19 +67,19 @@
    "repo": "ztcl",
    "n": 1217,
    "who": "M",
-   "stage": "back",
-   "note": "a conflict with main: it needs a rebase",
+   "stage": "gate",
    "t": "Markdown reader: character positions by default",
-   "since": "2026-12-02T17:51:03Z"
+   "since": "2026-12-02T18:00:24Z",
+   "gate": "ztcl"
   },
   {
    "repo": "ztcl",
    "n": 1220,
    "who": "W",
-   "stage": "back",
-   "note": "a conflict with main: it needs a rebase",
+   "stage": "gate",
    "t": "The security page says the true state of sqlite",
-   "since": "2026-12-02T17:51:03Z"
+   "since": "2026-12-02T18:00:24Z",
+   "gate": "ztcl"
   },
   {
    "repo": "ztk",
@@ -262,5 +267,5 @@
   "at": "2026-12-02T17:30:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T17:51:34Z"
+  "updated": "2026-12-02T18:00:33Z"
 }

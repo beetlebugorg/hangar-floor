@@ -26,10 +26,12 @@ body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple
 #ghbox button { font: 13px system-ui, sans-serif; margin-right: 6px; }
 #ghbox [data-msg] { color: var(--soft); font-size: 13px; }
 #ghbtn[hidden], #ghbox[hidden] { display: none; }
+#a11y.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 </style>
 <div id="frame"><div id="stage"></div></div>
 <div id="note">Loading.</div>
 <div id="src" role="status"></div>
+<p id="a11y" role="status" class="sr"></p>
 <button id="ghbtn" type="button" hidden aria-expanded="false" aria-controls="ghbox">GitHub token</button>
 <div id="ghbox" hidden role="dialog" aria-label="A GitHub token for a private repository">
 <div data-signin hidden><p>Sign in with GitHub to read <b data-repo2></b>. The page keeps the token of the sign-in in its memory only.</p><button type="button" data-signin-go>Sign in with GitHub</button><button type="button" data-signout>Sign out</button><p data-signin-msg role="status"></p><p>Or give a token:</p></div>

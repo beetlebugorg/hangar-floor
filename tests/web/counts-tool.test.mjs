@@ -19,11 +19,13 @@ const dir = mkdtempSync(join(tmpdir(), "hf-counts-"));
 const log = join(dir, "gh.log");
 writeFileSync(join(dir, "gh"), `#!/bin/sh
 echo "$*" >> "${log}"
-case "$1 $2 $4" in
-  "pr list acme/lumen") printf '41\\t2026-12-02T08:00:00Z\\n40\\t2026-12-02T07:59:59Z\\n39\\t2026-12-02T22:00:00Z\\n' ;;
-  "pr list acme/lumen-web") printf '17\\t2026-12-02T12:00:00Z\\n' ;;
-  "issue list acme/lumen") printf '1\\tCLOSED\\ta\\n2\\tOPEN\\tThe exit "code"\\\\tnow\\n3\\tCLOSED\\tb\\n' ;;
-  "issue list acme/lumen-web") printf '5\\tOPEN\\td\\n' ;;
+case "$1 $2 $4 $6" in
+  "pr list acme/lumen merged") printf '41\\t2026-12-02T08:00:00Z\\n40\\t2026-12-02T07:59:59Z\\n39\\t2026-12-02T22:00:00Z\\n' ;;
+  "pr list acme/lumen-web merged") printf '17\\t2026-12-02T12:00:00Z\\n' ;;
+  "pr list acme/lumen open") printf '2\\n' ;;
+  "pr list acme/lumen-web open") ;;
+  "issue list acme/lumen v0.4.0") printf '1\\tCLOSED\\t2026-12-01T10:00:00Z\\t2026-12-02T09:00:00Z\\ta\\n2\\tOPEN\\t2026-12-01T10:00:00Z\\t\\tThe exit "code"\\\\tnow\\n3\\tCLOSED\\t2026-12-01T10:00:00Z\\t2026-12-02T10:00:00Z\\tb\\n' ;;
+  "issue list acme/lumen-web v0.4.0") printf '5\\tOPEN\\t2026-12-02T09:30:00Z\\t\\td\\n' ;;
   *) echo "unknown: $*" >&2; exit 1 ;;
 esac
 `, { mode: 0o755 });
@@ -43,6 +45,11 @@ try {
   const b = run(...base, "--into", floor);
   const f = JSON.parse(readFileSync(floor, "utf8"));
   check("--into writes the keys and keeps the others", b.code === 0 && f.dock === 2 && f.release === "v0.4.0" && Array.isArray(f.prs) && f.counts.merged === 4, [b, f]);
+  const d = run(...base, "--start", "09:00", "--work-end", "20:00", "--qa-end", "00:00", "--now", "2026-12-02T10:00:00Z");
+  let k = null; try { k = JSON.parse(d.out); } catch (_) {}
+  check("with the shift the tool writes burn: samples from the start of work to now, and the candidates", d.code === 0 && k && k.burn.start === "2026-12-02T08:00:00Z" && k.burn.qa_end === "2026-12-02T23:00:00Z" && k.burn.samples.length === 5 && k.burn.samples[3].open === 3 && JSON.stringify(k.burn.samples[4]) === '{"t":"2026-12-02T10:00:00Z","open":2,"closed":2,"merged":2}' && k.burn.candidates.length === 1 && k.burn.candidates[0].n === 5, d);
+  check("the open PRs give the closed issues", /pr list -R acme\/lumen --state open --limit 200 --json closingIssuesReferences/.test(readFileSync(log, "utf8")), "");
+  check("the burn-down needs all three times", run(...base, "--work-end", "20:00").code === 1, "");
   check("a bad -R is refused", run("-R", "acme/lumen", "--milestone", "x").code === 1, "");
   check("no milestone gives the usage", /usage/.test(run("-R", "lumen=acme/lumen").out), "");
   const c = run("-R", "lumen=acme/other", "--milestone", "x", "--day", "2026-12-02");

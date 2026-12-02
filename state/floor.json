@@ -151,12 +151,12 @@
  ],
   "board": [
   {
-   "label": "BETA.7",
-   "value": "RELEASED"
+   "label": "MERGED TODAY",
+   "value": "26 ZTCL, 30 ZTK, 14 HANGAR FLOOR"
   },
   {
-   "label": "MERGED TODAY",
-   "value": "21 ZTCL, 16 ZTK, 15 OTHER"
+   "label": "ISSUES OF BETA.8",
+   "value": "28 CLOSED, 20 OPEN"
   }
  ],
   "dock": 20,
@@ -262,5 +262,5 @@
   "at": "2026-12-02T18:00:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T19:04:19Z"
+  "updated": "2026-12-02T19:08:47Z"
 }

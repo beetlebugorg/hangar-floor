@@ -170,6 +170,15 @@ export function floorTcl(doc, now, snapLabel, opts = {}) {
     " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
 }
 
+// The floor document of the shared floor: null when it is not an object,
+// and with no key tokens when the page keeps the token numbers off.
+export function shareFloor(f, showTokens) {
+  if (!f || typeof f !== "object" || Array.isArray(f)) return null;
+  if (showTokens) return f;
+  const { tokens, ...rest } = f;
+  return rest;
+}
+
 // The documents of one object in the shape of data.json (main, plan,
 // floor, river, questions, inbox) as the fields of the state S of the
 // full page. A list keeps only its objects; a river document with

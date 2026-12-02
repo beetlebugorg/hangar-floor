@@ -80,7 +80,9 @@ export function ghDocs(files) {
 // The source. opts: fetch (the fetch of the page, or a fake in a test),
 // token (a function that gives a token or ""), onData (gets the object of
 // ghDocs when the data changes), onState (gets one short line of text for
-// the person: "", or why the data is old), now (the time in ms).
+// the person: "", or why the data is old), now (the time in ms), and only
+// (a list of the documents to read, such as ["floor"] for the shared
+// floor; then the branch needs no state/main.json).
 export class GitHubSource {
   constructor(cfg, opts) {
     this.cfg = cfg;
@@ -89,6 +91,7 @@ export class GitHubSource {
     this.onData = opts.onData || (() => {});
     this.onState = opts.onState || (() => {});
     this.now = opts.now || (() => Date.now());
+    this.only = Array.isArray(opts.only) ? opts.only : null;
     this.etag = "";
     this.blobs = new Map();
     this.waitUntil = 0;
@@ -141,7 +144,7 @@ export class GitHubSource {
     for (const e of tree.tree) {
       if (!e || e.type !== "blob" || typeof e.path !== "string" || typeof e.sha !== "string" || !/^[0-9a-f]{40,64}$/.test(e.sha)) continue;
       const place = ghPlace(e.path, this.cfg.folder);
-      if (place) want.push([place, e.sha, e.size, e.path]);
+      if (place && (!this.only || this.only.includes(place.join("/")))) want.push([place, e.sha, e.size, e.path]);
     }
     if (want.length > 500) { this.say("The branch has more than 500 documents; the page reads none."); return false; }
     const files = [];
@@ -160,7 +163,9 @@ export class GitHubSource {
       files.push([place, this.blobs.get(sha)]);
     }
     const d = ghDocs(files);
-    if (!d.main || typeof d.main !== "object" || Array.isArray(d.main)) { this.say("The branch has no state/main.json."); return false; }
+    if (this.only) {
+      if (this.only.every(k => !d[k])) { this.say("The branch has no " + this.only.map(k => "state/" + k + ".json").join(" or ") + "."); return false; }
+    } else if (!d.main || typeof d.main !== "object" || Array.isArray(d.main)) { this.say("The branch has no state/main.json."); return false; }
     // The cache keeps only the blobs of this tree.
     const live = new Set(want.map(w => w[1]));
     for (const k of [...this.blobs.keys()]) if (!live.has(k)) this.blobs.delete(k);

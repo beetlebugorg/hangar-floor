@@ -6,7 +6,7 @@
 // rate limit, and the token only in the header of api.github.com.
 // Run: node tests/web/github.test.mjs
 import { ghConfig, ghPlace, ghDocs, GitHubSource, GH_API } from "../../web/github.mjs";
-import { stateOf } from "../../web/data.mjs";
+import { stateOf, shareFloor } from "../../web/data.mjs";
 
 let fail = 0, n = 0;
 const check = (label, ok, got) => { n++; if (!ok) { fail++; console.log("FAIL " + label + " -> " + JSON.stringify(got)); } };
@@ -94,6 +94,18 @@ let st3 = "";
 await new GitHubSource(ghConfig({ github: { repo: "a/b" } }), { fetch: g3.fetch, onState: t => { st3 = t; } }).poll();
 check("a branch with no state/main.json gives no data", /no state\/main.json/.test(st3), st3);
 check("ghDocs skips a document that is not an object", ghDocs([[["river", "a"], [1]], [["main"], "x"]]).river.length === 0 && ghDocs([[["main"], "x"]]).main === null, "");
+
+// The shared floor reads only state/floor, and needs no state/main.json.
+const g4 = fakeGitHub();
+g4.files = { "state/floor.json": JSON.stringify({ prs: [], tokens: { L: { context: 0.5 } } }), "state/main.json": "{ not read", "river/a.json": "{}" };
+let got4 = null, st4 = "";
+const src4 = new GitHubSource(ghConfig({ github: { repo: "a/b" } }), { fetch: g4.fetch, only: ["floor"], onData: d => { got4 = d; }, onState: t => { st4 = t; } });
+check("only floor: one tree and one blob, and a bad main.json does not matter", await src4.poll() === true && g4.calls.length === 2 && Array.isArray(got4.floor.prs) && got4.main === null && got4.river.length === 0, g4.calls.map(c => c.url));
+const g5 = fakeGitHub();
+g5.files = { "state/main.json": "{}" };
+const src5 = new GitHubSource(ghConfig({ github: { repo: "a/b" } }), { fetch: g5.fetch, only: ["floor"], onState: t => { st4 = t; } });
+check("only floor with no state/floor.json gives no data and says so", await src5.poll() === false && /no state\/floor.json/.test(st4), st4);
+check("the shared floor drops the token numbers with tokens false", JSON.stringify(shareFloor(got4.floor, false)) === '{"prs":[]}' && shareFloor(got4.floor, true).tokens.L.context === 0.5 && shareFloor([], true) === null && shareFloor(null, false) === null, "");
 
 console.log(`tests/web/github.test.mjs: ${n} checks, ${fail} failed`);
 process.exit(fail ? 1 : 0);

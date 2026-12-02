@@ -7,7 +7,7 @@ name     hangar-floor
 version  0.2.0
 tcl      8.6
 main     main.tcl
-files    {lib skills}
+files    {lib skills app}
 allow    {file channels exec clock env socket event}
 tests    tests
 requires {}

@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MIT
+#
+# The files of the app, in the order of the joined river.tcl. The pure
+# modules come first: they need no Tk and have tests. The other files
+# draw with Tk and share the state of the drawing; main.tcl is the last.
+color.tcl
+model.tcl
+sky.tcl
+weather.tcl
+traffic.tcl
+exchange.tcl
+board.tcl
+layout.tcl
+ui.tcl
+frame.tcl
+tabs-side.tcl
+tabs-plan.tcl
+tabs-done.tcl
+tabs-river.tcl
+keys.tcl
+tabs-ask.tcl
+tabs-sessions.tcl
+draw-base.tcl
+draw-sky.tcl
+draw-hall.tcl
+draw-crates.tcl
+draw-workers.tcl
+draw-stations.tcl
+draw-plane.tcl
+draw-traffic.tcl
+draw-ship.tcl
+draw-hud.tcl
+sound.tcl
+draw-particles.tcl
+motion-slide.tcl
+draw-exchange.tcl
+cards.tcl
+open.tcl
+draw-floor.tcl
+motion.tcl
+draw-board.tcl
+refresh.tcl
+main.tcl

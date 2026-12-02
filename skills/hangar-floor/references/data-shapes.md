@@ -92,7 +92,8 @@ The page reads the same shapes from two places:
   "status": { "L": "work", "M": "qa", "W": "off" },
   "work": { "L": "Gate of three PRs", "M": "", "W": "" },
   "weather": { "kind": "clouds", "text": "Partly cloudy", "cloud": 0.5, "temp_f": 41, "wind_mph": 9, "wind_dir": 250, "at": "2026-12-01T19:00:00Z" },
-  "talk": [{ "from": "W", "to": "L", "text": "lumen 45 pushed, tests pass on Windows", "at": "2026-12-01T19:12:00Z", "kind": "msg" }]
+  "talk": [{ "from": "W", "to": "L", "text": "lumen 45 pushed, tests pass on Windows", "at": "2026-12-01T19:12:00Z", "kind": "msg" }],
+  "board": [{ "label": "BUILDS", "value": "3 of 3 green" }]
 }
 ```
 
@@ -111,6 +112,7 @@ The page reads the same shapes from two places:
 | `status` | The state of each seat: `work` (at its bench), `qa` (it runs the QA pass at the end of CI), or `off` (stopped for the day). A missing or other value is `work`. When all seats are off, the floor stops its motion. A seat that is off sends and gets no talk. |
 | `work` | The item in work of each seat, as plain text. The bubble of a seat shows the `now` item of its session in `main.queue`, and this text when the queue has none. |
 | `weather` | The weather that you write. The page calls no weather service. `kind` is `clear`, `clouds`, `rain`, `snow`, `fog`, or `storm`. `text` is the words of the sky card. `cloud` is the cover from 0 to 1. `temp_f` (degrees Fahrenheit), `wind_mph`, and `wind_dir` (degrees, the direction the wind comes from) are numbers; the windsock follows the wind. `at` is the time of the observation. `place` replaces the name of `main.place` on the card. Leave out `weather` for a clear sky with no card text. |
+| `board` | Custom rows for the flip board on the wall: at most 6 entries of `label` (plain text, 14 characters at most) and `value` (text or a number, 30 characters at most). They join the turning line of the board, after the last shipped PR, the weather, and the sun. An entry that is not an object, or has no label and no value, is skipped. |
 | `talk` | The messages between seats, newest first, 20 at most. `from` and `to` are seats; `to` can be `all`. `kind` is `msg` or `file`. `at` is the time. A new entry plays one time as a walk or a message between the seats; an entry the page saw before does not play again. Write one for each message or file that you send to a worker, in a few words. |
 
 ## river/<id>
@@ -165,3 +167,19 @@ proc save {path text} {
 ```
 
 Set `main.updated` to the current UTC time in each write: `clock format [clock seconds] -format %Y-%m-%dT%H:%M:%SZ -timezone :UTC`.
+
+## The flip board
+
+The board on the wall over the windows shows values that the page reads from `state/floor`. It needs no key of its own:
+
+| Row | Value | From |
+|---|---|---|
+| MERGED TODAY | the crates in CI or in the release | `prs[].stage` `ci` and `shipped` |
+| OPEN PRS | the crates at a bench, in the gate, or back | `prs[].stage` |
+| IN THE GATE | the crates in the gate | `prs[].stage` `gate` |
+| CI | GREEN, RUNNING, RED, or IDLE | `lamps.ci` |
+| NEXT RELEASE | the name and the time the plane leaves | `release`, `release_state`, `shift.qa_end` |
+| ISSUES LEFT | the count of open issues of today | `dock` |
+| (the turning line) | the last shipped PR, the weather, sunrise and sunset, and the rows of `board` | `prs`, `weather`, the sky, `board` |
+
+A narrow page shows two rows: the six numbers in turn, and the turning line. A changed value flips its flaps. With reduced motion it just changes.

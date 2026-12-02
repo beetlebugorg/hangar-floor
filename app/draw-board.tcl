@@ -1,0 +1,227 @@
+# SPDX-License-Identifier: MIT
+#
+# The flip board on the wall over the windows: its drawing and the flips
+# of its flaps. The rows are pure (app/board.tcl).
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
+# ---- the flip board: a split-flap display on the wall over the windows.
+# A dark housing holds rows of cream flaps; each flap shows one letter and
+# has a hinge line across its middle. A small lamp starts each value.
+# When a value changes, each changed flap steps through some letters of
+# the drum between its old and its new letter (at most five steps), the
+# flaps start one frame apart from left to right, and each step shows the
+# falling leaf for one frame. The steps run at thirty frames a second only
+# while a flap moves; then the board is still. With reduced motion a value
+# just changes. All the values come from ::FLOOR; each text is plain text.
+array set ::fbshown {}
+set ::fbflip {}
+set ::fbticking 0
+set ::fbt 0
+set ::fbrot 0
+set ::fbstat 0
+set ::fbcells {}
+set ::fbrotreq ""
+set ::fboardy {0 0}
+# The height of the strip of the board: three rows wide, two rows narrow.
+interp alias {} fboardh {} floor::layout::boardHeight
+interp alias {} fbpad {} floor::board::pad
+proc fboard {c W y0 y1} {
+    global FI P
+    set ::fbcells {}
+    set ::fbflip {}
+    set ::fbticking 0
+    set wide [expr {$W >= 760}]
+    set pitch 13
+    set fh 20
+    set rowh 24
+    set pad 12
+    if {$wide} {
+        set rows [list {merged "MERGED TODAY" 3 open "OPEN PRS" 3 gate "IN THE GATE" 3} {ci "CI" 7 release "NEXT RELEASE" 18 issues "ISSUES LEFT" 3} {rot "" 0}]
+    } else {
+        set rows [list {stat "" 0} {rot "" 0}]
+    }
+    set bw 0
+    foreach r $rows {
+        set w 0
+        foreach {k lab n} $r { if {$n} { set w [expr {$w + 10 + ($lab ne "" ? [font measure FS $lab] + 6 : 0) + $n * $pitch + 20}] } }
+        set bw [expr {max($bw, $w - 20)}]
+    }
+    set bw [expr {$wide ? min($W - 24, $bw + 2 * $pad) : $W - 24}]
+    set bx0 [expr {round(($W - $bw) / 2.0)}]
+    set bx1 [expr {$bx0 + $bw}]
+    set bh [expr {[llength $rows] * $rowh + 12}]
+    set by0 [expr {round(($y0 + $y1 - $bh) / 2.0) + 2}]
+    set by1 [expr {$by0 + $bh}]
+    # The wall, a ledge over the windows, two rods, and the housing.
+    fr $c 0 $y0 $W $y1 $P(wall) board
+    fr $c 0 [expr {$y1 - 4}] $W $y1 [fmix $P(pier) $P(shade) 0.4] board
+    foreach x [list [expr {$bx0 + 30}] [expr {$bx1 - 30}]] {
+        fr $c [expr {$x - 1}] $y0 [expr {$x + 1}] $by0 $P(shade) board
+    }
+    set house #1c1724
+    fr $c [expr {$bx0 - 3}] [expr {$by0 - 3}] [expr {$bx1 + 3}] [expr {$by1 + 3}] [fmix $house $P(edge) 0.35] board
+    fr $c $bx0 $by0 $bx1 $by1 $house board
+    fr $c $bx0 $by0 $bx1 [expr {$by0 + 2}] [fmix $house $FI(paper) 0.12] board
+    set nfill [expr {int(($bw - 2 * $pad - 10) / $pitch)}]
+    set y [expr {$by0 + 6}]
+    set flap #efe2c2
+    set ink #2a2030
+    foreach r $rows {
+        set x [expr {$bx0 + $pad}]
+        foreach {k lab n} $r {
+            if {!$n} { set n [expr {min(44, $nfill)}] }
+            set t [list board bd-$k]
+            $c create oval $x [expr {$y + 7}] [expr {$x + 6}] [expr {$y + 13}] -width 0 -fill $FI(lampoff) -tags [concat $t bdl-$k]
+            set x [expr {$x + 10}]
+            if {$lab ne ""} {
+                $c create text $x [expr {$y + 3}] -anchor nw -text $lab -font FS -fill $FI(text) -tags $t
+                set x [expr {$x + [font measure FS $lab] + 6}]
+            }
+            set fx $x
+            for {set i 0} {$i < $n} {incr i} {
+                set a [expr {$fx + $i * $pitch}]
+                $c create rectangle $a $y [expr {$a + $pitch - 1}] [expr {$y + $fh}] -width 0 -fill $flap -tags $t
+                $c create text [expr {$a + ($pitch - 1) / 2.0}] [expr {$y + $fh / 2.0 + 1}] -anchor center -text " " -font FM -fill $ink -tags [concat $t flt-$k-$i]
+                $c create rectangle -20 -20 -19 -19 -width 0 -fill [fmix $flap $ink 0.22] -tags [concat $t fll-$k-$i]
+            }
+            $c create line $fx [expr {$y + $fh / 2}] [expr {$fx + $n * $pitch}] [expr {$y + $fh / 2}] -fill [fmix $flap $ink 0.22] -tags $t
+            lappend ::fbcells [list $k $n $fx $y]
+            $c bind bd-$k <Button-1> [list fboardclick $k]
+            set x [expr {$fx + $n * $pitch + 20}]
+        }
+        incr y $rowh
+    }
+    set ::fbbox [list $bx0 $by0 $bx1 $by1]
+}
+# The values of the board, from ::FLOOR.
+proc fboardvals {} {
+    # The values of the board from the data of now.
+    floor::board::values $::FLOOR [ftitle]
+}
+# A path of letters from one flap letter to the next: at most five steps
+# around the drum, the last one the new letter.
+proc fbpath {a b} {
+    # The letters of a flap from a to b, with a seeded count of steps.
+    floor::board::path $a $b [frand]
+}
+proc fbdraw {k s} {
+    set n [string length $s]
+    for {set i 0} {$i < $n} {incr i} { $::FC itemconfigure flt-$k-$i -text [string index $s $i] }
+}
+# Sets the board to the values of now. With anim, the changed flaps flip.
+proc fboardset {anim} {
+    if {![llength $::fbcells] || ![winfo exists $::FC]} return
+    set v [fboardvals]
+    set rl [dict get $v rotlist]
+    set rot [lindex $rl [expr {$::fbrot % [llength $rl]}]]
+    dict set v rot [lindex $rot 0]
+    set ::fbrotreq [lindex $rot 1]
+    set sl [dict get $v statlist]
+    dict set v stat [lindex $sl [expr {$::fbstat % [llength $sl]}]]
+    set anim [expr {$anim && !$::REDUCED && [floorshown]}]
+    set changed 0
+    set xs 0
+    foreach cell $::fbcells {
+        lassign $cell k n fx fy
+        set val [dict get $v $k]
+        # A long name of a release drops its time, so the name stays whole.
+        if {$k eq "release" && [string length $val] > $n} { set val [dict get $v release_short] }
+        set new [fbpad [string toupper $val] $n]
+        set old [expr {[info exists ::fbshown($k)] ? [fbpad $::fbshown($k) $n] : [string repeat " " $n]}]
+        set ::fbshown($k) $new
+        if {$new eq $old || !$anim} { fbdraw $k $new; continue }
+        fbdraw $k $old
+        for {set i 0} {$i < $n} {incr i} {
+            set a [string index $old $i]
+            set b [string index $new $i]
+            if {$a eq $b} continue
+            lappend ::fbflip [list $k $i [expr {$::fbt + 1 + $i}] [fbpath $a $b] $fx $fy]
+            incr changed
+        }
+        set xs $fx
+    }
+    fbstatus
+    if {$changed} {
+        lassign $::fbbox bx0 by0 bx1 by1
+        # A quiet floor (all off) makes no clack.
+        if {!$::fquiet} { fsfx flap n [expr {min(16, $changed)}] x [fpan [expr {($bx0 + $bx1) / 2.0}]] }
+        fbgo
+    }
+}
+# The lamps of the cells: the color of CI, amber for a busy gate, the
+# state of the release; the others glow a dim gold.
+proc fbstatus {} {
+    global FI
+    set f $::FLOOR
+    foreach cell $::fbcells {
+        set k [lindex $cell 0]
+        set col [fmix $FI(gold) $FI(lampoff) 0.5]
+        switch -- $k {
+            ci { set l [fget [fget $f lamps] ci]; set col [expr {$l eq "green" ? $FI(green) : ($l eq "amber" ? $FI(flame) : ($l eq "red" ? $FI(redhi) : $FI(lampoff)))}] }
+            gate { if {[string trim $::fbshown(gate)] ni {"" 0}} { set col $FI(flame) } }
+            release { set col [expr {[frelstate $f] eq "publishing" ? $FI(flame) : ($::fbshown(release) eq "" ? $FI(lampoff) : $FI(gold))}] }
+        }
+        $::FC itemconfigure bdl-$k -fill $col
+    }
+}
+proc fbgo {} {
+    if {$::fbticking || ![llength $::fbflip]} return
+    set ::fbticking 1
+    after 33 fbtick
+}
+proc fbtick {} {
+    set ::fbticking 0
+    if {![winfo exists $::FC]} return
+    set c $::FC
+    set done [expr {![floorshown]}]
+    incr ::fbt
+    set next {}
+    foreach fl $::fbflip {
+        lassign $fl k i start steps fx fy
+        set e [expr {$::fbt - $start}]
+        set ax [expr {$fx + $i * 13}]
+        if {!$done && $e < 0} { lappend next $fl; continue }
+        set s [expr {$e / 2}]
+        if {$done || $s >= [llength $steps]} {
+            $c itemconfigure flt-$k-$i -text [lindex $steps end]
+            $c coords fll-$k-$i -20 -20 -19 -19
+            continue
+        }
+        if {$e % 2 == 0} {
+            # The leaf falls: the new letter under it, the old top over it.
+            $c itemconfigure flt-$k-$i -text [lindex $steps $s]
+            $c coords fll-$k-$i $ax $fy [expr {$ax + 12}] [expr {$fy + 10}]
+        } else {
+            $c coords fll-$k-$i $ax [expr {$fy + 8}] [expr {$ax + 12}] [expr {$fy + 11}]
+        }
+        lappend next $fl
+    }
+    set ::fbflip $next
+    if {[llength $next]} { set ::fbticking 1; after 33 fbtick }
+}
+proc fboardclick {k} {
+    switch -- $k {
+        merged - open - gate - stat { if {!$::SHARE} { .nb select .nb.p } }
+        release - issues { floormilestone }
+        rot { if {[llength $::fbrotreq] == 3} { fopenreq {*}$::fbrotreq } }
+    }
+}
+proc fboardcard {k} {
+    set L {}
+    set ms [expr {![catch {dict size [fget $::FLOOR milestones]} n] && $n > 0}]
+    switch -- $k {
+        merged { lappend L [list "Merged today" FBB] [list "The pull requests that merged: in CI now, or in the release." FB] }
+        open { lappend L [list "Open pull requests" FBB] [list "On the benches, in the gate, or back at a bench." FB] }
+        gate { lappend L [list "In the gate" FBB] [list "The pull requests in the test tree now. The lamp is amber while the gate holds some." FB] }
+        ci { lappend L [list "CI of main" FBB] [list "GREEN: passed. RUNNING: a run is in work. RED: it failed. IDLE: no run." FB] }
+        release { lappend L [list "Next release" FBB] [list "The name of the release and the time the plane leaves (the end of QA)." FB] }
+        issues { lappend L [list "Issues left" FBB] [list "The open issues of the milestone of today." FB] }
+        stat { lappend L [list "The numbers of the floor" FBB] [list "Merged today, open PRs, in the gate, CI, the next release, and the issues left, one after the other." FB] }
+        rot { lappend L [list "The turning line" FBB] [list "Every eight seconds: the last shipped PR, the weather, the sun, and the rows of the data." FB] }
+    }
+    if {$k in {merged open gate stat} && !$::SHARE} { lappend L [list "click for the list of pull requests" hint] }
+    if {$k in {release issues} && $ms} { lappend L [list "click for the milestone" hint] }
+    if {$k eq "rot" && [llength $::fbrotreq] == 3} { lappend L [list "click to open the pull request" hint] }
+    return $L
+}

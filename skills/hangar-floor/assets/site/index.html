@@ -1,5 +1,6 @@
 <title>Hangar Floor</title>
 <script type="application/json" id="home">{}</script>
+<!-- SPDX-License-Identifier: MIT. The shell of the full page: tools/build-app.tcl puts the title, #home, and the joined modules of web/ into it. -->
 <link rel="icon" href="data:,">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -18,88 +19,19 @@ body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple
 <div id="frame"><div id="stage"></div></div>
 <div id="note">Loading.</div>
 <script type="module">
-// The page holds no content of its own. It reads the data of the artifact's
-// store (or the file data.json), gives it to the ztk app as a Tcl script, and
-// writes the answers and messages of the app back to the store.
+// ---- web/sun.mjs ----
+// SPDX-License-Identifier: MIT
 //
-// The settings of the project come from main of the data. A key that main
-// does not have comes from the element #home of this page, and last from the
-// defaults below. The page checks each one:
-//   main.title  the heading, plain text, at most 60 characters. The default
-//               is the <title> of this page with a store, else "Hangar Floor".
-//   main.repos  a short name of the data -> "owner/name" on GitHub
-//   main.tz     an IANA time zone for each time, such as "Europe/Berlin".
-//               The default is the zone of main.place.
-//   main.place  {name, lat, lon, tz}: the place of the sun and the weather.
-//               The default is Washington, DC, in America/New_York.
-//   main.seats  a label for each seat of the floor: L (the coordinator), M, W
-const PLACE0 = { name: "Washington, DC", lat: 38.9072, lon: -77.0369, tz: "America/New_York" };
-const HOME = (() => { try { const x = JSON.parse(document.getElementById("home").textContent); return x && typeof x === "object" && !Array.isArray(x) ? x : {}; } catch (_) { return {}; } })();
-const HOME_TITLE = document.title;
-const zoneOK = z => { try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch (_) { return false; } };
-const plainText = (x, n) => typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "";
-// The repos: at most 12 entries; a short name of [a-z0-9_-], and an owner and a
-// name of [A-Za-z0-9_.-] with no leading dot. The page ignores each other entry.
-const SHORT = /^[a-z0-9_-]{1,40}$/, PART = /^(?!\.)[A-Za-z0-9_.-]{1,100}$/;
-function reposOf(r) {
-  const out = new Map();
-  if (!r || typeof r !== "object" || Array.isArray(r)) return out;
-  for (const [k, v] of Object.entries(r)) {
-    if (out.size >= 12) break;
-    if (!SHORT.test(k) || typeof v !== "string") continue;
-    const p = v.split("/");
-    if (p.length !== 2 || !PART.test(p[0]) || !PART.test(p[1])) continue;
-    out.set(k, [p[0], p[1]]);
-  }
-  return out;
-}
-// The place needs a number for lat and lon. Its zone, when it has none, is
-// the zone of the browser.
-function placeOf(p) {
-  if (!p || typeof p !== "object" || Array.isArray(p)) return PLACE0;
-  const num = (x, lim) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= lim;
-  if (!num(p.lat, 90) || !num(p.lon, 180)) return PLACE0;
-  const tz = typeof p.tz === "string" && p.tz.length <= 64 && zoneOK(p.tz) ? p.tz : Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return { name: plainText(p.name, 40), lat: p.lat, lon: p.lon, tz };
-}
-let TZ = PLACE0.tz, PLACE = PLACE0, REPOS = new Map();
-// The settings from main (see above). The page calls it before each script.
-function settings(m) {
-  const pick = k => Object.hasOwn(m, k) ? m[k] : HOME[k];
-  REPOS = reposOf(pick("repos"));
-  PLACE = placeOf(pick("place"));
-  const tz = pick("tz");
-  TZ = typeof tz === "string" && tz.length <= 64 && zoneOK(tz) ? tz : PLACE.tz;
-}
-// The short name of the zone at a time: "ET" or "CT" when Intl has a short
-// generic name, else the short name, such as "GMT+1".
-function tzLabel(d) {
-  const part = style => { try { return new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: style }).formatToParts(d).find(p => p.type === "timeZoneName").value; } catch (_) { return ""; } };
-  const g = part("shortGeneric");
-  return (/^[A-Z]{1,4}$/.test(g) ? g : part("short")).replace(/[^A-Za-z0-9+:-]/g, "");
-}
-// The text of the data as a Tcl word: a quoted string, or a list.
-const tq = s => '"' + String(s == null ? "" : s).replace(/[\u202f\u00a0]/g, " ").replace(/[\\\[\]$"{}]/g, m => "\\" + m) + '"';
-const tl = a => "[list " + a.join(" ") + "]";
-const strip = s => String(s == null ? "" : s).replace(/<(?!\/?code>)[^>]*>/g, "");
-const note = document.getElementById("note"), stage = document.getElementById("stage");
-const say = t => { note.textContent = t; note.hidden = false; };
-note.textContent = "Loading " + HOME_TITLE + ".";
-const dark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-
-const fmtTime = d => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ }).toLowerCase().replace(/\s+/g, " ");
-// A short time for the shift bar: "8 pm", "midnight", "7:30 pm".
-const shortTime = d => { const t = fmtTime(d); return t === "12:00 am" ? "midnight" : t === "12:00 pm" ? "noon" : t.replace(":00", ""); };
-const epoch = s => { const t = Date.parse(s); return Number.isFinite(t) ? Math.floor(t / 1000) : 0; };
+// The sun and the moon for the sky of the floor, as pure functions of the
+// time and the place. No dependency; tests/web/sun.test.mjs checks them.
 
 // The sun at a place (lat and lon in degrees), from the low-precision NOAA
-// equations: the
-// Julian century, the mean longitude and anomaly, the equation of center,
+// equations: the Julian century, the mean longitude and anomaly, the equation of center,
 // the declination and the equation of time, then the hour angle, the
 // elevation (with refraction near the horizon), and the azimuth from north
 // through east. Sunrise and sunset are for an elevation of -0.833 degrees on
 // the local solar day of dateMs. A pure function with no dependency.
-function sunAt(dateMs, lat = PLACE.lat, lon = PLACE.lon) {
+function sunAt(dateMs, lat, lon) {
   const R = Math.PI / 180;
   const solar = ms => {
     const jc = (ms / 86400000 + 2440587.5 - 2451545) / 36525;
@@ -146,37 +78,114 @@ function moonPhase(dateMs) {
   const days = dateMs / 86400000 + 2440587.5 - 2451550.1;
   return ((days / 29.530588853) % 1 + 1) % 1;
 }
+// ---- web/data.mjs ----
+// SPDX-License-Identifier: MIT
+//
+// The data of the page as Tcl text for the app, and the checks of the
+// settings. No function here reads the page or the network, so the tests
+// of tests/web/ run them in node.
+//
+// The settings of the project come from main of the data. A key that main
+// does not have comes from the element #home of the page (home), and last
+// from the defaults. Each one is checked:
+//   title  the heading, plain text, at most 60 characters
+//   repos  a short name of the data -> "owner/name" on GitHub
+//   tz     an IANA time zone for each time, such as "Europe/Berlin". The
+//          default is the zone of place.
+//   place  {name, lat, lon, tz}: the place of the sun and the weather. The
+//          default is Washington, DC, in America/New_York.
+//   seats  a label for each seat of the floor: L (the coordinator), M, W
+// The text of the data is always plain text in the app: tq quotes each
+// value as one Tcl word, so no value of the data runs as code.
+
+const PLACE0 = { name: "Washington, DC", lat: 38.9072, lon: -77.0369, tz: "America/New_York" };
+// The settings of now: the zone, the place, and the checked repos.
+const cfg = { TZ: PLACE0.tz, PLACE: PLACE0, REPOS: new Map() };
+
+const zoneOK = z => { try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch (_) { return false; } };
+const plainText = (x, n) => typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "";
+// The repos: at most 12 entries; a short name of [a-z0-9_-], and an owner and a
+// name of [A-Za-z0-9_.-] with no leading dot. Each other entry is ignored.
+const SHORT = /^[a-z0-9_-]{1,40}$/, PART = /^(?!\.)[A-Za-z0-9_.-]{1,100}$/;
+function reposOf(r) {
+  const out = new Map();
+  if (!r || typeof r !== "object" || Array.isArray(r)) return out;
+  for (const [k, v] of Object.entries(r)) {
+    if (out.size >= 12) break;
+    if (!SHORT.test(k) || typeof v !== "string") continue;
+    const p = v.split("/");
+    if (p.length !== 2 || !PART.test(p[0]) || !PART.test(p[1])) continue;
+    out.set(k, [p[0], p[1]]);
+  }
+  return out;
+}
+// The place needs a number for lat and lon. Its zone, when it has none, is
+// the zone of the browser.
+function placeOf(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return PLACE0;
+  const num = (x, lim) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= lim;
+  if (!num(p.lat, 90) || !num(p.lon, 180)) return PLACE0;
+  const tz = typeof p.tz === "string" && p.tz.length <= 64 && zoneOK(p.tz) ? p.tz : Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return { name: plainText(p.name, 40), lat: p.lat, lon: p.lon, tz };
+}
+// The settings from main m, with home for the keys that m does not have.
+function settings(m, home) {
+  const pick = k => Object.hasOwn(m, k) ? m[k] : home[k];
+  cfg.REPOS = reposOf(pick("repos"));
+  cfg.PLACE = placeOf(pick("place"));
+  const tz = pick("tz");
+  cfg.TZ = typeof tz === "string" && tz.length <= 64 && zoneOK(tz) ? tz : cfg.PLACE.tz;
+}
+// The short name of the zone at a time: "ET" or "CT" when Intl has a short
+// generic name, else the short name, such as "GMT+1".
+function tzLabel(d) {
+  const part = style => { try { return new Intl.DateTimeFormat("en-US", { timeZone: cfg.TZ, timeZoneName: style }).formatToParts(d).find(p => p.type === "timeZoneName").value; } catch (_) { return ""; } };
+  const g = part("shortGeneric");
+  return (/^[A-Z]{1,4}$/.test(g) ? g : part("short")).replace(/[^A-Za-z0-9+:-]/g, "");
+}
+// The text of the data as a Tcl word: a quoted string, or a list.
+const tq = s => '"' + String(s == null ? "" : s).replace(/[\u202f\u00a0\u2028\u2029]/g, " ").replace(/[\\\[\]$"{}]/g, m => "\\" + m) + '"';
+const tl = a => "[list " + a.join(" ") + "]";
+const strip = s => String(s == null ? "" : s).replace(/<(?!\/?code>)[^>]*>/g, "");
+const arr0 = x => Array.isArray(x) ? x : [];
+const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
+// Builds the Tcl text of each entry of a list. A bad entry is skipped with
+// a debug line, so one bad document never stops the page.
+const each = (list, fn, what) => arr0(list).flatMap(x => {
+  if (!x || typeof x !== "object" || Array.isArray(x)) { console.debug(what + ": an entry that is not an object is skipped"); return []; }
+  try { return [fn(x)]; } catch (e) { console.debug(what + ": an entry is skipped", e && e.message); return []; }
+});
+const fmtTime = d => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: cfg.TZ }).toLowerCase().replace(/\s+/g, " ");
+// A short time for the shift bar: "8 pm", "midnight", "7:30 pm".
+const shortTime = d => { const t = fmtTime(d); return t === "12:00 am" ? "midnight" : t === "12:00 pm" ? "noon" : t.replace(":00", ""); };
+const fmtDay = d => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: cfg.TZ });
+const epoch = s => { const t = Date.parse(s); return Number.isFinite(t) ? Math.floor(t / 1000) : 0; };
+
 // The sky for Tcl at a time: the sun (elevation, azimuth, rise, noon, set),
 // the moon (its phase; it is drawn every night, so moon_up is 1 at night),
 // and the name of the place.
 function skyTcl(ms) {
-  const s = sunAt(ms), ph = moonPhase(ms);
+  const s = sunAt(ms, cfg.PLACE.lat, cfg.PLACE.lon), ph = moonPhase(ms);
   const lab = t => "{" + fmtTime(new Date(t)).replace(/[^0-9a-z: ]/g, "") + "}";
   const sec = t => Math.floor(t / 1000);
   return "[dict create elev " + s.elev.toFixed(2) + " az " + s.az.toFixed(2) + " rise_s " + sec(s.rise) + " noon_s " + sec(s.noon) + " set_s " + sec(s.set) +
-    " rise_et " + lab(s.rise) + " set_et " + lab(s.set) + " moon_phase " + ph.toFixed(3) + " moon_up " + (s.elev < -6 ? 1 : 0) + " place " + tq(PLACE.name) + "]";
+    " rise_et " + lab(s.rise) + " set_et " + lab(s.set) + " moon_phase " + ph.toFixed(3) + " moon_up " + (s.elev < -6 ? 1 : 0) + " place " + tq(cfg.PLACE.name) + "]";
+}
+// The part of the day for the music: day, dusk, or night, from the sun.
+function partOfDay(ms) {
+  const e = sunAt(ms, cfg.PLACE.lat, cfg.PLACE.lon).elev;
+  return e > 6 ? "day" : e > -8 ? "dusk" : "night";
 }
 
-function script(S) {
-  const arr = x => Array.isArray(x) ? x : [];
-  const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
-  const m = obj(S.main);
-  settings(m);
-  const fmtDay = d => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TZ });
-  const hour = d => d.toLocaleTimeString("en-US", { hour: "numeric", hour12: true, timeZone: TZ }).toLowerCase();
-  const up0 = new Date(m.updated || Date.now()), up = Number.isFinite(up0.getTime()) ? up0 : new Date(Date.now());
-  const river = [...S.river].sort((a, b) => (a.t < b.t ? 1 : -1)).map(e => { const d = new Date(e.t); return "[dict create time " + tq(fmtTime(d)) + " day " + tq(fmtDay(d)) + " hour " + tq(hour(d)) + " kind " + tq(e.k) + " refs " + tl(arr(e.r).map(x => tq(x))) + " head " + tq(strip(e.h)) + " body " + tl(arr(e.b).map(p => tq(strip(p)))) + "]"; });
-  const order = { now: 0, next: 1, week: 2, later: 3, done: 4 };
-  const plan = [...S.plan].sort((a, b) => (order[a.s] - order[b.s]) || ((a.o || 0) - (b.o || 0))).map(p => "[dict create th " + tq(p.th) + " s " + tq(p.s) + " d " + tq(p.d) + " who " + tq(p.who) + " t " + tq(strip(p.t)) + "]");
-  const qs = [...S.questions].sort((a, b) => (a.at < b.at ? 1 : -1)).map(q => "[dict create id " + tq(q.id) + " from " + tq(q.from) + " time " + tq(fmtTime(new Date(q.at))) + " text " + tq(strip(q.text)) + " options " + tl(arr(q.options).map(o => tq(o))) + " answer " + tq(q.answer || "") + "]");
-  const inbox = [...S.inbox].sort((a, b) => (a.at < b.at ? 1 : -1)).map(x => "[dict create time " + tq(fmtTime(new Date(x.at))) + " from " + tq(x.from || "you") + " text " + tq(x.text) + " reply " + tq(x.reply || "") + "]");
-  // The floor: the one document state/floor. A missing document gives an empty floor.
-  const f = S.floor && typeof S.floor === "object" ? S.floor : {};
-  const lamps = f.lamps && typeof f.lamps === "object" ? f.lamps : {};
-  const sh = f.shift && typeof f.shift === "object" ? f.shift : {};
-  const we = epoch(sh.work_end), qe = epoch(sh.qa_end), now = new Date(Date.now());
-  const prs = (Array.isArray(f.prs) ? f.prs : []).filter(p => p && typeof p === "object").map(p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " who " + tq(p.who) + " stage " + tq(p.stage) + " t " + tq(strip(p.t)) + " since_s " + epoch(p.since) + " note " + tq(strip(p.note)) + "]");
-  const issues = (Array.isArray(f.issues) ? f.issues : []).filter(p => p && typeof p === "object").map(p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " t " + tq(strip(p.t)) + "]");
+// The floor (the document state/floor) as a Tcl dict at the time now. A
+// missing document gives an empty floor. snapLabel: the time of a
+// snapshot, or "".
+function floorTcl(doc, now, snapLabel) {
+  const f = obj(doc);
+  const lamps = obj(f.lamps), sh = obj(f.shift);
+  const we = epoch(sh.work_end), qe = epoch(sh.qa_end);
+  const prs = each(f.prs, p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " who " + tq(p.who) + " stage " + tq(p.stage) + " t " + tq(strip(p.t)) + " since_s " + epoch(p.since) + " note " + tq(strip(p.note)) + "]", "a PR of the floor");
+  const issues = each(f.issues, p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " t " + tq(strip(p.t)) + "]", "an issue of the floor");
   const notes = obj(f.lamp_notes), ms = obj(f.milestones);
   // The item in work of each session (the floor bubbles prefer ::QUEUE).
   const wk = obj(f.work);
@@ -192,122 +201,363 @@ function script(S) {
   const wat = epoch(wx.at);
   const weather = Object.keys(wx).length === 0 ? "[dict create]" : "[dict create kind " + (wkinds.includes(wx.kind) ? wx.kind : "clear") + " text " + tq(strip(wx.text)) + " cloud " + tq(wnum(wx.cloud, 0, 1)) +
     " temp_f " + tq(wnum(wx.temp_f, -80, 140)) + " wind_mph " + tq(wnum(wx.wind_mph, 0, 200)) + " wind_dir " + tq(wnum(wx.wind_dir, 0, 360)) +
-    " at_et " + tq(wat ? fmtTime(new Date(wat * 1000)) : "") + " place " + tq(strip(wx.place) || PLACE.name) + "]";
-  const msl = [...REPOS.keys()].filter(r => Number.isInteger(ms[r]) && ms[r] > 0 && ms[r] < 1e6).map(r => r + " " + ms[r]).join(" ");
+    " at_et " + tq(wat ? fmtTime(new Date(wat * 1000)) : "") + " place " + tq(strip(wx.place) || cfg.PLACE.name) + "]";
+  const msl = [...cfg.REPOS.keys()].filter(r => Number.isInteger(ms[r]) && ms[r] > 0 && ms[r] < 1e6).map(r => r + " " + ms[r]).join(" ");
+  // The custom rows of the flip board: a label and a value, plain text, clipped.
+  const board = each(arr0(f.board).slice(0, 6), b => "[dict create label " + tq(plainText(typeof b.label === "string" ? b.label : "", 14)) + " value " + tq(plainText(typeof b.value === "string" || typeof b.value === "number" ? String(b.value) : "", 30)) + "]", "a board row");
   // The talk of the sessions: messages and files, newest first.
-  const talk = (Array.isArray(f.talk) ? f.talk : []).filter(x => x && typeof x === "object").slice(0, 20).map(x => "[dict create from " + tq(x.from) + " to " + tq(x.to) + " text " + tq(strip(x.text)) + " at_et " + tq(x.at ? fmtTime(new Date(x.at)) : "") + " at_s " + epoch(x.at) + " kind " + tq(x.kind === "file" ? "file" : "msg") + "]");
-  const floor = "[dict create prs " + tl(prs) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " work " + work + " status " + status + " sky " + skyTcl(now.getTime()) + " weather " + weather + " release " + tq(f.release) + " release_state " + (["idle", "building", "publishing", "released"].includes(f.release_state) ? f.release_state : "{}") +
+  const talk = each(arr0(f.talk).slice(0, 20), x => "[dict create from " + tq(x.from) + " to " + tq(x.to) + " text " + tq(strip(x.text)) + " at_et " + tq(x.at ? fmtTime(new Date(x.at)) : "") + " at_s " + epoch(x.at) + " kind " + tq(x.kind === "file" ? "file" : "msg") + "]", "a talk entry");
+  return "[dict create prs " + tl(prs) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " board " + tl(board) + " work " + work + " status " + status + " sky " + skyTcl(now.getTime()) + " weather " + weather + " snapshot " + tq(snapLabel) + " release " + tq(f.release) + " release_state " + (["idle", "building", "publishing", "released"].includes(f.release_state) ? f.release_state : "{}") +
     " shift [dict create work_end " + tq(sh.work_end) + " qa_end " + tq(sh.qa_end) + " work_end_s " + we + " qa_end_s " + qe + " work_end_et " + tq(we ? shortTime(new Date(we * 1000)) : "") + " qa_end_et " + tq(qe ? shortTime(new Date(qe * 1000)) : "") + "]" +
     " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
-  const queue = "[dict create " + Object.entries(obj(m.queue)).map(([who, items]) => tq(who) + " " + tl(arr(items).filter(it => it && typeof it === "object").map(it => tl([tq(it.s), tq(strip(it.t))])))).join(" ") + "]";
-  // The settings for the app: the title, the repos, the zone, the seats, and
-  // read-only (1 with no store: no answer and no message can be saved).
-  const seats = obj(Object.hasOwn(m, "seats") ? m.seats : HOME.seats);
-  const seat = ["L", "M", "W"].filter(k => plainText(seats[k], 24)).map(k => k + " " + tq(plainText(seats[k], 24))).join(" ");
-  const title = plainText(Object.hasOwn(m, "title") ? m.title : HOME.title, 60) || (db ? plainText(HOME_TITLE, 60) : "") || "Hangar Floor";
-  document.title = title;
-  const project = "set ::TITLE " + tq(title) + "\nset ::REPOS " + tl([...REPOS.keys()].map(tq)) + "\nset ::TZLABEL " + tq(tzLabel(now)) + "\nset ::SEATS [dict create " + seat + "]\nset ::READONLY " + (db ? 0 : 1) + "\n";
-  return project + "set ::UPDATED " + tq((fmtDay(up) + ", " + fmtTime(up) + " " + tzLabel(up)).trim()) + "\nset ::NOW [dict create test " + tl(arr(m.test).map(x => tq(strip(x)))) + "]\nset ::QUEUE " + queue + "\nset ::THEMES " + tl(arr(m.themes).map(x => tq(x))) + "\nset ::PLAN " + tl(plan) + "\nset ::RIVER " + tl(river) + "\nset ::QUESTIONS " + tl(qs) + "\nset ::INBOX " + tl(inbox) + "\nset ::FLOOR " + floor + "\n";
 }
 
-const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
-let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
+// The whole data S of the full page as a Tcl script: the settings, the
+// time stamp, the queue, the themes, the plan, the river, the questions,
+// the inbox, and the floor. ctx: home (the element #home), homeTitle (the
+// <title> of the page), and store (1 when a store saves answers). The
+// result: { tcl, title }.
+function mainTcl(S, ctx) {
+  const m = obj(S.main);
+  settings(m, ctx.home);
+  const hour = d => d.toLocaleTimeString("en-US", { hour: "numeric", hour12: true, timeZone: cfg.TZ }).toLowerCase();
+  const up0 = new Date(m.updated || Date.now()), up = Number.isFinite(up0.getTime()) ? up0 : new Date(Date.now());
+  const now = new Date(Date.now());
+  const river = each([...arr0(S.river)].sort((a, b) => (String(a && a.t) < String(b && b.t) ? 1 : -1)), e => { const d = new Date(e.t); return "[dict create time " + tq(fmtTime(d)) + " day " + tq(fmtDay(d)) + " hour " + tq(hour(d)) + " kind " + tq(e.k) + " refs " + tl(arr0(e.r).map(x => tq(x))) + " head " + tq(strip(e.h)) + " body " + tl(arr0(e.b).map(p => tq(strip(p)))) + "]"; }, "a river entry");
+  const order = { now: 0, next: 1, week: 2, later: 3, done: 4 };
+  const plan = each([...arr0(S.plan)].sort((a, b) => ((order[a && a.s] ?? 9) - (order[b && b.s] ?? 9)) || ((Number(a && a.o) || 0) - (Number(b && b.o) || 0))), p => "[dict create th " + tq(p.th) + " s " + tq(p.s) + " d " + tq(p.d) + " who " + tq(p.who) + " t " + tq(strip(p.t)) + "]", "a plan item");
+  const qs = each([...arr0(S.questions)].sort((a, b) => (String(a && a.at) < String(b && b.at) ? 1 : -1)), q => "[dict create id " + tq(q.id) + " from " + tq(q.from) + " time " + tq(fmtTime(new Date(q.at))) + " text " + tq(strip(q.text)) + " options " + tl(arr0(q.options).map(o => tq(o))) + " answer " + tq(q.answer || "") + "]", "a question");
+  const inbox = each([...arr0(S.inbox)].sort((a, b) => (String(a && a.at) < String(b && b.at) ? 1 : -1)), x => "[dict create time " + tq(fmtTime(new Date(x.at))) + " from " + tq(x.from || "you") + " text " + tq(x.text) + " reply " + tq(x.reply || "") + "]", "an inbox entry");
+  const queue = "[dict create " + Object.entries(obj(m.queue)).map(([who, items]) => tq(who) + " " + tl(arr0(items).filter(it => it && typeof it === "object").map(it => tl([tq(it.s), tq(strip(it.t))])))).join(" ") + "]";
+  // The settings for the app: the title, the repos, the zone, the seats, and
+  // read-only (1 with no store: no answer and no message can be saved).
+  const seats = obj(Object.hasOwn(m, "seats") ? m.seats : ctx.home.seats);
+  const seat = ["L", "M", "W"].filter(k => plainText(seats[k], 24)).map(k => k + " " + tq(plainText(seats[k], 24))).join(" ");
+  const title = plainText(Object.hasOwn(m, "title") ? m.title : ctx.home.title, 60) || (ctx.store ? plainText(ctx.homeTitle, 60) : "") || "Hangar Floor";
+  const project = "set ::TITLE " + tq(title) + "\nset ::REPOS " + tl([...cfg.REPOS.keys()].map(tq)) + "\nset ::TZLABEL " + tq(tzLabel(now)) + "\nset ::SEATS [dict create " + seat + "]\nset ::READONLY " + (ctx.store ? 0 : 1) + "\n";
+  const tcl = project + "set ::UPDATED " + tq((fmtDay(up) + ", " + fmtTime(up) + " " + tzLabel(up)).trim()) + "\nset ::NOW [dict create test " + tl(arr0(m.test).map(x => tq(strip(x)))) + "]\nset ::QUEUE " + queue + "\nset ::THEMES " + tl(arr0(m.themes).map(x => tq(x))) + "\nset ::PLAN " + tl(plan) + "\nset ::RIVER " + tl(river) + "\nset ::QUESTIONS " + tl(qs) + "\nset ::INBOX " + tl(inbox) + "\nset ::FLOOR " + floorTcl(S.floor, now, "") + "\n";
+  return { tcl, title };
+}
 
-// The sound of the floor: effects made at run time with Web Audio, from
-// oscillators, noise, and envelopes, as in a small game. The app
-// names an effect from the fixed list FX; no sound data comes from the store.
-// Each voice: a wave, a start and end frequency, a length, a peak gain, an
-// attack, a delay, and for noise a filter frequency.
-const FX = {
-  stamp: [{ wave: "sine", f0: 150, f1: 55, len: 0.18, gain: 0.16 }, { wave: "noise", filter: 520, len: 0.07, gain: 0.05 }],
-  belt: [{ wave: "noise", filter: 1800, len: 0.035, gain: 0.025 }, { wave: "triangle", f0: 660, f1: 640, len: 0.04, gain: 0.025, at: 0.01 }],
-  msg: [{ wave: "triangle", f0: 988, f1: 988, len: 0.11, gain: 0.05 }, { wave: "triangle", f0: 1319, f1: 1319, len: 0.24, gain: 0.05, at: 0.08 }],
-  file: [{ wave: "noise", filter: 2600, len: 0.24, gain: 0.035, attack: 0.06 }, { wave: "triangle", f0: 523, f1: 784, len: 0.18, gain: 0.02, at: 0.04 }],
-  ship: [0, 0.07, 0.14].map((at, i) => ({ wave: "triangle", f0: [523, 659, 784][i], f1: [523, 659, 784][i], len: i === 2 ? 0.3 : 0.1, gain: 0.05, at })),
-  reject: [{ wave: "triangle", f0: 196, f1: 165, len: 0.3, gain: 0.05 }, { wave: "sine", f0: 98, f1: 92, len: 0.32, gain: 0.04 }],
-  // The plane of the release (the name stays "truck"): a prop engine that spins up and flies off, fading.
-  truck: [{ wave: "sawtooth", f0: 55, f1: 120, len: 0.48, gain: 0.025, attack: 0.18 }, { wave: "triangle", f0: 110, f1: 240, len: 0.48, gain: 0.02, attack: 0.2 }, { wave: "noise", filter: 600, len: 0.48, gain: 0.04, attack: 0.22 }],
-  letter: [{ wave: "sine", f0: 1568, f1: 1568, len: 0.4, gain: 0.05 }, { wave: "sine", f0: 2093, f1: 2093, len: 0.34, gain: 0.03, at: 0.06 }],
+// The addresses that the floor can open: a pull request, an issue, or a
+// milestone of one of the repos. The app sends only the parts, and the
+// address comes only from the checked parts of the repos.
+function floorURL(req) {
+  const kinds = { pr: "pull", issue: "issues", milestone: "milestone" };
+  const n = Number(req.n);
+  if (!Object.hasOwn(kinds, req.kind) || typeof req.repo !== "string" || !cfg.REPOS.has(req.repo) || !Number.isInteger(n) || n <= 0 || n >= 1000000 || String(req.n) !== String(n)) return "";
+  const [owner, name] = cfg.REPOS.get(req.repo);
+  return "https://github.com/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/" + kinds[req.kind] + "/" + n;
+}
+// ---- web/sound.mjs ----
+// SPDX-License-Identifier: MIT
+//
+// One small instrument in the manner of an 8-bit home computer sound
+// chip, made at run time with Web Audio. No sound file and no dependency.
+//   - Pulse waves of variable width: a sawtooth minus the same sawtooth
+//     after a short delay. The delay is the width of the pulse in time, so
+//     a ramp of the delay sweeps the width (the classic moving tone).
+//   - Triangle and sawtooth from the oscillators.
+//   - Noise from a looped buffer of random steps. Its playback rate sets
+//     the pitch of the noise; a short buffer gives the metallic noise.
+//   - A fast ADSR envelope for each note, pitch slides, vibrato from a
+//     slow oscillator, and arpeggios that step the pitch at 50 Hz.
+//   - Each sound has a stereo place (StereoPanner) from the x of its source.
+//   - The music goes through a resonant low-pass filter with slow sweeps.
+//   - The effects and the music meet at the master gain (the volume), a
+//     compressor as a limiter, and a soft clipper, so nothing clips.
+// The app names an effect from the fixed table below with a few numbers
+// (who, x, n, ...); no sound data comes from the store. A rate limit
+// drops effects above eight in a second, and a cap on the count of live
+// audio nodes drops new effects while the count is high.
+const SEMI = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+const hz = n => { const m = /^([A-G])([#b]?)(-?\d)$/.exec(n); if (!m) return 0; return 440 * 2 ** ((SEMI[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + (Number(m[3]) - 4) * 12) / 12); };
+const st = (f, k) => f * 2 ** (k / 12);
+// The register of each seat, in semitones: W low, M middle, L high.
+const REG = { W: -12, M: 0, L: 12 };
+const FXNAMES = new Set(["stamp", "belt", "thunk", "reject", "ship", "start", "msg", "chime", "file", "letter", "keys", "pen", "ratchet", "flap", "truck", "air"]);
+const VOL = [0.32, 0.5, 0.72, 0.95];
+// The music: "a dusk walk in A minor, with a bell melody" (the title tune
+// of our own small game), as a pad line and a bell line of 16 steps for each bar.
+const bar = s => s.trim().split(/\s+/);
+const TUNE = {
+  pad: [bar("A3 - - - - - - - E4 - - - - - - -"), bar("F3 - - - - - - - C4 - - - - - - -"), bar("C4 - - - - - - - G3 - - - - - - -"), bar("D4 - - - - - - - E4 - - - - - - -")],
+  bell: [bar("E5 . . . C5 . . . A4 . . . B4 . C5 ."), bar("A4 . . . . . F4 . A4 . C5 . . . . ."), bar("G4 . . . E5 . . . D5 . C5 . . . . ."), bar("B4 . . . . . . . . . . . . . . .")],
 };
-const sound = {
-  ctx: null, on: false, times: [],
-  // The context, made only after a click of the person (the speaker of the floor).
+// The chord of a pad root: minor on A, E, and D; major on F, C, and G.
+const CHORD = n => /^[AED]/.test(n) ? [0, 3, 7] : [0, 4, 7];
+// The three arrangements: day (brighter and a little faster), dusk (the
+// original walk), and night (sparse and slow).
+const VARIANT = {
+  day: { bpm: 92, gain: 1.0, cut: [1800, 4200] },
+  dusk: { bpm: 84, gain: 0.9, cut: [1100, 2600] },
+  night: { bpm: 64, gain: 0.7, cut: [700, 1500] },
+};
+
+class Chip {
+  constructor() { this.ctx = null; this.on = false; this.music = false; this.vol = 3; this.times = []; this.last = {}; this.live = 0; this.peak = 0; this.dropped = 0; this.mood = () => ({ variant: "dusk", quiet: false }); this.m = null; this.timer = 0; }
+  // The context, made only after a click of the person, or an offline one for a test.
   start(ctx) {
     if (this.ctx) return this.ctx;
     const c = this.ctx = ctx || new AudioContext();
-    // A compressor as a limiter: several effects at once never clip.
-    this.out = c.createDynamicsCompressor();
-    this.out.threshold.value = -10; this.out.ratio.value = 12; this.out.attack.value = 0.003; this.out.release.value = 0.15;
-    // The effects are quiet by design; the bus brings them to a level a person hears, and the limiter after it stops a clip.
-    this.bus = c.createGain(); this.bus.gain.value = 3.6;
-    this.bus.connect(this.out); this.out.connect(c.destination);
-    const n = c.sampleRate; this.noise = c.createBuffer(1, n, n);
-    const d = this.noise.getChannelData(0); let s = 7;
-    for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) >>> 0; d[i] = (s / 2 ** 31) - 1; }
+    this.limit = c.createDynamicsCompressor();
+    this.limit.threshold.value = -12; this.limit.knee.value = 6; this.limit.ratio.value = 20; this.limit.attack.value = 0.002; this.limit.release.value = 0.2;
+    const clip = c.createWaveShaper(), curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(1.4 * x) / Math.tanh(1.4); }
+    clip.curve = curve;
+    this.master = c.createGain(); this.master.gain.value = VOL[this.vol - 1];
+    this.fx = c.createGain(); this.fx.gain.value = 1;
+    const soft = c.createBiquadFilter(); soft.type = "lowpass"; soft.frequency.value = 7500; soft.Q.value = 0.5;
+    this.fx.connect(soft); soft.connect(this.master);
+    this.mbus = c.createGain(); this.mbus.gain.value = 0.55;
+    this.lp = c.createBiquadFilter(); this.lp.type = "lowpass"; this.lp.frequency.value = 2400; this.lp.Q.value = 5;
+    this.mbus.connect(this.lp); this.lp.connect(this.master);
+    this.master.connect(this.limit); this.limit.connect(clip); clip.connect(c.destination);
+    // Noise: random steps held for two samples, a long loop and a short (metallic) one.
+    const mk = (n, seed) => { const b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let s = seed, v = 0; for (let i = 0; i < n; i++) { if (i % 2 === 0) { s = (s * 1103515245 + 12345) >>> 0; v = (s / 2 ** 31) - 1; } d[i] = v; } return b; };
+    this.noiseL = mk(16384, 7); this.noiseS = mk(254, 3);
     return c;
-  },
-  voice(v, t) {
-    const c = this.ctx, g = c.createGain(), attack = v.attack ?? 0.004;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(v.gain, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(attack + 0.01, v.len));
-    g.connect(this.bus);
+  }
+  // One note. v: wave (pulse, tri, saw, noise, snoise), f and f1 (a slide),
+  // t, len, peak, a, d, s (the sustain level as a part of peak), r, w and
+  // w1 (the width of a pulse), arp (semitones), vib (depth in semitones),
+  // pan and pan1, rate and rate1 (noise), bus, slide (the part of len for
+  // the slide), chop (Hz: a gate on the gain).
+  voice(v) {
+    const c = this.ctx, t = Math.max(v.t, c.currentTime), len = v.len, rel = v.r ?? 0.04;
+    let n = 0;
+    const g = c.createGain(); n++;
     let src;
-    if (v.wave === "noise") {
-      src = c.createBufferSource(); src.buffer = this.noise; src.loop = true;
-      const fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = v.filter ?? 2000;
-      src.connect(fl); fl.connect(g);
-    } else {
-      src = c.createOscillator(); src.type = v.wave;
-      src.frequency.setValueAtTime(v.f0, t);
-      if (v.f1 !== v.f0) src.frequency.exponentialRampToValueAtTime(Math.max(20, v.f1), t + v.len);
+    if (v.wave === "noise" || v.wave === "snoise") {
+      src = c.createBufferSource(); src.buffer = v.wave === "noise" ? this.noiseL : this.noiseS; src.loop = true; n++;
+      src.playbackRate.setValueAtTime(v.rate || 1, t);
+      if (v.rate1) src.playbackRate.linearRampToValueAtTime(v.rate1, t + len);
       src.connect(g);
+    } else {
+      src = c.createOscillator(); n++;
+      src.type = v.wave === "tri" ? "triangle" : "sawtooth";
+      const f = v.f, f1 = v.f1 ?? v.f;
+      src.frequency.setValueAtTime(f, t);
+      if (v.arp) { const step = 0.02; let k = 0; for (let x = t; x < t + len; x += step, k++) src.frequency.setValueAtTime(st(f, v.arp[k % v.arp.length]), x); }
+      else if (f1 !== f) src.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len * (v.slide ?? 1));
+      if (v.pts) for (const [dt, fx] of v.pts) src.frequency.exponentialRampToValueAtTime(Math.max(20, fx), t + dt);
+      if (v.vib) { const l = c.createOscillator(), lg = c.createGain(); n += 2; l.frequency.value = 5.5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * (2 ** (v.vib / 12) - 1), t + Math.min(0.4, len)); l.connect(lg); lg.connect(src.frequency); l.start(t); l.stop(t + len + rel + 0.05); }
+      if (v.wave === "pulse") {
+        const d = c.createDelay(0.1), inv = c.createGain(); n += 2; inv.gain.value = -1;
+        const w = v.w ?? 0.5, w1 = v.w1 ?? w;
+        d.delayTime.setValueAtTime(w / f, t);
+        if (w1 !== w || f1 !== f) d.delayTime.linearRampToValueAtTime(w1 / f1, t + len);
+        src.connect(g); src.connect(d); d.connect(inv); inv.connect(g);
+      } else src.connect(g);
     }
-    src.start(t); src.stop(t + v.len + 0.05);
-  },
-  // At most four effects in a second: the page drops the others.
-  play(name) {
-    if (!this.on || !Object.hasOwn(FX, name)) return false;
+    // The envelope: attack, decay to the sustain, hold, release.
+    const p = v.peak, a = v.a ?? 0.003, dcy = v.d ?? 0.05, sus = Math.max(0.0001, p * (v.s ?? 0.6));
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(p, t + a);
+    g.gain.exponentialRampToValueAtTime(sus, t + a + dcy);
+    if (v.chop) { const step = 1 / v.chop; for (let x = t + a + dcy; x < t + len; x += step) { g.gain.setValueAtTime(sus, x); g.gain.setValueAtTime(sus * 0.15, x + step * 0.5); } }
+    g.gain.setValueAtTime(sus, t + Math.max(a + dcy, len));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(a + dcy, len) + rel);
+    let tail = g;
+    if (v.pan != null) {
+      const pn = c.createStereoPanner(); n++;
+      pn.pan.setValueAtTime(Math.max(-1, Math.min(1, v.pan)), t);
+      if (v.pan1 != null) pn.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, v.pan1)), t + len);
+      g.connect(pn); tail = pn;
+    }
+    tail.connect(v.bus || this.fx);
+    src.start(t); src.stop(t + Math.max(a + dcy, len) + rel + 0.05);
+    this.live += n; this.peak = Math.max(this.peak, this.live);
+    src.onended = () => { this.live -= n; try { tail.disconnect(); } catch (_) {} };
+    return g;
+  }
+  // The effects. p: pan (-1 to 1), reg (semitones of the seat), n, and more.
+  fxlist(name, t, p) {
+    const V = o => this.voice(Object.assign({ t, pan: p.pan }, o));
+    const A4 = st(440, p.reg);
+    switch (name) {
+      case "stamp": V({ wave: "pulse", f: 110, f1: 52, len: 0.14, peak: 0.11, w: 0.5, w1: 0.2, s: 0.3 }); V({ wave: "noise", rate: 0.3, len: 0.06, peak: 0.05, s: 0.2 }); return 0.11;
+      case "belt": V({ wave: "snoise", rate: 1.4, len: 0.03, peak: 0.022, s: 0.2 }); V({ wave: "tri", f: 660, len: 0.03, peak: 0.018, t: t + 0.01 }); return 0.022;
+      case "thunk": V({ wave: "tri", f: 150, f1: 68, len: 0.09, peak: 0.085, s: 0.3 }); V({ wave: "noise", rate: 0.22, len: 0.05, peak: 0.035, s: 0.2 }); return 0.085;
+      case "reject": V({ wave: "pulse", f: st(A4, -5), len: 0.13, peak: 0.04, w: 0.25, w1: 0.4 }); V({ wave: "pulse", f: st(A4, -6), f1: st(A4, -12), len: 0.34, peak: 0.04, w: 0.25, w1: 0.12, t: t + 0.15, vib: 0.3 }); return 0.04;
+      case "ship": [0, 4, 7, 12].forEach((k, i) => V({ wave: "pulse", f: st(A4, k + 3), len: i === 3 ? 0.3 : 0.07, peak: 0.04, w: 0.25, w1: 0.45, t: t + i * 0.07, vib: i === 3 ? 0.2 : 0 })); return 0.04;
+      case "start": V({ wave: "tri", f: st(A4, 0), len: 0.08, peak: 0.05 }); V({ wave: "tri", f: st(A4, 7), len: 0.14, peak: 0.05, t: t + 0.09 }); return 0.05;
+      case "msg": case "chime": V({ wave: "pulse", f: 988, len: 0.09, peak: 0.035, w: 0.25, w1: 0.1 }); V({ wave: "pulse", f: 1319, len: 0.22, peak: 0.035, w: 0.12, w1: 0.4, t: t + 0.08, vib: 0.15 }); return 0.035;
+      case "file": V({ wave: "noise", rate: 0.4, rate1: 1.6, len: 0.22, peak: 0.03, a: 0.05, s: 0.8 }); V({ wave: "tri", f: 523, f1: 784, len: 0.18, peak: 0.02, t: t + 0.04 }); return 0.03;
+      case "letter": [0, 3, 7].forEach((k, i) => V({ wave: "tri", f: st(1319, k), len: i === 2 ? 0.4 : 0.08, peak: 0.045, t: t + i * 0.07, vib: i === 2 ? 0.25 : 0 })); return 0.045;
+      case "keys": {
+        // A burst of key clicks with an uneven rhythm, one pitch range for each seat.
+        const n = Math.max(2, Math.min(7, p.n | 0 || 4)), base = 1 + p.reg / 24;
+        let x = t;
+        for (let i = 0; i < n; i++) {
+          const last = i === n - 1 && Math.random() < 0.4;
+          V({ wave: "snoise", rate: base * (last ? 0.6 : 0.85 + Math.random() * 0.3), len: 0.016, peak: 0.012 + Math.random() * 0.007, a: 0.001, d: 0.01, s: 0.2, r: 0.015, t: x });
+          x += 0.06 + Math.random() * (Math.random() < 0.2 ? 0.22 : 0.1);
+        }
+        return 0.019;
+      }
+      case "pen": V({ wave: "snoise", rate: 2.2, len: 0.012, peak: 0.016, s: 0.2, r: 0.01 }); V({ wave: "snoise", rate: 2.6, len: 0.01, peak: 0.012, s: 0.2, r: 0.01, t: t + 0.07 }); return 0.016;
+      case "ratchet": for (let i = 0; i < 5; i++) V({ wave: "snoise", rate: 0.7, len: 0.012, peak: 0.028, s: 0.2, r: 0.01, t: t + i * 0.035 }); V({ wave: "tri", f: 180, f1: 120, len: 0.06, peak: 0.04, t: t + 0.19 }); return 0.04;
+      case "flap": {
+        // A cascade of small clacks, one for each group of flaps.
+        const n = Math.max(1, Math.min(16, p.n | 0 || 4));
+        let x = t;
+        for (let i = 0; i < n; i++) { V({ wave: "snoise", rate: 1.6 + Math.random() * 0.4, len: 0.008, peak: 0.014, a: 0.001, d: 0.006, s: 0.2, r: 0.01, t: x }); x += 0.028 + Math.random() * 0.024; }
+        return 0.014;
+      }
+      case "truck": {
+        // The release plane: the prop spins up, rolls, rotates (the pitch
+        // rises), and leaves with a slide down, from the door to the right.
+        const p0 = p.pan, len = 3.6;
+        V({ wave: "pulse", f: 38, len, peak: 0.07, a: 0.7, d: 0.2, s: 0.9, r: 0.5, w: 0.08, w1: 0.45, pan: p0, pan1: 1, pts: [[1.2, 64], [1.9, 92], [2.3, 96], [len, 58]] });
+        V({ wave: "pulse", f: 76, len, peak: 0.025, a: 0.9, d: 0.2, s: 0.9, r: 0.5, w: 0.3, w1: 0.1, pan: p0, pan1: 1, pts: [[1.2, 128], [1.9, 184], [2.3, 192], [len, 116]] });
+        V({ wave: "noise", rate: 0.12, rate1: 0.3, len, peak: 0.035, a: 1.0, d: 0.3, s: 0.8, r: 0.6, pan: p0, pan1: 1 });
+        this.duck(t, len + 0.5);
+        return 0.07;
+      }
+      case "air": {
+        // Far traffic, quieter than the workers: a jet is a noise whoosh with
+        // a falling tone, a prop plane a buzzing pulse, the helicopter a
+        // slow chopped noise. Big planes are farther, so quieter.
+        const dur = Math.max(3, Math.min(30, Number(p.dur) || 12)), size = Math.max(10, Math.min(50, Number(p.size) || 30));
+        const lvl = Math.min(0.011, 0.16 / size), dir = Number(p.dir) < 0 ? -1 : 1;
+        const env = { a: dur * 0.35, d: 0.1, s: 0.95, r: dur * 0.3, pan: -0.7 * dir, pan1: 0.75 * dir };
+        const body = dur * 0.6;
+        if (p.type === "jet") { V({ ...env, wave: "noise", rate: 0.18, rate1: 0.32, len: body, peak: lvl }); V({ ...env, wave: "tri", f: 760, f1: 420, len: body, peak: lvl * 0.35 }); }
+        else if (p.type === "heli") V({ ...env, wave: "noise", rate: 0.1, len: body, peak: lvl * 1.2, chop: 9 });
+        else { V({ ...env, wave: "pulse", f: 62, f1: 55, len: body, peak: lvl, w: 0.2, w1: 0.4 }); V({ ...env, wave: "noise", rate: 0.15, len: body, peak: lvl * 0.4 }); }
+        return lvl;
+      }
+    }
+    return 0;
+  }
+  // Plays an effect now (or at t, for a test). Returns false when dropped.
+  play(name, p = {}, at) {
+    if (!this.on || !this.ctx || !FXNAMES.has(name)) return false;
     const now = performance.now();
     this.times = this.times.filter(x => now - x < 1000);
-    if (this.times.length >= 4) return false;
-    this.times.push(now);
+    // The small, frequent sounds keep a gap of their own.
+    const gap = { keys: 900, pen: 250, flap: 220, air: 5000 }[name] || 0;
+    const key = name + (p.who || "");
+    if (at == null && (this.times.length >= 8 || (gap && now - (this.last[key] || -1e9) < gap))) { this.dropped++; return false; }
+    if (this.live > 160 && name !== "truck") { this.dropped++; return false; }
+    if (at == null && this.ctx.state !== "running") return false;
+    this.times.push(now); this.last[key] = now;
+    const pan = p.x == null || !Number.isFinite(Number(p.x)) ? 0 : (Math.max(0, Math.min(1, Number(p.x))) * 2 - 1) * 0.85;
+    const q = Object.assign({}, p, { pan, reg: REG[p.who] ?? 0 });
+    const peak = this.fxlist(name, at ?? this.ctx.currentTime + 0.01, q);
+    const rec = { name, who: p.who || "", pan: Math.round(pan * 100) / 100, peak, live: this.live };
     // TEST-HOOK
-    if (!this.ctx || this.ctx.state !== "running") return false;
-    const t = this.ctx.currentTime + 0.005;
-    for (const v of FX[name]) this.voice(v, t + (v.at ?? 0));
-    return true;
-  },
+    return peak > 0;
+  }
+  // The music dips under the release plane, then comes back.
+  duck(t, len) {
+    const g = this.mbus.gain, base = this.mlevel();
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(base * 0.3, t + 0.3); g.setValueAtTime(base * 0.3, t + len); g.linearRampToValueAtTime(base, t + len + 1.0);
+  }
+  mlevel() { return this.music ? 0.55 * (this.mood().quiet ? 0.5 : 1) : 0; }
+  setVolume(v) { this.vol = Math.max(1, Math.min(4, v | 0 || 3)); if (this.master) this.master.gain.setTargetAtTime(VOL[this.vol - 1], this.ctx.currentTime, 0.05); }
+  // The music: a look-ahead scheduler. A timer of 100 ms puts the notes of
+  // the next 250 ms on the audio clock. At each bar it reads the mood (the
+  // part of the day from the real sky, and a quiet floor), and a change of
+  // the arrangement fades the old one out and the new one in over 2 s.
+  // After each eight bars the music rests for two bars.
+  setMusic(on) {
+    this.music = !!on;
+    if (!this.ctx) return;
+    clearInterval(this.timer); this.timer = 0;
+    this.mbus.gain.setTargetAtTime(this.mlevel(), this.ctx.currentTime, 0.3);
+    if (!this.music) return;
+    if (!this.m) this.m = { next: this.ctx.currentTime + 0.15, step: 0, voices: [] };
+    this.m.next = Math.max(this.m.next, this.ctx.currentTime + 0.1);
+    this.timer = setInterval(() => this.schedule(this.ctx.currentTime + 0.25), 100);
+    this.schedule(this.ctx.currentTime + 0.25);
+  }
+  schedule(until) {
+    const c = this.ctx, m = this.m;
+    if (!this.music || !m) return;
+    while (m.next < until) {
+      const cell = m.step % 16, barN = Math.floor(m.step / 16);
+      if (cell === 0) {
+        const mood = this.mood(), want = mood.quiet ? "night" : mood.variant;
+        if (!m.cur || m.cur.name !== want) {
+          if (m.cur) { m.cur.g.gain.setTargetAtTime(0.0001, m.next, 0.6); m.old = { ...m.cur, until: m.next + 2 }; }
+          const g = c.createGain(); g.gain.setValueAtTime(0.0001, m.next); g.gain.setTargetAtTime(VARIANT[want].gain, m.next, 0.6); g.connect(this.mbus);
+          m.cur = { name: want, g };
+        }
+        this.mbus.gain.setTargetAtTime(this.mlevel(), m.next, 0.5);
+        // A slow sweep of the filter over each bar.
+        const [lo, hi] = VARIANT[m.cur.name].cut;
+        this.lp.frequency.setTargetAtTime(barN % 2 ? lo : hi, m.next, 1.2);
+      }
+      const rest = barN % 10 >= 8;
+      if (!rest) {
+        this.notes(m.cur, barN, cell, m.next);
+        if (m.old && m.next < m.old.until) this.notes(m.old, barN, cell, m.next);
+      }
+      const bpm = VARIANT[m.cur.name].bpm;
+      m.next += 60 / bpm / 4;
+      m.step++;
+    }
+  }
+  notes(v, barN, cell, t) {
+    const b = barN % 4, step = 60 / VARIANT[v.name].bpm / 4, bus = v.g;
+    const held = (row, i) => { let n = 1; while (row[i + n] === "-") n++; return n; };
+    const pr = TUNE.pad[b], br = TUNE.bell[b];
+    const pn = pr[cell], bn = br[cell];
+    if (v.name === "day") {
+      if (pn && pn !== "-" && pn !== ".") {
+        const len = held(pr, cell) * step;
+        this.voice({ wave: "pulse", f: hz(pn), arp: CHORD(pn), len: len * 0.95, peak: 0.016, a: 0.01, d: 0.2, s: 0.6, r: 0.1, w: 0.2, w1: 0.45, t, bus });
+        this.voice({ wave: "tri", f: hz(pn) / 2, len: step * 3, peak: 0.05, t, bus, r: 0.05 });
+      }
+      if (cell === 8 && pn === "-") this.voice({ wave: "tri", f: hz(pr[0]) / 2, len: step * 3, peak: 0.045, t, bus, r: 0.05 });
+      if (cell % 4 === 2) this.voice({ wave: "snoise", rate: 2.4, len: 0.02, peak: 0.007, s: 0.2, r: 0.02, t, bus });
+      if (bn && bn !== "." && bn !== "-") this.voice({ wave: "pulse", f: hz(bn), len: step * 1.6, peak: 0.028, a: 0.004, d: 0.08, s: 0.5, r: 0.15, w: 0.25, w1: 0.1, vib: 0.12, t, bus });
+    } else if (v.name === "dusk") {
+      if (pn && pn !== "-" && pn !== ".") this.voice({ wave: "tri", f: hz(pn), len: held(pr, cell) * step, peak: 0.045, a: 0.12, d: 0.3, s: 0.7, r: 0.4, vib: 0.08, t, bus });
+      if (bn && bn !== "." && bn !== "-") this.voice({ wave: "pulse", f: hz(bn), len: step * 2.5, peak: 0.022, a: 0.003, d: 0.15, s: 0.35, r: 0.5, w: 0.125, w1: 0.3, vib: 0.18, t, bus });
+    } else {
+      // Night: the bell on the strong beats only, and the pad very low.
+      if (pn && pn !== "-" && pn !== ".") this.voice({ wave: "tri", f: hz(pn) / 2, len: held(pr, cell) * step, peak: 0.03, a: 0.4, d: 0.4, s: 0.6, r: 0.8, t, bus });
+      if (bn && bn !== "." && bn !== "-" && cell % 8 === 0) this.voice({ wave: "tri", f: hz(bn), len: step * 4, peak: 0.03, a: 0.005, d: 0.3, s: 0.3, r: 1.0, vib: 0.2, t, bus });
+    }
+  }
   set(on) {
     this.on = !!on;
     try { localStorage.setItem("floor-sound", this.on ? "1" : "0"); } catch (_) {}
     if (this.on) {
       // A chime when the sound comes on, after the context runs, so the person hears that it works.
-      try { this.start(); Promise.resolve(this.ctx.resume()).then(() => { this.times = []; this.play("msg"); }).catch(e => console.warn("sound", e)); } catch (e) { console.warn("sound", e); }
+      try { this.start(); Promise.resolve(this.ctx.resume()).then(() => { this.times = []; this.play("chime", { x: 0.95 }); }).catch(e => console.warn("sound", e)); } catch (e) { console.warn("sound", e); }
     }
-  },
-};
-let soundSaved = false;
-try { soundSaved = localStorage.getItem("floor-sound") === "1"; } catch (_) {}
-sound.on = soundSaved;
-// With the sound on from an earlier visit, the first click of the person starts the context.
-addEventListener("pointerdown", () => { if (sound.on) { try { sound.start(); sound.ctx.resume(); } catch (_) {} } }, { capture: true });
-
-// The addresses that the floor can open: a pull request, an issue, or a
-// milestone of one of the repos of main.repos. The app sends only the parts,
-// and the address comes only from the checked parts of REPOS.
-function floorURL(req) {
-  const kinds = { pr: "pull", issue: "issues", milestone: "milestone" };
-  const n = Number(req.n);
-  if (!Object.hasOwn(kinds, req.kind) || typeof req.repo !== "string" || !REPOS.has(req.repo) || !Number.isInteger(n) || n <= 0 || n >= 1000000 || String(req.n) !== String(n)) return "";
-  const [owner, name] = REPOS.get(req.repo);
-  return "https://github.com/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/" + kinds[req.kind] + "/" + n;
+  }
+  setMusicOn(on) {
+    try { localStorage.setItem("floor-music", on ? "1" : "0"); } catch (_) {}
+    try { this.start(); Promise.resolve(this.ctx.resume()).then(() => this.setMusic(on)).catch(e => console.warn("music", e)); } catch (e) { console.warn("music", e); }
+  }
+  setVolumeSaved(v) { this.setVolume(v); try { localStorage.setItem("floor-volume", String(this.vol)); } catch (_) {} }
 }
-function openURL(url) {
+// ---- web/page.mjs ----
+// SPDX-License-Identifier: MIT
+//
+// The parts of the page that both pages (the full page and the shared
+// floor) use: the element #home, the note while the app loads, the theme,
+// a window for a link, and the sound of the floor with its saved settings.
+
+// The settings of this copy of the page (#home); a bad element gives {}.
+const HOME = (() => { try { const x = JSON.parse(document.getElementById("home").textContent); return x && typeof x === "object" && !Array.isArray(x) ? x : {}; } catch (_) { return {}; } })();
+const HOME_TITLE = document.title;
+const note = document.getElementById("note"), stage = document.getElementById("stage");
+const say = t => { note.textContent = t; note.hidden = false; };
+const dark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Opens an address of floorURL in a new window. A blocked window: a link
+// that the page clicks, and last the address as text in the app.
+function openURL(url, app) {
   let w = null;
   try { w = window.open(url, "_blank", "noopener,noreferrer"); } catch (_) {}
   if (w) return;
-  // A blocked window: a link that the page clicks, and last the address as text.
   try {
     const a = document.createElement("a");
     a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
@@ -317,14 +567,62 @@ function openURL(url) {
   }
 }
 
+// The sound of the floor with the settings of an earlier visit. Nothing
+// plays before a click or a key of the person, as the browsers require.
+const sound = new Chip();
+const saved = { music: false };
+try { sound.on = localStorage.getItem("floor-sound") === "1"; } catch (_) {}
+try { saved.music = localStorage.getItem("floor-music") === "1"; } catch (_) {}
+try { const v = Number(localStorage.getItem("floor-volume")); if (v >= 1 && v <= 4) sound.vol = v; } catch (_) {}
+const wake = () => {
+  if (!sound.on && !saved.music) return;
+  try { sound.start(); Promise.resolve(sound.ctx.resume()).then(() => { if (saved.music && !sound.music) sound.setMusic(true); }); } catch (_) {}
+};
+addEventListener("pointerdown", wake, { capture: true });
+addEventListener("keydown", wake, { capture: true });
+// A hidden page stops the clock of the audio; it runs again on return.
+document.addEventListener("visibilitychange", () => {
+  if (!sound.ctx) return;
+  try { if (document.hidden) sound.ctx.suspend(); else if (sound.on || sound.music) sound.ctx.resume(); } catch (_) {}
+});
+
+// The requests of the app about the sound: true when req was one.
+function soundRequest(req) {
+  if (req.op === "sfx") { sound.play(String(req.name), req); return true; }
+  if (req.op === "sound") { sound.set(req.on === "1"); return true; }
+  if (req.op === "music") { saved.music = req.on === "1"; sound.setMusicOn(saved.music); return true; }
+  if (req.op === "volume") { sound.setVolumeSaved(Number(req.v)); return true; }
+  return false;
+}
+
+// The first script of the app: the theme, reduced motion, and the sound.
+const startTcl = () => "set ::DARK " + (dark() ? 1 : 0) + "\nset ::REDUCED " + (reducedMotion() ? 1 : 0) + "\nset ::fsound " + (sound.on ? 1 : 0) + "\nset ::fmusic " + (saved.music ? 1 : 0) + "\nset ::fvol " + sound.vol + "\n";
+// ---- web/main.mjs ----
+// SPDX-License-Identifier: MIT
+//
+// The full page. It holds no content of its own: it reads the data of the
+// artifact's store (or the file data.json next to it), gives it to the ztk
+// app as a Tcl script (mainTcl), and writes the answers and the messages
+// of the app back to the store.
+
+note.textContent = "Loading " + HOME_TITLE + ".";
+const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
+let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
+
+// The mood of the music: the part of the day from the real sky at the
+// place of the page, and a quiet floor when all three seats are off.
+sound.mood = () => {
+  const st = S.floor && typeof S.floor.status === "object" && S.floor.status ? S.floor.status : {};
+  return { variant: partOfDay(Date.now()), quiet: ["W", "M", "L"].every(k => st[k] === "off") };
+};
+
 // A line of the app that starts with "@@" is a request to the page.
 function onLog(text) {
   for (const line of String(text).split("\n")) {
     if (!line.startsWith("@@")) { if (line.trim()) console.log(line); continue; }
     let req; try { req = JSON.parse(line.slice(2)); } catch (_) { continue; }
-    if (req.op === "sfx") { sound.play(String(req.name)); continue; }
-    if (req.op === "sound") { sound.set(req.on === "1"); continue; }
-    if (req.op === "open") { const url = floorURL(req); if (url) openURL(url); continue; }
+    if (soundRequest(req)) continue;
+    if (req.op === "open") { const url = floorURL(req); if (url) openURL(url, app); continue; }
     if (!db) continue;
     const at = new Date().toISOString();
     if (req.op === "answer" && /^[A-Za-z0-9_-]{1,80}$/.test(req.id || "")) db.doc("questions/" + req.id).update({ answer: String(req.text).slice(0, 2000), answeredAt: at }).catch(e => console.warn("answer not saved", e));
@@ -334,13 +632,18 @@ function onLog(text) {
 
 async function apply() {
   if (!S.main || tcl == null) return;
-  const data = script(S);
+  let data;
+  try {
+    const out = mainTcl(S, { home: HOME, homeTitle: HOME_TITLE, store: !!db });
+    document.title = out.title;
+    data = out.tcl;
+  } catch (e) { console.warn("the data was not read", e); return; }
   if (!app) {
     if (starting) { again = true; return; }
     starting = true;
     try {
       const { mount } = await import("./ztk.js");
-      app = await mount(stage, { script: "set ::DARK " + (dark() ? 1 : 0) + "\nset ::REDUCED " + (matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0) + "\nset ::fsound " + (sound.on ? 1 : 0) + "\n" + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
+      app = await mount(stage, { script: startTcl() + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
       note.hidden = true;
       fit();
       addEventListener("resize", fit);
@@ -354,17 +657,21 @@ async function apply() {
   try { app.eval(data + "refresh\n"); } catch (e) { console.warn("refresh failed", e); }
   fit();
 }
-// The window of the app takes the size of the page. A script can change the
-// size that its content asks for, so the page sets the size again after it.
+// The window of the app takes the size of the page. A call with the size of
+// the last fit does nothing, so a change of the data costs no second
+// drawing. The same size two times does nothing in ztk, so the page sets
+// another size first.
+let lastFit = "";
 function fit() {
   if (!app) return;
   const r = stage.getBoundingClientRect();
   if (!(r.width > 0 && r.height > 0)) return;
   const w = Math.round(r.width), h = Math.round(r.height);
-  // The same size two times does nothing, so the page sets another size first.
+  if (w + "x" + h === lastFit) return;
+  lastFit = w + "x" + h;
   app.resize(w, h - 1);
   app.resize(w, h);
-  try { app.eval("wm geometry . " + w + "x" + h + "; after 150 {plandraw; donedraw; redraw; floordraw}"); } catch (_) {}
+  try { app.eval("wm geometry . " + w + "x" + h + "; after 150 {floordraw; set ::tabstale {.nb.plan .nb.done .nb.r .nb.q .nb.p}; tabfresh}"); } catch (_) {}
 }
 const later = () => { clearTimeout(timer); timer = setTimeout(apply, 80); };
 
@@ -376,7 +683,7 @@ db = window.claude && window.claude.use ? await window.claude.use("db") : null;
 if (db) {
   db.doc("state/main").onSnapshot(s => { S.main = s.exists ? s.data() : null; if (S.main) clearTimeout(wait); later(); }, fail);
   // The plan is one document with a list of items.
-  db.doc("state/plan").onSnapshot(s => { S.plan = s.exists ? (s.data().items || []) : []; later(); }, fail);
+  db.doc("state/plan").onSnapshot(s => { S.plan = s.exists && Array.isArray(s.data().items) ? s.data().items : []; later(); }, fail);
   // The floor is one document: crates, dock, lamps, release, and shift.
   db.doc("state/floor").onSnapshot(s => { S.floor = s.exists ? s.data() : null; later(); }, fail);
   // A river document is one entry, or a block of older entries in `entries`.

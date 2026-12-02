@@ -334,7 +334,17 @@
       "wind_mph": 9,
       "wind_dir": 250,
       "at": "2026-12-01T19:00:00Z"
-    }
+    },
+    "board": [
+      {
+        "label": "BUILDS",
+        "value": "3 of 3 green"
+      },
+      {
+        "label": "QA PASS",
+        "value": "macOS at work"
+      }
+    ]
   },
   "river": [
     {

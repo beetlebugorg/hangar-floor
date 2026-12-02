@@ -1,0 +1,24 @@
+<title>@TITLE@ floor</title>
+<script type="application/json" id="home">@HOME@</script>
+<!-- SPDX-License-Identifier: MIT. The shell of the shared floor: tools/build-app.tcl puts the title, #home, and the joined modules of web/ into it. -->
+<link rel="icon" href="data:,">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: the ztk app fills the page. The page itself has only a short note while the app loads. */
+:root { --bg: #f7f3e8; --fg: #26231c; --soft: #6a6456; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #171612; --fg: #ece7da; --soft: #a39c8a; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #171612; --fg: #ece7da; --soft: #a39c8a; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+#frame { position: fixed; top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
+/* The app sets the position of its own element, so the element sits inside the fixed frame. */
+#stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
+#note { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; color: var(--soft); padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); pointer-events: none; }
+#note[hidden] { display: none; }
+</style>
+<div id="frame"><div id="stage"></div></div>
+<div id="note">Loading the floor.</div>
+<script type="module">
+@SCRIPT@
+</script>
+<script type="application/json" id="snapshot">{}</script>

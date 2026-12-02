@@ -171,6 +171,15 @@ let logged = false;
 /// The renderers that this file has, in the order of "auto".
 export const renderers = ["webgpu", "webgl2", "cpu"];
 
+/// The order of "auto" for the browser of the user agent `ua`. Safari
+/// and each other WebKit browser (all browsers on iOS) start with WebGL
+/// 2: their first WebGPU frame draws a label as a black box (ztk issue
+/// 674). `?renderer=webgpu` still selects WebGPU there.
+export function autoRenderers(ua) {
+  const webkit = /AppleWebKit\//.test(ua) && !/(Chrome|Chromium|Edg)\//.test(ua);
+  return webkit ? ["webgl2", "webgpu", "cpu"] : renderers;
+}
+
 // True after a WebGPU canvas of the page fell back to WebGL 2. Each later
 // app of the page with "auto" then starts with WebGL 2.
 let webgpuFailed = false;
@@ -373,6 +382,8 @@ export async function start(firstCanvas, options = {}) {
   dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   document.addEventListener("themechange", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
   reduce.addEventListener("change", () => ex.ztk_reduce_motion(reduce.matches), { signal });
+  // A hidden page pauses the loop of ztk::game, as an app in the background does.
+  document.addEventListener("visibilitychange", () => ex.ztk_visible?.(!document.hidden), { signal });
 
   // Puts a string (as UTF-8) or a Uint8Array into the memory of the module for f.
   const withBytes = (text, f) => {
@@ -431,7 +442,8 @@ export async function start(firstCanvas, options = {}) {
   };
   if (want !== "auto" && !makers[want]) throw new Error(`ztk: no renderer "${want}"`);
   let renderer = null;
-  for (const name of want === "auto" ? renderers : [want]) {
+  const order = want === "auto" ? autoRenderers(globalThis.navigator?.userAgent ?? "") : [want];
+  for (const name of order) {
     if (name === "webgpu" && want === "auto" && webgpuFailed) continue;
     try {
       renderer = await makers[name]();

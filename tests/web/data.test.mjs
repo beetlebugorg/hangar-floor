@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: MIT
+//
+// The checks of the settings and the Tcl text of web/data.mjs, with
+// hostile data. Run: node tests/web/data.test.mjs
+import { cfg, reposOf, placeOf, settings, plainText, tq, floorTcl, mainTcl, floorURL, PLACE0, tzLabel } from "../../web/data.mjs";
+
+let fail = 0, n = 0;
+const check = (label, ok, got) => { n++; if (!ok) { fail++; console.log("FAIL " + label + " -> " + JSON.stringify(got)); } };
+console.debug = () => {};
+
+// The repos: only checked parts; at most 12.
+const r = reposOf({ lumen: "example-org/lumen", "Bad Name": "a/b", web: "x/../y", dot: ".hidden/x", num: 7, ok2: "a-b/c.d" });
+check("reposOf keeps only the checked entries", [...r.keys()].join(",") === "lumen,ok2", [...r.keys()]);
+check("reposOf of a list or of nothing", reposOf([1]).size === 0 && reposOf(null).size === 0, "");
+check("at most 12 repos", reposOf(Object.fromEntries(Array.from({ length: 20 }, (_, i) => ["r" + i, "o/r" + i]))).size === 12, "");
+// The place: numbers for lat and lon, else Washington.
+check("a place with no numbers is the default", placeOf({ name: "X", lat: "n", lon: 999 }) === PLACE0, "");
+check("a place keeps its name and zone", placeOf({ name: "Berlin", lat: 52.5, lon: 13.4, tz: "Europe/Berlin" }).tz === "Europe/Berlin", "");
+// The settings: main first, then #home; the zone of the place.
+settings({ place: { name: "Berlin", lat: 52.5, lon: 13.4, tz: "Europe/Berlin" } }, { repos: { lumen: "example-org/lumen" } });
+check("the zone comes from the place", cfg.TZ === "Europe/Berlin" && cfg.REPOS.has("lumen"), cfg.TZ);
+settings({ tz: "Mars/Olympus" }, {});
+check("an unknown zone gives the zone of the place", cfg.TZ === PLACE0.tz, cfg.TZ);
+check("the label of a zone", tzLabel(new Date("2026-12-02T17:00:00Z")) === "ET", tzLabel(new Date()));
+// Plain text and Tcl words: nothing of the data runs as code.
+check("plainText drops tags and control characters", plainText("a<b>\u0001c", 10) === "a b c", plainText("a<b>\u0001c", 10));
+check("tq quotes each special character", tq('[exec rm] $x {y} "z" \\') === '"\\[exec rm\\] \\$x \\{y\\} \\"z\\" \\\\"', tq('[exec rm] $x {y} "z" \\'));
+// The floor of hostile data still gives one Tcl dict, and skips bad entries.
+const hostile = { prs: [5, null, [1], { repo: "zz", n: {}, who: "Z", stage: "orbit", t: [1] }], issues: "x", lamps: { gate: "purple", ci: 5 }, status: { W: "dancing" }, weather: { kind: "hail", cloud: "lots" }, release_state: "flying", talk: [{ from: "Q", kind: "fax" }, 5], board: [{ label: "<b>X</b>", value: {} }, "bad"], dock: "many" };
+const ft = floorTcl(hostile, new Date("2026-12-02T17:00:00Z"), "");
+check("a hostile floor gives a dict with one PR", (ft.match(/\[dict create repo /g) || []).length === 1, ft.slice(0, 80));
+check("an unknown weather kind is clear, and an unknown status is work", ft.includes(" kind clear ") && ft.includes("status [dict create W work"), "");
+check("an unknown release state is empty", ft.includes(" release_state {}"), "");
+check("a board label is plain text", ft.includes('label "b X /b"'), ft.match(/label "[^"]*"/));
+// The whole page: a title, read-only without a store, and the zone label.
+const out = mainTcl({ main: { title: "<i>Shop</i>", repos: { lumen: "example-org/lumen" } }, river: [{ k: "release", t: "2026-12-02T01:00:00Z", r: "x", b: {} }, 7], plan: {}, questions: [{ options: "x" }], inbox: null, floor: null }, { home: {}, homeTitle: "T", store: false });
+check("the title is plain text", out.title === "i Shop /i", out.title);
+check("no store: read-only", out.tcl.includes("set ::READONLY 1"), "");
+check("one river entry, kind release", (out.tcl.match(/kind "release"/g) || []).length === 1, "");
+check("with no title and no store the title is Hangar Floor", mainTcl({ main: {} }, { home: {}, homeTitle: "Live", store: false }).title === "Hangar Floor", "");
+check("with a store the title is the <title> of the page", mainTcl({ main: {} }, { home: {}, homeTitle: "Live", store: true }).title === "Live", "");
+// The addresses: only checked repos and integer numbers.
+settings({ repos: { lumen: "example-org/lumen" } }, {});
+check("a PR address", floorURL({ kind: "pr", repo: "lumen", n: "44" }) === "https://github.com/example-org/lumen/pull/44", floorURL({ kind: "pr", repo: "lumen", n: "44" }));
+check("no address for an unknown repo, kind, or number", ["zz", "lumen"].every(repo => floorURL({ kind: "pr", repo: repo === "zz" ? "zz" : repo, n: repo === "zz" ? "1" : "1.5" }) === "") && floorURL({ kind: "x", repo: "lumen", n: "1" }) === "", "");
+console.log(`tests/web/data.test.mjs: ${n} checks, ${fail} failed`);
+process.exit(fail ? 1 : 0);

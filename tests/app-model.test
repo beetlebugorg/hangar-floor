@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MIT
+#
+# The model of the data (app/model.tcl): hostile data never stops the page.
+source [file join [file dirname [info script]] .. app model.tcl]
+
+test app-model-1 {get gives the default for a missing key and for a value that is no dict} -body {
+    list [floor::model::get {a 1} a] [floor::model::get {a 1} b x] [floor::model::get "\{unbalanced" a y] [floor::model::get {} a]
+} -result {1 x y {}}
+
+test app-model-2 {a river kind that the app does not know is a note; release is a kind} -body {
+    lmap k {merged release zzz {} you} { floor::model::kind $k }
+} -result {merged release note note you}
+
+test app-model-3 {clean drops entries that are no dicts and fills each missing key} -body {
+    set d [floor::model::clean [dict create RIVER [list {kind release head v1} "\{bad" {kind zzz} [list kind merged refs "\{x" body {a b}]] PLAN {7 {th Releases}}]]
+    list [lmap e [dict get $d RIVER] { dict get $e kind }] [dict get [lindex [dict get $d RIVER] 2] refs] [dict get $d PLAN]
+} -result {{release note merged} {} {{th Releases s {} d {} who {} t {}}}}
+
+test app-model-4 {clean makes each list of the data a list, and the floor a dict} -body {
+    set d [floor::model::clean [dict create THEMES "\{bad" NOW "\{bad" QUEUE "\{bad" FLOOR "\{bad" QUESTIONS [list [list id q1 options "\{x"]]]]
+    list [dict get $d THEMES] [dict get $d NOW] [dict get $d QUEUE] [dict get $d FLOOR] [dict get [lindex [dict get $d QUESTIONS] 0] options] [dict get $d INBOX]
+} -result {{} {test {}} {} {} {} {}}
+
+test app-model-5 {the queue keeps only pairs of a state and a text} -body {
+    floor::model::cleanQueue [dict create "Linux, coordinator" {{now {Gate of three}} single {a b c}} macOS "\{bad"]
+} -result {{Linux, coordinator} {{now {Gate of three}}}}
+
+test app-model-6 {a status that is not work, qa, or off is work} -body {
+    set f {status {W off M qa L dancing}}
+    lmap w {W M L Z} { floor::model::status $f $w }
+} -result {off qa work work}
+
+test app-model-7 {the release state: a known state, else released after the end of QA} -body {
+    list [floor::model::relstate {release_state publishing}] [floor::model::relstate {release_state flying}] \
+        [floor::model::relstate {shift {qa_end_s 100} now 200}] [floor::model::relstate {shift {qa_end_s 300} now 200}]
+} -result {publishing idle released idle}
+
+test app-model-8 {the counts by stage, an unknown stage at a bench, and the last shipped PR} -body {
+    set f [dict create prs [list {stage gate} {stage orbit} {stage shipped since_s 5 n 1} {stage shipped since_s 9 n 2} "\{bad" {stage back}]]
+    set c [floor::model::counts $f]
+    list [dict get $c bench] [dict get $c gate] [dict get $c shipped] [dict get $c back] [dict get [dict get $c last] n]
+} -result {1 1 2 1 2}
+
+test app-model-9 {the title and the names of the repos} -body {
+    list [floor::model::title ""] [floor::model::title "The Shop"] [floor::model::repoNames {a}] [floor::model::repoNames {a b}] [floor::model::repoNames {a b c}]
+} -result {{Hangar Floor} {The Shop} a {a and b} {a, b, and c}}
+
+cleanupTests

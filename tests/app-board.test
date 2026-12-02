@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: MIT
+#
+# The rows of the flip board (app/board.tcl).
+set here [file dirname [info script]]
+foreach f {model board} { source [file join $here .. app $f.tcl] }
+
+set floor [dict create prs [list {stage bench} {stage gate} {stage gate} {stage ci} {stage shipped since_s 9 repo lumen n 38 t {The exit code}} {stage back}] \
+    lamps {ci amber} release v0.4.0 shift {qa_end_et {11 pm}} dock 3]
+
+test app-board-1 {the numbers of the board} -body {
+    set v [floor::board::values $floor "Hangar Floor"]
+    lmap k {merged open gate ci release issues} { dict get $v $k }
+} -result {2 4 2 RUNNING {v0.4.0 AT 11 pm} 3}
+
+test app-board-2 {the words of CI and of the release state} -body {
+    set out {}
+    foreach ci {green red purple ""} { lappend out [dict get [floor::board::values [dict create lamps [dict create ci $ci]] t] ci] }
+    foreach st {publishing released} { lappend out [dict get [floor::board::values [dict create release v1 release_state $st] t] release] }
+    lappend out [dict get [floor::board::values {} t] release] [dict get [floor::board::values {dock many} t] issues]
+} -result {GREEN RED IDLE IDLE {v1 NOW} {v1 LEFT} - 0}
+
+test app-board-3 {the turning row: the last shipped PR with its request, the sun, and the custom rows} -body {
+    set f [dict merge $floor [dict create sky {rise_et {7:08 am} set_et {4:46 pm}} board [list {label BUILDS value {3 of 3}} "\{bad" {} {label {} value {}}]]]
+    set rot [dict get [floor::board::values $f t] rotlist]
+    list [llength $rot] [lindex $rot 0 1] [lindex $rot 1 0] [lindex $rot 2 0]
+} -result {3 {pr lumen 38} {SUNRISE 7:08 am  SUNSET 4:46 pm} {BUILDS  3 of 3}}
+
+test app-board-4 {a board with nothing to turn shows the title} -body {
+    dict get [floor::board::values {} "The Shop"] rotlist
+} -result {{{The Shop} {}}}
+
+test app-board-5 {a flap steps at most five letters around the drum and ends at the new letter} -body {
+    set ok 1
+    foreach {a b} {A B A Z 0 9 " " X Z A} {
+        foreach r {0 0.5 0.99} {
+            set p [floor::board::path $a $b $r]
+            if {[llength $p] > 5 || [lindex $p end] ne $b} { set ok 0 }
+        }
+    }
+    list $ok [floor::board::path A B 0] [floor::board::path % B 0]
+} -result {1 B B}
+
+test app-board-6 {a text cut or filled to the flaps} -body {
+    list [floor::board::pad ABC 5] [floor::board::pad ABCDEF 3]
+} -result {{ABC  } ABC}
+
+cleanupTests

@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MIT
+#
+# The air traffic (app/traffic.tcl): the schedule from given random numbers,
+# and the path of a pass.
+source [file join [file dirname [info script]] .. app traffic.tcl]
+set clear [dict create kind clear cloud 0.1]
+
+test app-traffic-1 {the same random numbers give the same pass} -body {
+    set a [floor::traffic::choose {0.5 0.1 0.2 0.3 0.7} $clear "" 0]
+    set b [floor::traffic::choose {0.5 0.1 0.2 0.3 0.7} $clear "" 0]
+    list [expr {$a eq $b}] $a
+} -result {1 {type narrow kind takeoff dir -1 gap 800}}
+
+test app-traffic-2 {a high mix gives a helicopter or a biplane, and both cross} -body {
+    list [dict get [floor::traffic::choose {0 0.95 0 0.1 0} $clear "" 0] type] [dict get [floor::traffic::choose {0 0.95 0 0.1 0} $clear "" 0] kind] \
+        [dict get [floor::traffic::choose {0 0.9 0 0.1 0} $clear "" 0] type]
+} -result {heli cruise biplane}
+
+test app-traffic-3 {no plane cruises in fog or under a full cover; the helicopter still does} -body {
+    set fog [dict create kind fog cloud 0.5]
+    list [dict get [floor::traffic::choose {0 0.1 0 0.9 0} $fog "" 0] kind] [dict get [floor::traffic::choose {0 0.95 0 0.9 0} $fog "" 0] kind]
+} -result {takeoff cruise}
+
+test app-traffic-4 {the gap: 40 to 120 seconds, two times in rain, two and a half when quiet} -body {
+    list [dict get [floor::traffic::choose {0 0 0 0 0} $clear "" 0] gap] [dict get [floor::traffic::choose {1 0 0 0 0} $clear "" 0] gap] \
+        [dict get [floor::traffic::choose {0 0 0 0 0} {kind rain cloud 0.9} "" 0] gap] [dict get [floor::traffic::choose {0 0 0 0 0} $clear "" 1] gap]
+} -result {400 1200 800 1000}
+
+test app-traffic-5 {the planes go into the wind} -body {
+    list [dict get [floor::traffic::choose {0 0 0 0 0} $clear 270 0] dir] [dict get [floor::traffic::choose {0 0 0 0 0} $clear 90 0] dir] [dict get [floor::traffic::choose {0 0 0 0 0.9} $clear "" 0] dir]
+} -result {1 -1 -1}
+
+test app-traffic-6 {a takeoff rolls on the runway, then climbs; a landing is the same path back} -body {
+    set band {0 1000 0 300 300 280}
+    set up [dict create type narrow kind takeoff dir 1 yc 40]
+    set down [dict create type narrow kind landing dir 1 yc 40]
+    lassign [floor::traffic::pos $up $band 0] x0 y0
+    lassign [floor::traffic::pos $up $band 0.3] x1 y1
+    lassign [floor::traffic::pos $up $band 1] x2 y2
+    lassign [floor::traffic::pos $down $band 1] x3 y3 p3 s3 h3
+    list [expr {$y0 == 280 && $y1 == 280}] [expr {$x1 > $x0 && $x2 > $x1}] [expr {$y2 < 280}] [expr {$y3 == 280}] $h3
+} -result {1 1 1 1 -1}
+
+test app-traffic-7 {a cruise crosses the whole band, and the hero climbs and grows small} -body {
+    set band {0 1000 0 300 300 280}
+    lassign [floor::traffic::pos {type wide kind cruise dir 1 yc 40} $band 0] xa ya
+    lassign [floor::traffic::pos {type wide kind cruise dir 1 yc 40} $band 1] xb
+    lassign [floor::traffic::pos {type cargo kind hero dir 1 yc 0} $band 0] hx0 hy0 hp0 hs0
+    lassign [floor::traffic::pos {type cargo kind hero dir 1 yc 0} $band 1] hx1 hy1 hp1 hs1
+    list $xa $ya $xb [expr {$hy1 < $hy0}] [expr {$hs1 < $hs0}]
+} -result {-60 40 1060 1 1}
+
+test app-traffic-8 {each shape has a size, a count of steps, and its four parts} -body {
+    set ok 1
+    dict for {type s} [floor::traffic::shapes] {
+        foreach k {size n jet body wing tail extra} { if {![dict exists $s $k]} { set ok 0 } }
+    }
+    list [dict size [floor::traffic::shapes]] $ok
+} -result {8 1}
+
+cleanupTests

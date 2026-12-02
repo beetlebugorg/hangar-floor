@@ -1,3 +1,638 @@
+# river.tcl: built by tools/build-app.tcl from app/ (the order of app/files.list).
+# Edit the files of app/, not this file.
+
+# ---- app/color.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# Colors and eases of the floor, as pure functions: a mix of two colors
+# #rrggbb at a part t from 0 to 1, and an ease in and out. The drawing
+# code and the sky use them; they have no state and need no Tk.
+
+namespace eval floor::color {
+    namespace export mix ease
+}
+
+# The color between a and b at t (0 gives a, 1 gives b), clamped.
+proc floor::color::mix {a b t} {
+    scan $a #%2x%2x%2x r1 g1 b1
+    scan $b #%2x%2x%2x r2 g2 b2
+    set t [expr {max(0.0, min(1.0, $t))}]
+    format #%02x%02x%02x [expr {int($r1 + ($r2 - $r1) * $t)}] [expr {int($g1 + ($g2 - $g1) * $t)}] [expr {int($b1 + ($b2 - $b1) * $t)}]
+}
+
+# A cubic ease in and out of t from 0 to 1, clamped.
+proc floor::color::ease {t} {
+    set t [expr {max(0.0, min(1.0, $t))}]
+    expr {$t < 0.5 ? 4 * $t * $t * $t : 1 - pow(-2 * $t + 2, 3) / 2}
+}
+
+# ---- app/model.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The model of the data: the page gives the app Tcl lists and dicts, and
+# these pure functions make them safe before any drawing. A value of the
+# data is never a key of an array or a dict without a check here: an
+# unknown kind, stage, status, or state gets a default, and an entry that
+# is not a dict is dropped. One bad entry never stops the page.
+
+namespace eval floor::model {
+    namespace export get kind clean cleanList status relstate counts title repoNames
+    # The kinds of a river entry; any other kind is "note".
+    variable KINDS {merged problem fixed decision design you release note}
+    # The keys that the app reads from each list of the data.
+    variable KEYS {
+        RIVER {time day hour kind refs head body}
+        PLAN {th s d who t}
+        QUESTIONS {id from time text options answer}
+        INBOX {time from text reply}
+    }
+}
+
+# The value of key k of dict d, or def when d is no dict or has no k.
+proc floor::model::get {d k {def ""}} {
+    if {[catch {dict exists $d $k} ok] || !$ok} { return $def }
+    return [dict get $d $k]
+}
+
+# The kind of a river entry: a known kind, else "note".
+proc floor::model::kind {k} {
+    variable KINDS
+    expr {$k in $KINDS ? $k : "note"}
+}
+
+# Keeps only the dicts of a list, each with each key of keys (empty when
+# missing). A value that is no list gives an empty list.
+proc floor::model::cleanList {list keys} {
+    if {[catch {llength $list}]} { return {} }
+    set out {}
+    foreach e $list {
+        if {[catch {dict size $e}]} continue
+        foreach k $keys { if {![dict exists $e $k]} { dict set e $k "" } }
+        lappend out $e
+    }
+    return $out
+}
+
+# The whole data made safe: a dict with the keys RIVER PLAN QUESTIONS
+# INBOX THEMES NOW QUEUE FLOOR, as the page sets them, gives the same
+# dict with safe values.
+proc floor::model::clean {data} {
+    variable KEYS
+    set out [dict create]
+    dict for {name keys} $KEYS { dict set out $name [cleanList [get $data $name] $keys] }
+    set river {}
+    foreach e [dict get $out RIVER] {
+        dict set e kind [kind [dict get $e kind]]
+        foreach v {refs body} { if {[catch {llength [dict get $e $v]}]} { dict set e $v {} } }
+        lappend river $e
+    }
+    dict set out RIVER $river
+    set qs {}
+    foreach q [dict get $out QUESTIONS] {
+        if {[catch {llength [dict get $q options]}]} { dict set q options {} }
+        lappend qs $q
+    }
+    dict set out QUESTIONS $qs
+    set themes [get $data THEMES]
+    dict set out THEMES [expr {[catch {llength $themes}] ? {} : $themes}]
+    set now [get $data NOW]
+    if {[catch {llength [get $now test]}]} { set now [dict create test {}] }
+    dict set out NOW [dict create test [get $now test]]
+    dict set out QUEUE [cleanQueue [get $data QUEUE]]
+    set f [get $data FLOOR]
+    dict set out FLOOR [expr {[catch {dict size $f}] ? {} : $f}]
+    return $out
+}
+
+# The queue: a session name -> a list of pairs {state text}.
+proc floor::model::cleanQueue {queue} {
+    set q [dict create]
+    if {[catch {dict size $queue}]} { return $q }
+    dict for {who items} $queue {
+        if {[catch {llength $items}]} continue
+        set keep {}
+        foreach it $items { if {![catch {llength $it} n] && $n == 2} { lappend keep $it } }
+        dict set q $who $keep
+    }
+    return $q
+}
+
+# The status of a seat: work, qa, or off. A missing or other value is work.
+proc floor::model::status {floor who} {
+    set v [get [get $floor status] $who]
+    expr {$v in {work qa off} ? $v : "work"}
+}
+
+# The state of the release: idle, building, publishing, or released. With
+# no state, the plane leaves at the end of QA.
+proc floor::model::relstate {floor} {
+    set st [get $floor release_state]
+    if {$st in {idle building publishing released}} { return $st }
+    set qe [get [get $floor shift] qa_end_s 0]
+    set now [get $floor now 0]
+    if {[string is integer -strict $qe] && [string is integer -strict $now] && $qe > 0 && $now > $qe} { return released }
+    return idle
+}
+
+# The counts of the crates by stage (bench gate ci shipped back; any other
+# stage counts as bench), and the last shipped PR (by its time) or "".
+proc floor::model::counts {floor} {
+    set cnt [dict create bench 0 gate 0 ci 0 shipped 0 back 0]
+    set last ""
+    set lasts -1
+    set prs [get $floor prs]
+    if {[catch {llength $prs}]} { set prs {} }
+    foreach p $prs {
+        if {[catch {dict size $p}]} continue
+        set st [get $p stage]
+        dict incr cnt [expr {[dict exists $cnt $st] ? $st : "bench"}]
+        if {$st eq "shipped"} {
+            set s [get $p since_s 0]
+            if {![string is integer -strict $s]} { set s 0 }
+            if {$s > $lasts} { set lasts $s; set last $p }
+        }
+    }
+    dict set cnt last $last
+    return $cnt
+}
+
+# The heading: the title of the data, or "Hangar Floor".
+proc floor::model::title {title} {
+    expr {$title eq "" ? "Hangar Floor" : $title}
+}
+
+# The repos as words: "a", "a and b", "a, b, and c".
+proc floor::model::repoNames {repos} {
+    if {[llength $repos] < 3} { return [join $repos " and "] }
+    return "[join [lrange $repos 0 end-1] {, }], and [lindex $repos end]"
+}
+
+# ---- app/sky.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The light of the scene from the sun, as pure functions. The page gives
+# the elevation of the real sun at the place of the page; the dark of the
+# scene goes from 0 (day) through 1 (dusk) to 2 (night). The palette
+# mixes three sets of colors (day, dusk, night) by the dark, and the sky
+# is twenty bands from the top colors to the horizon colors, then the
+# weather: grey for cloud, a cool tone for rain, pale fog low down. It uses
+# floor::color and floor::model::get.
+
+namespace eval floor::sky {
+    namespace export dark palette band
+    # The palettes of day, dusk (warm and dim), and night.
+    variable DAY {sky0 #7ea6d6 sky1 #a8c4e4 sky2 #dcd4e2 sky3 #f4d8b0 hill #9c92bf hill2 #8076a6 pier #4b4272 wall #6d6394
+        wall2 #5d5385 mach #40386a mach2 #312a56 ground #2f2748 edge #8a7fb4 shade #221c38}
+    variable DUSK {sky0 #24204a sky1 #4a3366 sky2 #9a4f6e sky3 #e0885e hill #3a2c52 hill2 #2c2242 pier #211a36 wall #3a2d56
+        wall2 #31264b mach #2a2044 mach2 #1f1836 ground #241b36 edge #6f5a8f shade #150f22}
+    variable NIGHT {sky0 #080a1c sky1 #10142e sky2 #1a1d3e sky3 #262650 hill #141530 hill2 #0f1026 pier #0b0b1c wall #1b1a36
+        wall2 #16152d mach #15142c mach2 #0f0e22 ground #0c0b1a edge #2e2c52 shade #060510}
+}
+
+# The dark of the scene from the floor data: the sun (key sky, elev) when
+# there is one: night below -12 degrees, a deep blue twilight to -6, the
+# dusk bands to 0, a warm low sun to 8, then day. Old data with no sky
+# follows the shift (work_end_s, qa_end_s, now).
+proc floor::sky::dark {floor} {
+    set e [floor::model::get [floor::model::get $floor sky] elev]
+    if {[string is double -strict $e]} {
+        if {$e <= -12} { return 2.0 }
+        if {$e <= -6} { return [expr {2.0 - 0.6 * ($e + 12) / 6.0}] }
+        if {$e <= 0} { return [expr {1.4 - 0.4 * ($e + 6) / 6.0}] }
+        if {$e <= 8} { return [expr {1.0 - 0.75 * $e / 8.0}] }
+        if {$e <= 20} { return [expr {0.25 - 0.25 * ($e - 8) / 12.0}] }
+        return 0.0
+    }
+    set p 0.0
+    set sh [floor::model::get $floor shift]
+    set we [floor::model::get $sh work_end_s 0]
+    set qe [floor::model::get $sh qa_end_s 0]
+    set now [floor::model::get $floor now 0]
+    if {[string is integer -strict $we] && [string is integer -strict $qe] && [string is integer -strict $now] && $we > 0 && $qe > $we && $now > 0} {
+        if {$now < $we - 13 * 3600} { set p 2.0 } \
+        elseif {$now < $we - 3600} { set p 0.0 } \
+        elseif {$now < $we} { set p [expr {($now - ($we - 3600)) / 3600.0}] } \
+        elseif {$now < $qe} { set p [expr {1 + 0.75 * ($now - $we) / double($qe - $we)}] } \
+        else { set p 2.0 }
+    }
+    return $p
+}
+
+# The palette at the dark p, as a dict of the color names, with dark (p),
+# lampk (the lamps, 0 off to 1 on: on below about -1 degrees with a short
+# ease; with no sun, on from a dark of 1.3), and lit (1 when lampk > 0).
+proc floor::sky::palette {p elev} {
+    variable DAY
+    variable DUSK
+    variable NIGHT
+    set p [expr {max(0.0, min(2.0, $p))}]
+    set out [dict create]
+    dict for {k day} $DAY {
+        if {$p <= 1} {
+            dict set out $k [floor::color::mix $day [dict get $DUSK $k] [floor::color::ease $p]]
+        } else {
+            dict set out $k [floor::color::mix [dict get $DUSK $k] [dict get $NIGHT $k] [floor::color::ease [expr {$p - 1}]]]
+        }
+    }
+    dict set out dark $p
+    set lampk [expr {[string is double -strict $elev] ? max(0.0, min(1.0, (1.0 - $elev) / 4.0)) : ($p >= 1.3 ? 1.0 : 0.0)}]
+    dict set out lampk $lampk
+    dict set out lit [expr {$lampk > 0}]
+    return $out
+}
+
+# The color of band k (0 at the top, 19 at the horizon) at the dark p, with
+# the weather wx (a dict of floor::weather::of, or "" for none).
+proc floor::sky::band {k p wx} {
+    variable DAY
+    variable DUSK
+    variable NIGHT
+    set u [expr {$k / 19.0 * 3}]
+    set a [expr {min(2, int($u))}]
+    set t [expr {$u - $a}]
+    set b [expr {$a + 1}]
+    set lerp {{pal a b t} { floor::color::mix [dict get $pal sky$a] [dict get $pal sky$b] $t }}
+    if {$p <= 1} {
+        set col [floor::color::mix [apply $lerp $DAY $a $b $t] [apply $lerp $DUSK $a $b $t] [floor::color::ease $p]]
+    } else {
+        set col [floor::color::mix [apply $lerp $DUSK $a $b $t] [apply $lerp $NIGHT $a $b $t] [floor::color::ease [expr {$p - 1}]]]
+    }
+    if {$wx eq ""} { return $col }
+    set day [dict get $wx day]
+    set cl [dict get $wx cloud]
+    if {$cl > 0.3} { set col [floor::color::mix $col [floor::color::mix #262534 #b8b4c6 $day] [expr {0.8 * ($cl - 0.3) / 0.7}]] }
+    if {[dict get $wx kind] in {rain storm}} { set col [floor::color::mix $col [floor::color::mix #1c2236 #8c96b4 $day] 0.18] }
+    if {[dict get $wx kind] eq "fog" && $k > 8} { set col [floor::color::mix $col [floor::color::mix #383650 #d4d0dc $day] [expr {0.06 * ($k - 8)}]] }
+    return $col
+}
+
+# ---- app/weather.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The weather of the data, made safe, as a pure function. The page calls
+# no weather service: the coordinator writes the key weather of the floor.
+# The result has a known kind, a cloud cover from 0 to 1 (a default for
+# each kind), the wind as a speed across the windows (vx, pixels a step:
+# east is at the left), and the light of the day (0 night to 1 day). It
+# uses floor::model::get.
+
+namespace eval floor::weather {
+    namespace export of
+    variable KINDS {clear clouds rain snow fog storm}
+    variable COVER {clear 0.1 clouds 0.6 rain 0.9 snow 0.85 fog 0.5 storm 1.0}
+}
+
+# The weather of the floor data at the dark p of the scene (for old data
+# with no sun).
+proc floor::weather::of {floor p} {
+    variable KINDS
+    variable COVER
+    set w [floor::model::get $floor weather]
+    set kind [floor::model::get $w kind clear]
+    if {$kind ni $KINDS} { set kind clear }
+    set cl [floor::model::get $w cloud]
+    if {![string is double -strict $cl]} { set cl [dict get $COVER $kind] }
+    set cl [expr {max(0.0, min(1.0, double($cl)))}]
+    if {$kind eq "clear"} { set cl [expr {min($cl, 0.35)}] }
+    if {$kind in {rain storm}} { set cl [expr {max($cl, 0.85)}] }
+    set mph [floor::model::get $w wind_mph]
+    if {![string is double -strict $mph]} { set mph 3 }
+    set dir [floor::model::get $w wind_dir]
+    if {![string is double -strict $dir]} { set dir 270 }
+    set e [floor::model::get [floor::model::get $floor sky] elev]
+    set day [expr {[string is double -strict $e] ? max(0.0, min(1.0, ($e + 6) / 12.0)) : max(0.0, min(1.0, 1 - $p / 1.4))}]
+    # The wind blows toward dir + 180 degrees.
+    set toward [expr {($dir + 180) * 3.14159265 / 180}]
+    set vx [expr {-sin($toward) * min(40, $mph)}]
+    set present [expr {![catch {dict size $w} n] && $n > 0}]
+    dict create kind $kind cloud $cl mph $mph vx $vx day $day present $present
+}
+
+# ---- app/traffic.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The air traffic of the windows, as pure functions. Now and then a plane
+# takes off, lands, or crosses high over the far airport; the plane of
+# the release climbs away from the tarmac (the "hero" pass). Each kind has
+# its shape (polygons for the body, the wing, the tail, and one more part),
+# its size on the screen, and its count of steps for one pass: big planes
+# are far and slow, small ones nearer and quicker. The caller gives the
+# random numbers, so a seed gives the same traffic in each run.
+
+namespace eval floor::traffic {
+    namespace export shapes choose pos
+    variable SHAPES {
+    wide   {size 46 n 330 jet 1 body {-50 -3 -45 -9 36 -9 46 -6 50 -2 45 2 -44 2} wing {-8 -1 10 -1 -14 7 -20 7} tail {-50 -3 -50 -20 -42 -20 -30 -8} extra {-14 3 -2 3 -2 6 -14 6} tip {-17 7} nose {50 -2}}
+    narrow {size 36 n 270 jet 1 body {-50 -2 -46 -6 38 -6 46 -4 50 -1 46 1 -44 1} wing {-6 -1 8 -1 -10 5 -15 5} tail {-50 -2 -50 -16 -44 -16 -34 -6} extra {-4 1 6 1 6 4 -4 4} tip {-13 5} nose {50 -1}}
+    biz    {size 22 n 190 jet 1 body {-50 -2 -40 -7 30 -7 48 -3 50 0 44 2 -42 2} wing {0 0 12 0 -2 5 -6 5} tail {-50 -2 -48 -18 -38 -18 -36 -16 -44 -16 -38 -6} extra {-34 -9 -18 -9 -18 -5 -34 -5} tip {-4 5} nose {50 0}}
+    twin   {size 26 n 210 jet 0 body {-50 -3 -40 -7 36 -7 48 -4 50 -1 44 2 -42 2} wing {-6 -2 10 -2 10 1 -6 1} tail {-50 -3 -48 -18 -42 -18 -34 -7} extra {12 -7 13 -7 13 3 12 3} tip {10 -1} nose {50 -1}}
+    cargo  {size 32 n 250 jet 0 body {-50 -6 -44 -10 34 -10 46 -7 50 -2 44 3 -40 3 -46 -1} wing {-12 -12 18 -12 18 -9 -12 -9} tail {-50 -6 -52 -22 -44 -22 -34 -10} extra {4 -9 18 -9 18 -5 4 -5} tip {18 -10} nose {50 -2}}
+    single {size 16 n 150 jet 0 body {-50 -2 -30 -6 20 -8 40 -6 50 -2 40 2 -40 1} wing {-10 -11 20 -11 20 -8 -10 -8} tail {-50 -2 -50 -14 -42 -14 -34 -4} extra {20 2 24 2 24 6 20 6} tip {20 -9} nose {50 -2}}
+    heli   {size 15 n 230 jet 0 body {-10 -8 20 -10 34 -4 30 4 -6 4} wing {-40 -14 60 -14 60 -12 -40 -12} tail {-50 -6 -10 -4 -10 -1 -50 -4} extra {-8 7 30 7 30 8 -8 8} tip {30 -4} nose {34 -2}}
+    biplane {size 16 n 210 jet 0 body {-50 -2 -30 -5 40 -5 50 -2 40 2 -40 1} wing {-4 -12 22 -12 22 -10 -4 -10} tail {-50 -2 -50 -12 -42 -12 -34 -4} extra {-2 2 24 2 24 4 -2 4} tip {22 -11} nose {50 -2}}
+    }
+}
+
+# The shapes: a dict of each type -> {size n jet body wing tail extra tip nose}.
+proc floor::traffic::shapes {} {
+    variable SHAPES
+    return $SHAPES
+}
+
+# The next pass from five random numbers from 0 to 1 (gap, mix, type,
+# kind, and dir), the weather (a dict of floor::weather::of), the wind
+# direction of the data ("" for none), and quiet (1 when all are off).
+# The result: type, kind (takeoff landing cruise), dir (1 to the right),
+# and gap (the steps of 0.1 s to the next pass: 40 to 120 s, two times in
+# rain or snow, two and a half when quiet).
+proc floor::traffic::choose {rand wx wind quiet} {
+    lassign $rand rg r rt rk rd
+    set kind [dict get $wx kind]
+    set mul [expr {($kind in {rain snow} ? 2.0 : 1.0) * ($quiet ? 2.5 : 1.0)}]
+    set gap [expr {int((400 + $rg * 800) * $mul)}]
+    set types {wide narrow biz twin cargo single}
+    set type [lindex $types [expr {min(5, int($rt * 6))}]]
+    if {$r > 0.92} { set type heli } elseif {$r > 0.86} { set type biplane }
+    set k [expr {$rk < 0.55 ? "takeoff" : ($rk < 0.8 ? "landing" : "cruise")}]
+    if {$type in {heli biplane}} { set k cruise }
+    if {$k eq "cruise" && ([dict get $wx cloud] > 0.8 || $kind eq "fog") && $type ne "heli"} { set k takeoff }
+    # Into the wind: a wind from the west (the right) sends them to the right.
+    set dir [expr {[string is double -strict $wind] ? ($wind >= 180 ? 1 : -1) : ($rd < 0.5 ? 1 : -1)}]
+    dict create type $type kind $k dir $dir gap $gap
+}
+
+# The place, the pitch (degrees), the scale, and the heading of a plane at
+# p (0 to 1) of its pass. pass: a dict of type kind dir yc; band: the
+# window band {x0 x1 top sill R yr} (yr: the runway).
+proc floor::traffic::pos {pass band p} {
+    lassign $band x0 x1 top sill R yr
+    set type [dict get $pass type]
+    set kind [dict get $pass kind]
+    set dir [dict get $pass dir]
+    set w [expr {$x1 - $x0}]
+    set xs [expr {$dir > 0 ? $x0 + 0.12 * $w : $x1 - 0.12 * $w}]
+    set roll [expr {0.33 * $w}]
+    set yx [expr {$top + 0.06 * $R}]
+    switch -- $kind {
+        takeoff - landing {
+            set h $dir
+            set q $p
+            if {$kind eq "landing"} { set h [expr {-$dir}]; set q [expr {1 - $p}]; set xs [expr {$h > 0 ? $x0 + 0.12 * $w : $x1 - 0.12 * $w}] }
+            if {$q < 0.4} {
+                set x [expr {$xs + $h * $roll * pow($q / 0.4, 2)}]
+                set y $yr
+                set pitch [expr {$q > 0.32 ? 7 * ($q - 0.32) / 0.08 : 0}]
+            } else {
+                set k [expr {($q - 0.4) / 0.6}]
+                set x [expr {$xs + $h * ($roll + $k * (0.75 * $w))}]
+                set y [expr {$yr - ($yr - $yx) * pow($k, 1.4)}]
+                set pitch 7
+            }
+            if {$kind eq "landing"} { set pitch [expr {$q < 0.4 ? 0 : 3}] }
+            return [list $x $y $pitch 1.0 [expr {$kind eq "landing" ? -$dir : $dir}]]
+        }
+        cruise {
+            set x [expr {$dir > 0 ? $x0 - 60 + $p * ($w + 120) : $x1 + 60 - $p * ($w + 120)}]
+            set y [expr {$type eq "heli" ? $yr - 0.16 * $R : [dict get $pass yc]}]
+            return [list $x $y 0 1.0 $dir]
+        }
+        hero {
+            set xd [expr {$x0 + 0.68 * $w}]
+            set x [expr {$xd + $p * (0.4 * $w)}]
+            set y [expr {$yr - 0.05 * $R - ($yr - $yx) * pow($p, 1.2)}]
+            return [list $x $y [expr {8 - 3 * $p}] [expr {1.1 - 0.75 * $p}] 1]
+        }
+    }
+    return [list $x0 $yr 0 1.0 1]
+}
+
+# ---- app/exchange.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The timeline of an exchange of talk, as pure functions. A message or a
+# file goes from one seat to another seat or to all, one time, when its
+# entry is new. The frames are at thirty a second: the sender turns and
+# marks (to fly0), the token flies (fly0 to fly1), the receiver takes it
+# (to end), and the bubbles hold the text (to hold). A seat that is off,
+# or not on the floor, takes no part.
+
+namespace eval floor::exchange {
+    namespace export frames cast phase
+    variable FRAMES {msg,fly0 8 msg,fly1 32 msg,end 48 msg,hold 138 file,fly0 14 file,fly1 38 file,end 54 file,hold 144}
+}
+
+# The frame table as a flat list for `array set`: kind,name -> frame.
+proc floor::exchange::frames {} {
+    variable FRAMES
+    return $FRAMES
+}
+
+# The receivers of an entry from a seat to a seat or "all", with present
+# the seats that can take part. An empty list: the entry does not play.
+proc floor::exchange::cast {from to present} {
+    if {$from ni $present} { return {} }
+    if {$to ne "all" && $to ni $present} { return {} }
+    set out {}
+    foreach o [expr {$to eq "all" ? {W M L} : [list $to]}] {
+        if {$o ne $from && $o in $present} { lappend out $o }
+    }
+    return $out
+}
+
+# The phase of an exchange of a kind (msg or file) at frame t: mark, fly,
+# land, hold, or done. With reduced motion the whole exchange is a hold
+# of 90 frames.
+proc floor::exchange::phase {kind t {reduced 0}} {
+    variable FRAMES
+    set f [dict create {*}$FRAMES]
+    if {$reduced} { return [expr {$t < 90 ? "hold" : "done"}] }
+    if {$t < [dict get $f $kind,fly0]} { return mark }
+    if {$t < [dict get $f $kind,fly1]} { return fly }
+    if {$t < [dict get $f $kind,end]} { return land }
+    if {$t < [dict get $f $kind,hold]} { return hold }
+    return done
+}
+
+# ---- app/board.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The rows of the flip board, as pure functions of the floor data: the
+# numbers (merged today, open PRs, in the gate), CI, the next release, the
+# issues left, and the lines of the turning row (the last shipped PR, the
+# weather, the sun, the custom rows of the data). A changed letter of a
+# flap steps around the drum of letters to the new one. It uses
+# floor::model.
+
+namespace eval floor::board {
+    namespace export values path pad
+    variable DRUM " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:-/+#'&()"
+}
+
+# A text cut or filled with spaces to n letters.
+proc floor::board::pad {s n} {
+    set s [string range $s 0 [expr {$n - 1}]]
+    return "$s[string repeat { } [expr {$n - [string length $s]}]]"
+}
+
+# The values of the board: merged open gate ci release release_short
+# issues, rotlist (a list of {text request}, where a request {pr repo n}
+# opens a PR), and statlist (the six numbers as lines). title: the
+# heading of the page, for a board with nothing to turn.
+proc floor::board::values {floor title} {
+    set get floor::model::get
+    set cnt [floor::model::counts $floor]
+    set v [dict create]
+    dict set v merged [expr {[dict get $cnt ci] + [dict get $cnt shipped]}]
+    dict set v open [expr {[dict get $cnt bench] + [dict get $cnt gate] + [dict get $cnt back]}]
+    dict set v gate [dict get $cnt gate]
+    set ci [$get [$get $floor lamps] ci]
+    dict set v ci [expr {$ci eq "green" ? "GREEN" : ($ci eq "amber" ? "RUNNING" : ($ci eq "red" ? "RED" : "IDLE"))}]
+    set rel [string map {<code> "" </code> ""} [$get $floor release]]
+    set qe [$get [$get $floor shift] qa_end_et]
+    switch -- [floor::model::relstate $floor] {
+        released { set rt "$rel LEFT" }
+        publishing { set rt "$rel NOW" }
+        default { set rt [expr {$qe ne "" ? "$rel AT $qe" : $rel}] }
+    }
+    dict set v release [expr {$rel eq "" ? "-" : $rt}]
+    dict set v release_short [expr {$rel eq "" ? "-" : $rel}]
+    set dock [$get $floor dock 0]
+    dict set v issues [expr {[string is integer -strict $dock] ? $dock : 0}]
+    dict set v rotlist [rotation $floor [dict get $cnt last] $title]
+    dict set v statlist [list "MERGED TODAY [dict get $v merged]" "OPEN PRS [dict get $v open]" "IN THE GATE [dict get $v gate]" \
+        "CI [dict get $v ci]" "NEXT [dict get $v release]" "ISSUES LEFT [dict get $v issues]"]
+    return $v
+}
+
+# The lines of the turning row: {text request} for each.
+proc floor::board::rotation {floor last title} {
+    set get floor::model::get
+    set plain {{s} { string map {<code> "" </code> ""} $s }}
+    set rot {}
+    if {$last ne ""} { lappend rot [list "SHIPPED [$get $last repo] [$get $last n]  [apply $plain [$get $last t]]" [list pr [$get $last repo] [$get $last n]]] }
+    set w [$get $floor weather]
+    if {![catch {dict size $w} n] && $n > 0} {
+        set line [$get $w text]
+        if {$line eq ""} { set line [$get $w kind] }
+        if {[string is double -strict [$get $w temp_f]]} { append line "  [expr {round([$get $w temp_f])}]F" }
+        if {[string is double -strict [$get $w wind_mph]]} { append line "  WIND [expr {round([$get $w wind_mph])}] MPH" }
+        lappend rot [list "WEATHER  $line" ""]
+    }
+    set sky [$get $floor sky]
+    if {[$get $sky rise_et] ne ""} { lappend rot [list "SUNRISE [$get $sky rise_et]  SUNSET [$get $sky set_et]" ""] }
+    set custom [$get $floor board]
+    if {![catch {llength $custom}]} {
+        foreach e [lrange $custom 0 5] {
+            if {[catch {dict size $e}]} continue
+            set lab [apply $plain [$get $e label]]
+            set val [apply $plain [$get $e value]]
+            if {$lab eq "" && $val eq ""} continue
+            lappend rot [list [string trim "$lab  $val"] ""]
+        }
+    }
+    if {![llength $rot]} { lappend rot [list $title ""] }
+    return $rot
+}
+
+# The letters that a flap shows from letter a to letter b: at most five
+# steps around the drum, the last one b. r (0 to 1) picks the count of
+# steps (three to five), so a seed gives the same flips.
+proc floor::board::path {a b r} {
+    variable DRUM
+    set ia [string first $a $DRUM]
+    set ib [string first $b $DRUM]
+    if {$ia < 0 || $ib < 0} { return [list $b] }
+    set L [string length $DRUM]
+    set d [expr {($ib - $ia + $L) % $L}]
+    set k [expr {min($d, 3 + int($r * 3))}]
+    set out {}
+    for {set j 1} {$j < $k} {incr j} { lappend out [string index $DRUM [expr {($ia + round($j * $d / double($k))) % $L}]] }
+    lappend out $b
+    return $out
+}
+
+# ---- app/layout.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The layout of the floor from the size of the canvas, as numbers only. A
+# row is one street of the hall: the windows (top to sill), a band for the
+# signs and the bubbles, the workers, and the floor (fy). The unit u comes
+# from the width of a bench, so the people are as big as the room allows.
+# Over the windows is the strip of the flip board. A wide canvas has one
+# row with the five stations; a narrow one has three rows and scrolls.
+
+namespace eval floor::layout {
+    namespace export rows boardHeight
+    variable HUD 46
+    variable FOOT 66
+}
+
+# The height of the strip of the flip board: three rows wide, two narrow.
+proc floor::layout::boardHeight {W} {
+    expr {$W >= 760 ? 104 : 76}
+}
+
+# The layout of a canvas of W x H: a dict of hud (the top bar), board (the
+# strip {y0 y1}), u (the unit), H (the height to draw, larger than the
+# canvas when it scrolls), and rows: a list of dicts top fy bot kinds seed
+# sill u bu by ret head edges, where edges is a dict of each station ->
+# {x width}.
+proc floor::layout::rows {W H} {
+    variable HUD
+    variable FOOT
+    set bandh [expr {$W >= 1200 ? 132 : 158}]
+    set bh [boardHeight $W]
+    if {$W >= 760} {
+        set hw [expr {$W * 0.15}]
+        set fy [expr {$H - $FOOT - 60}]
+        set u [expr {max(1.3, min(3.4, ($hw - 12) / 60.0, ($fy - $HUD - $bh - $bandh - 90) / 63.0))}]
+        set rows [list [dict create top [expr {$HUD + $bh}] fy $fy bot $H kinds {dock .09 bench .3 gate .16 ci .19 ship .26} seed 1 sill [expr {$fy - 63 * $u - $bandh}]]]
+    } else {
+        set hw [expr {$W * 0.35}]
+        set u [expr {max(1.2, min(2.6, ($hw - 12) / 60.0))}]
+        set y [expr {$HUD + $bh}]
+        set rows {}
+        foreach {kinds seed below} [list {dock .3 bench .7} 1 60 {gate .55 ci .45} 2 30 {ship 1.0} 3 [expr {$FOOT + 30}]] {
+            set win [expr {$seed == 1 ? 96 : 70}]
+            set sill [expr {$y + $win}]
+            set fyr [expr {$seed == 3 ? $sill + 40 + round(42 * $u) : $sill + $bandh + round(63 * $u)}]
+            set bot [expr {$fyr + $below}]
+            lappend rows [dict create top $y fy $fyr bot $bot kinds $kinds seed $seed sill $sill]
+            set y [expr {$bot + 6}]
+        }
+        set H [expr {$y - 6}]
+    }
+    set out {}
+    foreach r $rows {
+        set fyr [dict get $r fy]
+        set bu [expr {min($u, 2.2)}]
+        dict set r u $u
+        dict set r bu $bu
+        dict set r by [expr {$fyr - 15 * $bu}]
+        dict set r ret [expr {$fyr + 32}]
+        dict set r head [expr {$fyr - 63 * $u}]
+        set x 0
+        set edges {}
+        foreach {kind frac} [dict get $r kinds] {
+            set w [expr {$W * $frac}]
+            dict set edges $kind [list $x $w]
+            set x [expr {$x + $w}]
+        }
+        dict set r edges $edges
+        lappend out $r
+    }
+    dict create hud $HUD foot $FOOT board [list $HUD [expr {$HUD + $bh}]] u $u H $H rows $out
+}
+
+# ---- app/ui.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The start of the app and its interface with the page: the variables that
+# the page sets, the theme, the fonts, the styles, the defaults, the safe
+# data (fclean), and the line protocol to the page (tojs).
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # The status page, version 3: a ztk app that fills the page. The page gives the
 # data as a Tcl script that sets the variables below and then calls
 # `refresh`. It sends that script again each time the data changes.
@@ -24,27 +659,43 @@
 #                (work_end qa_end work_end_s qa_end_s work_end_et qa_end_et),
 #                talk (from to text at_et kind), work (W M L: the item in
 #                work), status, sky (the sun at the place of the page, and
-#                place: its name), weather, release_state, snapshot (the time
+#                place: its name), weather, release_state, board (custom
+#                rows of the flip board: label value), snapshot (the time
 #                of a snapshot, or ""), now, now_et
+# The motion of the floor: see "the motion" near the end. It moves from
+# the time of the frames, draws no frame while nothing moves, and never
+# stops for a loss of focus.
 # The app talks to the page with lines that start with "@@": the page reads
 # the JSON after the mark (an answer to a question, or a message).
 package require Tk
 # The settings of the project. An older page sets none of these.
 foreach v {REPOS TITLE TZLABEL SEATS} { if {![info exists ::$v]} { set ::$v {} } }
 if {![info exists ::READONLY] || ![string is boolean -strict $::READONLY]} { set ::READONLY 0 }
-proc ftitle {} { expr {$::TITLE eq "" ? "Hangar Floor" : $::TITLE} }
+proc ftitle {} { floor::model::title $::TITLE }
 wm title . [ftitle]
 
 if {$::DARK} {
     array set C {bg #14130f card #211f1a ink #f4f0e6 soft #c4bdaa rule #454034 sel #2b2820
-        merged #9fd6a9 problem #f5a698 fixed #93dcd6 decision #abc4f2 design #cfb5ee you #ecc877
-        t-merged #1f2e22 t-problem #3a211d t-fixed #17302e t-decision #1d2638 t-design #2a2238 t-you #33290f}
+        merged #9fd6a9 problem #f5a698 fixed #93dcd6 decision #abc4f2 design #cfb5ee you #ecc877 release #f2b886 note #c4bdaa
+        t-release #36261a t-note #2a2822 t-merged #1f2e22 t-problem #3a211d t-fixed #17302e t-decision #1d2638 t-design #2a2238 t-you #33290f}
 } else {
     array set C {bg #f6f2e7 card #fffdf8 ink #17150f soft #4a4539 rule #cfc5ad sel #ece4cf
-        merged #22592e problem #992a1f fixed #155a5a decision #17306a design #4f3480 you #7a4d00
-        t-merged #e3eddc t-problem #f3ddd6 t-fixed #d9ebe8 t-decision #dde4f0 t-design #e8e0f2 t-you #f3e6c4}
+        merged #22592e problem #992a1f fixed #155a5a decision #17306a design #4f3480 you #7a4d00 release #8a4a12 note #4a4539
+        t-release #f4e2d0 t-note #ece6d8 t-merged #e3eddc t-problem #f3ddd6 t-fixed #d9ebe8 t-decision #dde4f0 t-design #e8e0f2 t-you #f3e6c4}
 }
-array set LABEL {merged MERGED problem PROBLEM fixed FIXED decision DECISION design {IN WORK} you {FOR YOU}}
+array set LABEL {merged MERGED problem PROBLEM fixed FIXED decision DECISION design {IN WORK} you {FOR YOU} release RELEASE note NOTE}
+# The kind of a river entry: a known kind, else "note". A value of the
+# data is never a key of an array or a dict without such a check.
+interp alias {} rk {} floor::model::kind
+# The data of the page, made safe before any drawing: each list keeps only
+# dicts, each dict gets each key that the app reads (empty when missing),
+# and a river entry gets a known kind. A bad entry is dropped, never an
+# error that stops the page.
+proc fclean {} {
+    set d [dict create]
+    foreach v {RIVER PLAN QUESTIONS INBOX THEMES NOW QUEUE FLOOR} { dict set d $v [set ::$v] }
+    dict for {v value} [floor::model::clean $d] { set ::$v $value }
+}
 set HORIZON {now {IN WORK NOW} next NEXT week {THIS WEEK} later LATER}
 
 set fam [font actual TkDefaultFont -family]
@@ -101,6 +752,14 @@ proc openq {} {
     foreach q $::QUESTIONS { if {[dict get $q answer] eq ""} { incr n } }
     return $n
 }
+
+# ---- app/frame.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The frame of the app: the heading, the notebook of the tabs, and the
+# canvases of each tab.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # ---- the frame of the app ----
 ttk::frame .top
@@ -186,6 +845,14 @@ foreach {c text w anchor} {time When 150 w repo Repo 56 w num PR 56 e kind State
 pack .nb.p.sb -side right -fill y -pady 8
 pack .nb.p.tv -fill both -expand 1 -padx {8 0} -pady 8
 
+# ---- app/tabs-side.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The side column of the wide page: what waits for the owner, the test
+# lines, and the queue of each session.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # ---- the side column: what waits for you, what is in test, the latest ----
 proc card {w title {accent ""}} {
     ttk::frame $w -style Card.TFrame -padding {12 9}
@@ -246,6 +913,13 @@ proc showentry {i} {
     mark; reveal
     focus $::RC
 }
+
+# ---- app/tabs-plan.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The Plan tab: a row for each theme and a column for each horizon.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # ---- the plan: a row for each theme, a column for each horizon ----
 proc whocolor {who} {
@@ -312,6 +986,13 @@ proc plandraw {} {
 }
 bind $PC <Configure> { after cancel plandraw; after 60 plandraw }
 
+# ---- app/tabs-done.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The Done tab: the done items of the plan by day and theme.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # ---- what is done, by day and theme ----
 proc donedraw {} {
     global DC C
@@ -353,6 +1034,14 @@ proc donedraw {} {
     $c configure -scrollregion [list 0 0 $W [expr {$y + 30}]]
 }
 bind $DC <Configure> { after cancel donedraw; after 60 donedraw }
+
+# ---- app/tabs-river.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The River tab: the events of the work on a canvas, with a filter, a
+# search, folds, and links of the refs.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # ---- the river, drawn on a canvas ----
 proc visible {e} {
@@ -502,6 +1191,14 @@ bind $RC <Configure> { after cancel redraw; after 60 redraw }
 bind .nb.r.bar.q <Escape> { set ::query ""; focus $::RC }
 bind .nb.r.bar.q <Return> { focus $::RC }
 
+# ---- app/keys.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The keys of the app: the keys of vim in each tab, and the keys of the
+# shared floor.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # ---- the keys of vim, in each tab ----
 #   h l, gt gT, 1-7   the tab          j k        down and up
 #   gg G              top and bottom   ^d ^u ^f ^b  half and full pages
@@ -509,6 +1206,8 @@ bind .nb.r.bar.q <Return> { focus $::RC }
 #   / n N             search and the next and the previous match
 set ::pend ""
 proc tabfocus {} {
+    tabfresh
+    if {[.nb select] eq ".nb.floor" && $::fstale} { floordraw }
     switch -- [.nb select] { .nb.plan { focus $::PC } .nb.floor { focus $::FC; floorgo } .nb.done { focus $::DC } .nb.r { focus $::RC } .nb.p { focus .nb.p.tv } default { focus .nb } }
 }
 bind .nb <<NotebookTabChanged>> tabfocus
@@ -573,8 +1272,11 @@ proc vim {w key} {
         G - End { ends bottom }
         Home { ends top }
         m { floorsound }
+        M { floormusic }
+        plus - equal { floorvol [expr {min(4, $::fvol + 1)}] }
+        minus { floorvol [expr {max(1, $::fvol - 1)}] }
         o { if {$tab eq ".nb.p"} { set r [prrow]; if {$r ne ""} { fopenreq pr [lindex $r 1] [lindex $r 2] } } }
-        Return - space { if {$tab eq ".nb.floor"} { if {$::fsel ne ""} { flooropen $::fsel } } elseif {$tab eq ".nb.r"} { fold $::sel } elseif {$tab eq ".nb.p"} { set r [prrow]; if {$r ne ""} { showentry [lindex $r 6] } } }
+        Return - space { if {$tab eq ".nb.floor" && $::fpfocus >= 0} { fpactivate } elseif {$tab eq ".nb.floor"} { if {$::fsel ne ""} { flooropen $::fsel } } elseif {$tab eq ".nb.r"} { fold $::sel } elseif {$tab eq ".nb.p"} { set r [prrow]; if {$r ne ""} { showentry [lindex $r 6] } } }
         slash { .nb select .nb.r; after 30 { focus .nb.r.bar.q } }
     }
 }
@@ -587,11 +1289,14 @@ proc sharekey {key} {
     switch -- $key {
         g { set ::pend g }
         m { floorsound }
+        M { floormusic }
+        plus - equal { floorvol [expr {min(4, $::fvol + 1)}] }
+        minus { floorvol [expr {max(1, $::fvol - 1)}] }
         j - Down { $::FC yview scroll 60 units }
         k - Up { $::FC yview scroll -60 units }
         G - End { $::FC yview moveto 1 }
         Home { $::FC yview moveto 0 }
-        Return - space { if {$::fsel ne ""} { flooropen $::fsel } }
+        Return - space { if {$::fpfocus >= 0} { fpactivate } elseif {$::fsel ne ""} { flooropen $::fsel } }
     }
 }
 bind all <KeyPress> { vim %W %K }
@@ -599,6 +1304,14 @@ bind all <Control-d> { page 0.5 }
 bind all <Control-u> { page -0.5 }
 bind all <Control-f> { page 0.9 }
 bind all <Control-b> { page -0.9 }
+
+# ---- app/tabs-ask.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The Questions tab: the open questions with their answers, and a
+# message to the coordinator. A read-only page shows no controls.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # ---- questions and messages: the way back to the coordinator ----
 proc answer {id text} {
@@ -705,6 +1418,13 @@ proc questions {} {
     .nb tab .nb.ask -text [expr {$open ? "Questions · $open" : "Questions"}]
 }
 
+# ---- app/tabs-sessions.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The Sessions tab and the Pull requests tab.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # ---- the sessions and the pull requests ----
 proc sessions {} {
     clear .nb.q
@@ -772,6 +1492,16 @@ proc openref {ref} {
 }
 bind .nb.p.tv <Double-Button-1> { set r [prrow]; if {$r ne ""} { fopenreq pr [lindex $r 1] [lindex $r 2] } }
 
+# ---- app/draw-base.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The base of the floor scene: the state of the motion, the inks, and
+# the small shapes (a box, a glow of rectangle rows, a cone, a hill, a
+# panel). Large polygons and ovals cost much in the renderer of ztk at
+# each frame, so the soft shapes are rows of rectangles.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # ---- the floor: the work as a factory line, from left to right ----
 # The floor is a scene in a flat, hand-made style: a sky
 # in twenty bands behind the windows of the hall, flat shapes with a light
@@ -791,6 +1521,12 @@ set ::fsel ""
 set ::fselkey ""
 set ::finfo ""
 if {![info exists ::fsound]} { set ::fsound 0 }
+# The music (on or off) and the volume (1 to 4): the page gives the saved
+# values before this script. ::fpfocus is the control of the sound panel
+# with the keyboard focus (0 sound, 1 music, 2 volume), or -1.
+if {![info exists ::fmusic] || ![string is boolean -strict $::fmusic]} { set ::fmusic 0 }
+if {![info exists ::fvol] || $::fvol ni {1 2 3 4}} { set ::fvol 3 }
+set ::fpfocus -1
 set ::fready 0
 set ::fparts {}
 set ::fci {}
@@ -802,9 +1538,7 @@ set ::fplanestate ""
 set ::fxq {}
 set ::fxgap 0
 set ::fxmanual 0
-set ::fsub 0
 if {![info exists ::REDUCED] || ![string is boolean -strict $::REDUCED]} { set ::REDUCED 0 }
-set ::fnowlast 0
 set ::fstampwant 0
 array set ::fcrate {}
 array set ::fpos {}
@@ -812,20 +1546,12 @@ array set ::fstage {}
 array set ::fslide {}
 array set ::fcarry {}
 array set ::fhoming {}
-set ::fidle 0
 set ::fquiet 0
 set ::fcalm 0
 set ::fu 1
 array set ::fcix {}
 array set ::fwk {}
 
-# The palette: day, dusk, and night. Dusk and night are warm and dim.
-array set ::FPD {sky0 #7ea6d6 sky1 #a8c4e4 sky2 #dcd4e2 sky3 #f4d8b0 hill #9c92bf hill2 #8076a6 pier #4b4272 wall #6d6394
-    wall2 #5d5385 mach #40386a mach2 #312a56 ground #2f2748 edge #8a7fb4 shade #221c38}
-array set ::FPU {sky0 #24204a sky1 #4a3366 sky2 #9a4f6e sky3 #e0885e hill #3a2c52 hill2 #2c2242 pier #211a36 wall #3a2d56
-    wall2 #31264b mach #2a2044 mach2 #1f1836 ground #241b36 edge #6f5a8f shade #150f22}
-array set ::FPN {sky0 #080a1c sky1 #10142e sky2 #1a1d3e sky3 #262650 hill #141530 hill2 #0f1026 pier #0b0b1c wall #1b1a36
-    wall2 #16152d mach #15142c mach2 #0f0e22 ground #0c0b1a edge #2e2c52 shade #060510}
 # The inks: the same for each phase.
 array set ::FI {text #f6ecd6 dim #a89cc4 gold #ffd27a flame #ff9a3c lampoff #4c4466 face #f2d2ac sil #1a1426
     wood #a0703c woodhi #d09a5a woodsh #74502c blue #4a86a8 bluehi #74aac8 bluesh #34627e
@@ -834,16 +1560,8 @@ array set ::FI {text #f6ecd6 dim #a89cc4 gold #ffd27a flame #ff9a3c lampoff #4c4
     window #e8b86a box #c49a64 boxhi #e0c08a boxsh #94703e paper #f6ecd6 paperink #241b36 hair #3a2c52
     steel #8f86b0 steelhi #c8c0e0 brown #6a4a2a}
 
-proc fmix {a b t} {
-    scan $a #%2x%2x%2x r1 g1 b1
-    scan $b #%2x%2x%2x r2 g2 b2
-    set t [expr {max(0.0, min(1.0, $t))}]
-    format #%02x%02x%02x [expr {int($r1 + ($r2 - $r1) * $t)}] [expr {int($g1 + ($g2 - $g1) * $t)}] [expr {int($b1 + ($b2 - $b1) * $t)}]
-}
-proc fease {t} {
-    set t [expr {max(0.0, min(1.0, $t))}]
-    expr {$t < 0.5 ? 4 * $t * $t * $t : 1 - pow(-2 * $t + 2, 3) / 2}
-}
+interp alias {} fmix {} floor::color::mix
+interp alias {} fease {} floor::color::ease
 # A filled rectangle with no border, on whole pixels.
 proc fr {c x0 y0 x1 y1 fill {tags {}}} {
     $c create rectangle [expr {round($x0)}] [expr {round($y0)}] [expr {round($x1)}] [expr {round($y1)}] -width 0 -fill $fill -tags $tags
@@ -869,8 +1587,7 @@ proc fglow {c x y r col base tags {n 6} {m 1.0}} {
         set t [expr {$k / double($n - 1)}]
         set rr [expr {$r * (1 - 0.8 * $t)}]
         set f [expr {(0.015 + 0.55 * pow($t, 2.2)) * $m}]
-        $c create oval [expr {round($x - $rr)}] [expr {round($y - $rr)}] [expr {round($x + $rr)}] [expr {round($y + $rr)}] -width 0 \
-            -fill [fmix $base $col $f] -tags [list glow $tags $tags-$k]
+        fdisc $c $x $y $rr $rr [fmix $base $col $f] [list glow $tags $tags-$k]
     }
     set ::fglown($tags) $n
 }
@@ -887,102 +1604,75 @@ proc fpanel {x0 y0 x1 y1 {k 3}} {
         [expr {$x0 + $k}] $y1 $x0 [expr {$y1 - $k}] $x0 [expr {$y0 + $k}]
 }
 
-# The phase of the shift as the dark of the scene: 0 day, 1 dusk, 2 night.
-proc fdark {f} {
-    # The dark of the scene from the real sun at the place of the page (the key
-    # sky of ::FLOOR): night below -12 degrees, a deep blue twilight to -6,
-    # the dusk bands to 0, a warm low sun to 8, then day.
-    # Old data with no sky follows the shift as before. The theme of the
-    # page does not change the sky.
-    set e [fget [fget $f sky] elev]
-    if {[string is double -strict $e]} {
-        if {$e <= -12} { return 2.0 }
-        if {$e <= -6} { return [expr {2.0 - 0.6 * ($e + 12) / 6.0}] }
-        if {$e <= 0} { return [expr {1.4 - 0.4 * ($e + 6) / 6.0}] }
-        if {$e <= 8} { return [expr {1.0 - 0.75 * $e / 8.0}] }
-        if {$e <= 20} { return [expr {0.25 - 0.25 * ($e - 8) / 12.0}] }
-        return 0.0
+# The renderer of ztk fills a polygon or an oval in a cost that grows with
+# its area, at each frame, while a rectangle costs almost nothing. So the
+# large soft shapes of the scene are rows of rectangles: a disc, a cone, a
+# hill, a panel. The steps of the rows suit the hand of the scene.
+# A disc of rows of height h at most (a glow ring, a pool of light).
+proc fdisc {c x y rx ry fill tags} {
+    set h [expr {max(2.0, min(8.0, $ry / 3.0))}]
+    set n [expr {max(1, int(ceil(2.0 * $ry / $h)))}]
+    set h [expr {2.0 * $ry / $n}]
+    for {set i 0} {$i < $n} {incr i} {
+        set ym [expr {-$ry + ($i + 0.5) * $h}]
+        set w [expr {$rx * sqrt(max(0.0, 1 - ($ym * $ym) / double($ry * $ry)))}]
+        if {$w < 0.5} continue
+        fr $c [expr {$x - $w}] [expr {$y - $ry + $i * $h}] [expr {$x + $w}] [expr {$y - $ry + ($i + 1) * $h}] $fill $tags
     }
-    set p 0.0
-    set sh [fget $f shift]
-    set we [fget $sh work_end_s 0]
-    set qe [fget $sh qa_end_s 0]
-    set now [fget $f now 0]
-    if {[string is integer -strict $we] && [string is integer -strict $qe] && [string is integer -strict $now] && $we > 0 && $qe > $we && $now > 0} {
-        if {$now < $we - 13 * 3600} { set p 2.0 } \
-        elseif {$now < $we - 3600} { set p 0.0 } \
-        elseif {$now < $we} { set p [expr {($now - ($we - 3600)) / 3600.0}] } \
-        elseif {$now < $qe} { set p [expr {1 + 0.75 * ($now - $we) / double($qe - $we)}] } \
-        else { set p 2.0 }
-    }
-    return $p
 }
+# A trapezoid from a top edge (xa0..xa1 at ya) to a bottom edge (xb0..xb1
+# at yb), in n bands.
+proc ftrap {c xa0 xa1 ya xb0 xb1 yb n fill {tags {}}} {
+    for {set i 0} {$i < $n} {incr i} {
+        set t [expr {($i + 0.5) / $n}]
+        set a [expr {$xa0 + ($xb0 - $xa0) * $t}]
+        set b [expr {$xa1 + ($xb1 - $xa1) * $t}]
+        fr $c $a [expr {$ya + ($yb - $ya) * $i / double($n)}] $b [expr {$ya + ($yb - $ya) * ($i + 1) / double($n)}] $fill $tags
+    }
+}
+# A hill from its points (x y ...) down to the sill: columns of 8 pixels.
+proc fhillcols {c x0 x1 sill pts fill} {
+    set i 0
+    for {set x $x0} {$x < $x1} {set x [expr {$x + 8}]} {
+        while {$i + 3 < [llength $pts] && [lindex $pts [expr {$i + 2}]] < $x + 4} { incr i 2 }
+        lassign [lrange $pts $i [expr {$i + 3}]] ax ay bx by
+        set y [expr {$bx eq "" || $bx == $ax ? $ay : $ay + ($by - $ay) * ($x + 4 - $ax) / double($bx - $ax)}]
+        fr $c $x [expr {round($y)}] [expr {min($x1, $x + 8)}] $sill $fill
+    }
+}
+# A panel with cut corners of k pixels: three rectangles.
+proc fpanelr {c x0 y0 x1 y1 k fill {tags {}}} {
+    set id [fr $c [expr {$x0 + $k}] $y0 [expr {$x1 - $k}] $y1 $fill $tags]
+    fr $c $x0 [expr {$y0 + $k}] [expr {$x0 + $k}] [expr {$y1 - $k}] $fill $tags
+    fr $c [expr {$x1 - $k}] [expr {$y0 + $k}] $x1 [expr {$y1 - $k}] $fill $tags
+    return $id
+}
+
+# The phase of the shift as the dark of the scene: 0 day, 1 dusk, 2 night.
+
+# ---- app/draw-sky.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The sky of the windows: the palette and the weather from the pure
+# modules (app/sky.tcl, app/weather.tcl), and the sun, the moon, the
+# clouds, the hills, and the town.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
+interp alias {} fdark {} floor::sky::dark
 proc fpalette {p} {
-    global FPD FPU FPN
-    set p [expr {max(0.0, min(2.0, $p))}]
-    foreach k [array names FPD] {
-        if {$p <= 1} { set ::P($k) [fmix $FPD($k) $FPU($k) [fease $p]] } else { set ::P($k) [fmix $FPU($k) $FPN($k) [fease [expr {$p - 1}]]] }
-    }
-    set ::P(dark) $p
-    # The lamps of the hall and the town: on below about -1 degrees, with a
-    # short ease so nothing snaps. Without a sun, by the dark as before.
-    set e [fget [fget $::FLOOR sky] elev]
-    if {[string is double -strict $e]} {
-        set ::P(lampk) [expr {max(0.0, min(1.0, (1.0 - $e) / 4.0))}]
-    } else {
-        set ::P(lampk) [expr {$p >= 1.3 ? 1.0 : 0.0}]
-    }
-    set ::P(lit) [expr {$::P(lampk) > 0}]
+    # The palette of the scene at the dark p, in the array ::P.
+    array set ::P [floor::sky::palette $p [fget [fget $::FLOOR sky] elev]]
 }
 proc fsky {k} {
-    # The color of band k (0 at the top) of the sky: the palette of the hour,
-    # then the weather: a grey layer for the cloud cover, a cool tone for
-    # rain, and a pale layer of fog low down.
-    global P FPD FPU FPN
-    set u [expr {$k / 19.0 * 3}]
-    set a [expr {min(2, int($u))}]
-    set t [expr {$u - $a}]
-    set b [expr {$a + 1}]
-    set p $P(dark)
-    if {$p <= 1} {
-        set col [fmix [fmix $FPD(sky$a) $FPD(sky$b) $t] [fmix $FPU(sky$a) $FPU(sky$b) $t] [fease $p]]
-    } else {
-        set col [fmix [fmix $FPU(sky$a) $FPU(sky$b) $t] [fmix $FPN(sky$a) $FPN(sky$b) $t] [fease [expr {$p - 1}]]]
-    }
-    if {![info exists ::WX]} { return $col }
-    set day [dict get $::WX day]
-    set cl [dict get $::WX cloud]
-    if {$cl > 0.3} {
-        set grey [fmix #262534 #b8b4c6 $day]
-        set col [fmix $col $grey [expr {0.8 * ($cl - 0.3) / 0.7}]]
-    }
-    if {[dict get $::WX kind] in {rain storm}} { set col [fmix $col [fmix #1c2236 #8c96b4 $day] 0.18] }
-    if {[dict get $::WX kind] eq "fog" && $k > 8} { set col [fmix $col [fmix #383650 #d4d0dc $day] [expr {0.06 * ($k - 8)}]] }
-    return $col
+    # The color of band k (0 at the top) of the sky, with the weather.
+    floor::sky::band $k $::P(dark) [expr {[info exists ::WX] ? $::WX : ""}]
 }
 # The hall of one row: the sky and the town through the windows, the roof
 # truss, the piers, the wall with its pipes, and the floor.
 proc fweather {f} {
-    # The weather of the data, made safe: a known kind, a cover from 0 to
-    # 1 (a default for each kind), the wind, and the light of the day.
-    set w [fget $f weather]
-    set kind [fget $w kind clear]
-    if {$kind ni {clear clouds rain snow fog storm}} { set kind clear }
-    set cl [fget $w cloud]
-    if {![string is double -strict $cl]} { set cl [dict get {clear 0.1 clouds 0.6 rain 0.9 snow 0.85 fog 0.5 storm 1.0} $kind] }
-    set cl [expr {max(0.0, min(1.0, double($cl)))}]
-    if {$kind eq "clear"} { set cl [expr {min($cl, 0.35)}] }
-    if {$kind in {rain storm}} { set cl [expr {max($cl, 0.85)}] }
-    set mph [fget $w wind_mph]
-    if {![string is double -strict $mph]} { set mph 3 }
-    set dir [fget $w wind_dir]
-    if {![string is double -strict $dir]} { set dir 270 }
-    set e [fget [fget $f sky] elev]
-    set day [expr {[string is double -strict $e] ? max(0.0, min(1.0, ($e + 6) / 12.0)) : max(0.0, min(1.0, 1 - $::P(dark) / 1.4))}]
-    # The wind blows toward dir + 180; east is at the left of the windows.
-    set toward [expr {($dir + 180) * 3.14159265 / 180}]
-    set vx [expr {-sin($toward) * min(40, $mph)}]
-    set ::WX [dict create kind $kind cloud $cl mph $mph vx $vx day $day present [expr {[dict size $w] > 0}]]
+    # The weather of the data, made safe, in ::WX.
+    set ::WX [floor::weather::of $f $::P(dark)]
 }
 proc fskyfar {c x0 x1 top sill R seed} {
     # The far layer of a window band: the sun on its real arc or the moon
@@ -1058,11 +1748,11 @@ proc fskyfar {c x0 x1 top sill R seed} {
     set hill2 [fmix $P(hill2) $fogc [expr {$fogk * 0.8}]]
     set pts {}
     for {set x $x0} {$x <= $x1 + 40} {incr x 40} { lappend pts $x [expr {$sill - 0.36 * $R + 0.07 * $R * sin(($x + $seed * 90) / 90.0)}] }
-    $c create polygon $x0 $sill {*}$pts $x1 $sill -width 0 -fill $hill
+    fhillcols $c $x0 $x1 $sill $pts $hill
     if {$kind eq "snow"} { $c create line {*}$pts -fill [fmix #f4f2fa $hill 0.25] -width 2 }
     set pts {}
     for {set x $x0} {$x <= $x1 + 30} {incr x 30} { lappend pts $x [expr {$sill - 0.22 * $R + 0.05 * $R * sin(($x * 1.7 + $seed * 40) / 60.0)}] }
-    $c create polygon $x0 $sill {*}$pts $x1 $sill -width 0 -fill $hill2
+    fhillcols $c $x0 $x1 $sill $pts $hill2
     if {$kind eq "snow"} { $c create line {*}$pts -fill [fmix #f4f2fa $hill2 0.3] -width 2 }
     set lk $P(lampk)
     set wcol [fmix [fmix $hill2 $FI(window) 0.3] $FI(window) $lk]
@@ -1070,7 +1760,8 @@ proc fskyfar {c x0 x1 top sill R seed} {
     for {set x [expr {$x0 + 14}]} {$x < $x1} {incr x 78} {
         set hw [expr {30 + ($x * 7 + $seed) % 22}]
         set rt [expr {$sill - 0.17 * $R - ($x * 3 + $seed * 5) % 14}]
-        $c create polygon $x $sill $x $rt [expr {$x + $hw / 2}] [expr {$rt - 14}] [expr {$x + $hw}] $rt [expr {$x + $hw}] $sill -width 0 -fill $hill2
+        fr $c $x $rt [expr {$x + $hw}] $sill $hill2
+        $c create polygon $x [expr {$rt + 1}] [expr {$x + $hw / 2}] [expr {$rt - 14}] [expr {$x + $hw}] [expr {$rt + 1}] -width 0 -fill $hill2
         if {$kind eq "fog" && $lk > 0.3} { fr $c [expr {$x + 6}] [expr {$rt + 6}] [expr {$x + 16}] [expr {$rt + 17}] [fmix $wcol $hill2 0.5] }
         fr $c [expr {$x + 8}] [expr {$rt + 8}] [expr {$x + 14}] [expr {$rt + 15}] $wcol
     }
@@ -1103,6 +1794,15 @@ proc fskyfar {c x0 x1 top sill R seed} {
         }
     }
 }
+
+# ---- app/draw-hall.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The hall of one row: the sky through the windows, the roof truss, the
+# piers, the back wall, the lamps, and the signs.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 proc fhall {c x0 x1 top sill fy bot u seed} {
     # The hall of one row: the sky and the town through the windows (from
     # top to sill), the roof truss, the piers, the back wall of the floor
@@ -1197,7 +1897,7 @@ proc fhall {c x0 x1 top sill fy bot u seed} {
         for {set k 0} {$k < $n} {incr k} {
             set a0 [expr {$x0 + $k * $pw + 8}]
             set a1 [expr {$a0 + $pw - 16}]
-            $c create polygon $a0 [expr {$sill + 5}] $a1 [expr {$sill + 5}] [expr {$a1 + $d}] $fy [expr {$a0 + $d}] $fy -width 0 -fill $col
+            ftrap $c $a0 $a1 [expr {$sill + 5}] [expr {$a0 + $d}] [expr {$a1 + $d}] $fy 12 $col
         }
     }
     # A band of panels at the foot of the wall, with seams, and a pipe run under the sill.
@@ -1234,7 +1934,7 @@ proc fhall {c x0 x1 top sill fy bot u seed} {
         for {set k 0} {$k < $n} {incr k} {
             set a0 [expr {$x0 + $k * $pw + 8 + $d}]
             set a1 [expr {$a0 + $pw - 16}]
-            $c create polygon $a0 [expr {$fy + 3}] $a1 [expr {$fy + 3}] [expr {$a1 + 16 * $sdir}] [expr {$fy + 20}] [expr {$a0 + 16 * $sdir}] [expr {$fy + 20}] -width 0 -fill $colf
+            ftrap $c $a0 $a1 [expr {$fy + 3}] [expr {$a0 + 16 * $sdir}] [expr {$a1 + 16 * $sdir}] [expr {$fy + 20}] 4 $colf
         }
     }
     for {set x [expr {$x0 + 50 + $seed * 13}]} {$x < $x1} {incr x 190} {
@@ -1263,14 +1963,14 @@ proc flamp {c x sill y fy u key {level 1}} {
             set top [expr {$y + 6}]
             set wt [expr {6 + 2 * $j}]
             set wb [expr {(46 + 16 * $u) * (1 - 0.28 * $j)}]
-            $c create polygon [expr {$x - $wt}] $top [expr {$x + $wt}] $top [expr {$x + $wb}] $fy [expr {$x - $wb}] $fy -width 0 -fill [fmix $P(wall) $FI(gold) [expr {$f * $k}]]
+            ftrap $c [expr {$x - $wt}] [expr {$x + $wt}] $top [expr {$x - $wb}] [expr {$x + $wb}] $fy 14 [fmix $P(wall) $FI(gold) [expr {$f * $k}]]
         }
         fglow $c $x [expr {$y + 4}] $gr $FI(gold) $base lamp$key 10 $k
         lappend ::flamps [list lamp$key $base]
         set pw [expr {60 + 22 * $u}]
         foreach j {0 1 2 3} f {0.05 0.08 0.11 0.14} {
             set rx [expr {$pw * (1 - 0.2 * $j)}]
-            $c create oval [expr {$x - $rx}] [expr {$fy + 1 + 2 * $j}] [expr {$x + $rx}] [expr {$fy + 24 - 3 * $j}] -width 0 -fill [fmix $P(ground) $FI(gold) [expr {$f * $k}]] -tags pool
+            fdisc $c $x [expr {$fy + 12.5 - 0.5 * $j}] $rx [expr {11.5 - 2.5 * $j}] [fmix $P(ground) $FI(gold) [expr {$f * $k}]] pool
         }
     }
     set s 9
@@ -1284,17 +1984,22 @@ proc fsign {c x y text} {
     global P FI
     set id [$c create text [expr {$x + 8}] [expr {$y + 4}] -anchor nw -text $text -font FS -fill $FI(text)]
     lassign [$c bbox $id] a b cc d
-    set pl [$c create polygon {*}[fpanel [expr {$x}] $y [expr {$cc + 8}] [expr {$d + 4}] 2] -width 0 -fill $P(pier)]
+    set pl [fpanelr $c $x $y [expr {$cc + 8}] [expr {$d + 4}] 2 $P(pier)]
     $c create line [expr {$x + 6}] [expr {$y - 10}] [expr {$x + 6}] $y -fill $P(pier)
     $c create line [expr {$cc + 2}] [expr {$y - 10}] [expr {$cc + 2}] $y -fill $P(pier)
     $c raise $id
     return [expr {$d + 4}]
 }
 
-proc fget {d k {def ""}} {
-    if {[catch {dict exists $d $k} ok] || !$ok} { return $def }
-    return [dict get $d $k]
-}
+# ---- app/draw-crates.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The crates of the floor (a crate is a pull request), the names of the
+# seats, and the item in work of each seat.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
+interp alias {} fget {} floor::model::get
 proc fwho {who} {
     # The page can give a label for each seat.
     if {$who in {W M L} && ![catch {dict exists $::SEATS $who} has] && $has} { return [dict get $::SEATS $who] }
@@ -1334,8 +2039,10 @@ proc fcolors {p} {
     }
     return [list $FI(steel) $FI(steelhi) $FI(lampoff)]
 }
-proc fsfx {name} {
-    if {$::fsound && $::fready && [floorshown]} { tojs sfx name $name }
+proc fsfx {name args} {
+    # A sound of the floor: the name of a fixed effect and its parameters
+    # (who, x: the place from 0 at the left to 1 at the right, and more).
+    if {$::fsound && $::fready && [floorshown]} { tojs sfx name $name {*}$args }
 }
 
 # A crate with its top left corner at x y: a wooden box with a lid, a
@@ -1431,6 +2138,14 @@ proc fstack {c ids x0 x1 bottom tiers} {
     }
     return $top
 }
+
+# ---- app/draw-workers.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The three workers: their figures, their poses at each frame, their
+# bubbles, and the note card of a seat that is off.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # ---- the three workers. Each one is a set of items that fpose moves.
 # Windows: blue overalls and a flat cap. macOS: a violet sweater and a
@@ -1612,12 +2327,9 @@ proc fpose {who} {
     }
 }
 proc fstatus {who} {
-    # The status of a session: work (at its station), qa (it runs the QA
-    # pass at the shipping bay), or off (stopped for the day). A missing
-    # value means work, so old data draws as before.
-    set v [fget [fget $::FLOOR status] $who]
-    if {$v in {work qa off}} { return $v }
-    return work
+    # The status of a seat: work (at its station), qa (the QA pass at the
+    # shipping bay), or off (stopped for the day).
+    floor::model::status $::FLOOR $who
 }
 proc freach {who} { expr {[info exists ::fwk($who)] || [info exists ::fspot($who)]} }
 proc fat {who} {
@@ -1650,8 +2362,10 @@ proc fnote {c who x0 x1 bottom minTop} {
     set bottom [expr {$top + $th1 + $th2 + 2 * $pad + 6}]
     set x1 [expr {$x0 + $w}]
     set paper [fmix $FI(paper) $FI(boxhi) 0.25]
-    $c create polygon {*}[fpanel [expr {$x0 + 3}] [expr {$top + 4}] [expr {$x1 + 3}] [expr {$bottom + 4}] 1] -width 0 -fill [fmix $P(shade) $P(wall) 0.4] -tags $tags
-    $c create polygon $x0 $top [expr {$x1 - 12}] $top $x1 [expr {$top + 12}] $x1 $bottom $x0 $bottom -fill $paper -outline [fmix $paper $FI(paperink) 0.3] -width 1 -tags $tags
+    fpanelr $c [expr {$x0 + 3}] [expr {$top + 4}] [expr {$x1 + 3}] [expr {$bottom + 4}] 1 [fmix $P(shade) $P(wall) 0.4] $tags
+    fr $c $x0 $top [expr {$x1 - 12}] $bottom $paper $tags
+    fr $c [expr {$x1 - 12}] [expr {$top + 12}] $x1 $bottom $paper $tags
+    $c create polygon $x0 $top [expr {$x1 - 12}] $top $x1 [expr {$top + 12}] $x1 $bottom $x0 $bottom -fill "" -outline [fmix $paper $FI(paperink) 0.3] -width 1 -tags $tags
     $c create polygon [expr {$x1 - 12}] $top $x1 [expr {$top + 12}] [expr {$x1 - 12}] [expr {$top + 12}] -width 0 -fill [fmix $paper $FI(paperink) 0.18] -tags $tags
     set mx [expr {($x0 + $x1) / 2.0}]
     $c create oval [expr {$mx - 4}] [expr {$top - 3}] [expr {$mx + 4}] [expr {$top + 5}] -width 0 -fill $FI(red) -tags $tags
@@ -1709,8 +2423,9 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
     }
     set border [fmix $P(wall) [expr {$kind eq "talk" ? $FI(gold) : [lindex [fwcolors $who] 0]}] $fade]
     set px [expr {max($x0 + 12, min($x1 - 12, $px))}]
-    $c create polygon {*}[fpanel [expr {$x0 + 3}] [expr {$top + 3}] [expr {$x1 + 3}] [expr {$bottom + 3}]] -width 0 -fill [fmix $P(shade) $P(wall) 0.35] -tags $tags
-    $c create polygon {*}[fpanel $x0 $top $x1 $bottom] -fill $paper -outline $border -width 2 -tags $tags
+    fpanelr $c [expr {$x0 + 3}] [expr {$top + 3}] [expr {$x1 + 3}] [expr {$bottom + 3}] 3 [fmix $P(shade) $P(wall) 0.35] $tags
+    fpanelr $c $x0 $top $x1 $bottom 3 $paper $tags
+    $c create polygon {*}[fpanel $x0 $top $x1 $bottom] -fill "" -outline $border -width 2 -tags $tags
     if {$kind eq "talk"} {
         $c create polygon {*}[fpanel [expr {$x0 + 4}] [expr {$top + 4}] [expr {$x1 - 4}] [expr {$bottom - 4}] 2] -fill "" -outline [fmix $FI(gold) $paper 0.5] -width 1 -tags $tags
     }
@@ -1723,6 +2438,14 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
         $c move $mid 0 [expr {$top + $pad + $th}]
     }
 }
+
+# ---- app/draw-stations.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The stations of the floor: the dock with the office, the benches, the
+# gate (the test press), and the CI tunnel.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # ---- the stations. Each proc gets the phase (back or front), the left
 # edge x0, the width w, and the row (a dict: top fy bot u sill chord by ret).
@@ -1813,7 +2536,7 @@ proc fst_dock {c phase x0 w r f ids} {
         set t2 [$c create text $mid $b1 -anchor n -width [expr {$w - 36}] -justify center -text [expr {$cnt == 1 ? "issue open today" : "issues open today"}] -font FS -fill $FI(text) -tags docksign]
     }
     lassign [$c bbox docksign] a b cc d
-    $c create polygon {*}[fpanel [expr {$a - 9}] $sy [expr {$cc + 9}] [expr {$d + 7}] 3] -width 0 -fill $P(pier) -tags docksign
+    fpanelr $c [expr {$a - 9}] $sy [expr {$cc + 9}] [expr {$d + 7}] 3 $P(pier) docksign
     $c create polygon {*}[fpanel [expr {$a - 7}] [expr {$sy + 2}] [expr {$cc + 7}] [expr {$d + 5}] 2] -fill "" -outline [fmix $P(pier) $P(edge) 0.6] -width 1 -tags docksign
     $c raise $t1
     if {[info exists t2]} { $c raise $t2 }
@@ -2047,7 +2770,7 @@ proc fpress {} {
         if {$k == 10 && $::fticking} {
             fburst [expr {$px - 20 * $u}] $hit 6 $::FI(gold) 0.6
             fburst [expr {$px + 20 * $u}] $hit 6 $::FI(flame) 0.6
-            if {$::fstampwant} { set ::fstampwant 0; fsfx stamp }
+            if {$::fstampwant} { set ::fstampwant 0; fsfx stamp who L x [fpan $px] }
         }
     }
     set hy [expr {min($hit - 8 * $u, $rest + ($hit - 8 * $u - $rest) * $down)}]
@@ -2161,7 +2884,7 @@ proc fst_ci {c phase x0 w r f ids} {
                 fr $c $fx $oy [expr {$fx + 1.5 * $m}] [expr {$oy + 0.35 * ($by - $oy)}] [fmix $FI(steel) $P(mach) 0.35] tunnel
             }
         }
-        # The crates ride the belt in a queue. floortick moves them.
+        # The crates ride the belt in a queue. the world step moves them.
         set list [fget $ids ci]
         set ::fcix0 [expr {$x0 + 6}]
         set qn 0
@@ -2199,17 +2922,16 @@ proc fscan {} {
     set on [expr {($::fphase / 3) % $nl}]
     for {set k 0} {$k < $nl} {incr k} { $::FC itemconfigure cil$k -fill [expr {$k == $on ? [fmix $lc $::FI(paper) 0.4] : [fmix $lc $::FI(lampoff) 0.6]}] }
 }
-proc frelstate {f} {
-    # The state of the release: idle, building, publishing, or released.
-    # Without the key, the plane follows the shift as the truck did: it
-    # leaves at the end of QA.
-    set st [fget $f release_state]
-    if {$st in {idle building publishing released}} { return $st }
-    set qe [fget [fget $f shift] qa_end_s 0]
-    set now [fget $f now 0]
-    if {[string is integer -strict $qe] && [string is integer -strict $now] && $qe > 0 && $now > $qe} { return released }
-    return idle
-}
+interp alias {} frelstate {} floor::model::relstate
+
+# ---- app/draw-plane.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The cargo plane of the release on the tarmac, the windsock, and the
+# departure.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 proc fplane {c ox oy s state lit tags} {
     # The cargo plane of the release: a friendly twin-prop, side view, nose
     # to the right, with a high wing, a rear ramp toward the hangar, and its
@@ -2307,19 +3029,20 @@ proc fherostart {} {
     if {$::REDUCED} return
     set ::fhero [dict create t 0 dx 0]
     if {$::fair ne ""} { fairend }
-    fsfx truck
+    fsfx truck x [expr {[info exists ::fplaneat] ? [fpan [lindex $::fplaneat 0]] : 0.8}]
 }
-proc fherostep {} {
-    # One frame of the departure, at thirty frames a second.
+proc fherostep {{adv 1.0}} {
+    # The departure at the time of this frame: adv is the count of frames
+    # of thirty a second since the last call (a float).
     if {![info exists ::fhero]} return
     set c $::FC
-    dict incr ::fhero t
+    dict set ::fhero t [expr {[dict get $::fhero t] + $adv}]
     set t [dict get $::fhero t]
     if {![info exists ::fplaneat]} { unset ::fhero; return }
     lassign $::fplaneat ox oy s
     set ph $::fphase
     # The props: faster and faster.
-    set w [expr {[lindex {1.6 0.4 1.6 0.1} [expr {$t % 4}]] * $s}]
+    set w [expr {[lindex {1.6 0.4 1.6 0.1} [expr {int($t) % 4}]] * $s}]
     foreach id [$c find withtag planeblade] {
         lassign [$c coords $id] x0 y0 x1 y1
         set cx [expr {($x0 + $x1) / 2.0}]
@@ -2331,10 +3054,10 @@ proc fherostep {} {
         set dist [expr {$W - $ox + 70 * $s}]
         set q [expr {min(1.0, ($t - 12) / 40.0)}]
         set target [expr {$dist * $q * $q}]
-        $c move plane [expr {$target - [dict get $::fhero dx]}] [expr {$t > 40 ? -0.6 * $s : 0}]
+        $c move plane [expr {$target - [dict get $::fhero dx]}] [expr {$t > 40 ? -0.6 * $s * $adv : 0}]
         dict set ::fhero dx $target
     }
-    if {$t == 44} { fairstart cargo hero 1 }
+    if {$t >= 44 && ![dict exists $::fhero air]} { dict set ::fhero air 1; fairstart cargo hero 1 }
     if {$t >= 54} {
         $c delete plane
         catch {unset ::fplaneat}
@@ -2342,21 +3065,21 @@ proc fherostep {} {
     }
 }
 
+# ---- app/draw-traffic.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The air traffic of the windows: the items of a pass and their frames.
+# The schedule and the paths are pure (app/traffic.tcl).
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # ---- the air traffic of the windows: now and then a plane takes off,
-# lands, or crosses high over the far airport. Each kind has its own shape
+# lands, or crosses high over the far airport. A pass moves from the time
+# of each frame (fmotion), so it is smooth at the rate of the display. Each kind has its own shape
 # (polygons for the body, the wing, the tail, and one more part), its size
 # on the screen, and its frames for one pass. Big planes are far and slow,
 # small ones nearer and quicker.
-array set ::FAIRS {
-    wide   {size 46 n 330 jet 1 body {-50 -3 -45 -9 36 -9 46 -6 50 -2 45 2 -44 2} wing {-8 -1 10 -1 -14 7 -20 7} tail {-50 -3 -50 -20 -42 -20 -30 -8} extra {-14 3 -2 3 -2 6 -14 6} tip {-17 7} nose {50 -2}}
-    narrow {size 36 n 270 jet 1 body {-50 -2 -46 -6 38 -6 46 -4 50 -1 46 1 -44 1} wing {-6 -1 8 -1 -10 5 -15 5} tail {-50 -2 -50 -16 -44 -16 -34 -6} extra {-4 1 6 1 6 4 -4 4} tip {-13 5} nose {50 -1}}
-    biz    {size 22 n 190 jet 1 body {-50 -2 -40 -7 30 -7 48 -3 50 0 44 2 -42 2} wing {0 0 12 0 -2 5 -6 5} tail {-50 -2 -48 -18 -38 -18 -36 -16 -44 -16 -38 -6} extra {-34 -9 -18 -9 -18 -5 -34 -5} tip {-4 5} nose {50 0}}
-    twin   {size 26 n 210 jet 0 body {-50 -3 -40 -7 36 -7 48 -4 50 -1 44 2 -42 2} wing {-6 -2 10 -2 10 1 -6 1} tail {-50 -3 -48 -18 -42 -18 -34 -7} extra {12 -7 13 -7 13 3 12 3} tip {10 -1} nose {50 -1}}
-    cargo  {size 32 n 250 jet 0 body {-50 -6 -44 -10 34 -10 46 -7 50 -2 44 3 -40 3 -46 -1} wing {-12 -12 18 -12 18 -9 -12 -9} tail {-50 -6 -52 -22 -44 -22 -34 -10} extra {4 -9 18 -9 18 -5 4 -5} tip {18 -10} nose {50 -2}}
-    single {size 16 n 150 jet 0 body {-50 -2 -30 -6 20 -8 40 -6 50 -2 40 2 -40 1} wing {-10 -11 20 -11 20 -8 -10 -8} tail {-50 -2 -50 -14 -42 -14 -34 -4} extra {20 2 24 2 24 6 20 6} tip {20 -9} nose {50 -2}}
-    heli   {size 15 n 230 jet 0 body {-10 -8 20 -10 34 -4 30 4 -6 4} wing {-40 -14 60 -14 60 -12 -40 -12} tail {-50 -6 -10 -4 -10 -1 -50 -4} extra {-8 7 30 7 30 8 -8 8} tip {30 -4} nose {34 -2}}
-    biplane {size 16 n 210 jet 0 body {-50 -2 -30 -5 40 -5 50 -2 40 2 -40 1} wing {-4 -12 22 -12 22 -10 -4 -10} tail {-50 -2 -50 -12 -42 -12 -34 -4} extra {-2 2 24 2 24 4 -2 4} tip {22 -11} nose {50 -2}}
-}
+array set ::FAIRS [floor::traffic::shapes]
 proc fairitems {c x0 x1 top sill R} {
     # The items of the air traffic for one window band, made one time for
     # each drawing and moved with coords. The far runway sits on the hills.
@@ -2383,9 +3106,14 @@ proc fairstart {type kind dir} {
     set sp $::FAIRS($type)
     set n [dict get $sp n]
     if {$kind eq "hero"} { set n 120 }
-    set yc [expr {$top + (0.1 + 0.12 * rand()) * $R}]
+    set yc [expr {$top + (0.1 + 0.12 * [frand]) * $R}]
     set ::fair [dict create type $type kind $kind dir $dir t 0 n $n yc $yc]
     fairrender
+    # About one pass in three has a quiet sound of its kind; big planes are far.
+    if {$kind ne "hero" && [frand] < 0.34} {
+        set snd [expr {$type eq "heli" ? "heli" : ([dict get $sp jet] ? "jet" : "prop")}]
+        fsfx air type $snd kind $kind dir $dir dur [format %.1f [expr {$n / 10.0}]] size [dict get $sp size]
+    }
 }
 proc fairend {} {
     set ::fair ""
@@ -2398,43 +3126,8 @@ proc fairhide {t} {
     }
 }
 proc fairpos {p} {
-    # The place, the pitch (degrees), and the scale of the plane at p of its pass.
-    lassign $::fairband x0 x1 top sill R yr
-    dict with ::fair {}
-    set w [expr {$x1 - $x0}]
-    set xs [expr {$dir > 0 ? $x0 + 0.12 * $w : $x1 - 0.12 * $w}]
-    set roll [expr {0.33 * $w}]
-    set yx [expr {$top + 0.06 * $R}]
-    switch -- $kind {
-        takeoff - landing {
-            set h $dir
-            set q $p
-            if {$kind eq "landing"} { set h [expr {-$dir}]; set q [expr {1 - $p}]; set xs [expr {$h > 0 ? $x0 + 0.12 * $w : $x1 - 0.12 * $w}] }
-            if {$q < 0.4} {
-                set x [expr {$xs + $h * $roll * pow($q / 0.4, 2)}]
-                set y $yr
-                set pitch [expr {$q > 0.32 ? 7 * ($q - 0.32) / 0.08 : 0}]
-            } else {
-                set k [expr {($q - 0.4) / 0.6}]
-                set x [expr {$xs + $h * ($roll + $k * (0.75 * $w))}]
-                set y [expr {$yr - ($yr - $yx) * pow($k, 1.4)}]
-                set pitch 7
-            }
-            if {$kind eq "landing"} { set pitch [expr {$q < 0.4 ? 0 : 3}] }
-            return [list $x $y $pitch 1.0 [expr {$kind eq "landing" ? -$dir : $dir}]]
-        }
-        cruise {
-            set x [expr {$dir > 0 ? $x0 - 60 + $p * ($w + 120) : $x1 + 60 - $p * ($w + 120)}]
-            set y [expr {$type eq "heli" ? $yr - 0.16 * $R : $yc}]
-            return [list $x $y 0 1.0 $dir]
-        }
-        hero {
-            set xd [expr {$x0 + 0.68 * $w}]
-            set x [expr {$xd + $p * (0.4 * $w)}]
-            set y [expr {$yr - 0.05 * $R - ($yr - $yx) * pow($p, 1.2)}]
-            return [list $x $y [expr {8 - 3 * $p}] [expr {1.1 - 0.75 * $p}] 1]
-        }
-    }
+    # The place, the pitch, the scale, and the heading of the plane at p of its pass.
+    floor::traffic::pos $::fair $::fairband $p
 }
 proc fairrender {} {
     # The plane at its frame: shapes turned by the pitch, colors by the light
@@ -2508,33 +3201,24 @@ proc fairstep {} {
     # floor is quiet; none in a storm, with reduced motion, or while the plane
     # of the release departs).
     if {$::REDUCED || ![info exists ::fairband]} return
-    if {$::fair ne ""} {
-        dict incr ::fair t
-        if {[dict get $::fair t] >= [dict get $::fair n]} { fairend; return }
-        fairrender
-        return
-    }
+    if {$::fair ne ""} return
     if {[info exists ::fhero]} return
     set kind [dict get $::WX kind]
     if {$kind eq "storm"} return
-    if {![info exists ::fairnext]} { set ::fairnext [expr {$::fphase + 200 + int(rand() * 400)}] }
+    if {![info exists ::fairnext]} { set ::fairnext [expr {$::fphase + 200 + int([frand] * 400)}] }
     if {$::fphase < $::fairnext} return
-    if {$::fidle > 200 && !$::fquiet} return
-    set mul [expr {($kind in {rain snow} ? 2.0 : 1.0) * ($::fquiet ? 2.5 : 1.0)}]
-    set ::fairnext [expr {$::fphase + int((400 + rand() * 800) * $mul)}]
-    set r [expr {rand()}]
-    set types {wide narrow biz twin cargo single}
-    set type [lindex $types [expr {int(rand() * [llength $types])}]]
-    if {$r > 0.92} { set type heli } elseif {$r > 0.86} { set type biplane }
-    set kr [expr {rand()}]
-    set k [expr {$kr < 0.55 ? "takeoff" : ($kr < 0.8 ? "landing" : "cruise")}]
-    if {$type in {heli biplane}} { set k cruise }
-    if {$k eq "cruise" && ([dict get $::WX cloud] > 0.8 || $kind eq "fog") && $type ne "heli"} { set k takeoff }
-    # Into the wind: a wind from the west (the right) sends them to the right.
-    set wd [fget [fget $::FLOOR weather] wind_dir]
-    set dir [expr {[string is double -strict $wd] ? ($wd >= 180 ? 1 : -1) : (rand() < 0.5 ? 1 : -1)}]
-    fairstart $type $k $dir
+    set wind [fget [fget $::FLOOR weather] wind_dir]
+    set pick [floor::traffic::choose [list [frand] [frand] [frand] [frand] [frand]] $::WX $wind $::fquiet]
+    set ::fairnext [expr {$::fphase + [dict get $pick gap]}]
+    fairstart [dict get $pick type] [dict get $pick kind] [dict get $pick dir]
 }
+
+# ---- app/draw-ship.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# Shipping by the hangar door, and the belts.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 proc fst_ship {c phase x0 w r f ids} {
     # Shipping: the release crate fills up by the hangar door. Outside on
@@ -2595,7 +3279,7 @@ proc fst_ship {c phase x0 w r f ids} {
     if {$cc > $W - 10} { $c move $gl [expr {$W - 10 - $cc}] 0 }
     if {$a < $dx0 - 8} { $c move $gl [expr {$dx0 - 8 - $a}] 0 }
     lassign [$c bbox $gl] a b cc d
-    $c create polygon {*}[fpanel [expr {$a - 8}] [expr {$b - 3}] [expr {$cc + 8}] [expr {$d + 3}] 2] -width 0 -fill $P(pier)
+    fpanelr $c [expr {$a - 8}] [expr {$b - 3}] [expr {$cc + 8}] [expr {$d + 3}] 2 $P(pier)
     $c create polygon {*}[fpanel [expr {$a - 6}] [expr {$b - 1}] [expr {$cc + 6}] [expr {$d + 1}] 2] -fill "" -outline [fmix $P(pier) $FI(gold) 0.45] -width 1
     $c raise $gl
     set ::fdoorsign [list [expr {$a - 8}] [expr {$b - 3}] [expr {$cc + 8}] [expr {$d + 3}]]
@@ -2619,7 +3303,7 @@ proc fst_ship {c phase x0 w r f ids} {
         $c create text [expr {$bx + $bw / 2.0}] [expr {$fy + 8}] -anchor n -width [expr {$bw + 10}] -justify center -text [fshort [fget $f release] 40] -font FS -fill $FI(text)
     }
 }
-# ---- the belts. The marks on a belt move; floortick moves them.
+# ---- the belts. The marks on a belt move; the world step moves them.
 proc fbelt {c x0 x1 by fy u} {
     global FI P
     fr $c $x0 [expr {$fy}] $x1 [expr {$fy + 4}] [fmix $P(ground) $P(shade) 0.6]
@@ -2654,6 +3338,13 @@ proc fretbelt {c x0 x1 ry u} {
     $c create text [expr {$x0 + 4}] [expr {$ry + 12}] -anchor nw -text "◀ back to the bench" -font FS -fill [fmix $FI(redhi) $FI(text) 0.45]
 }
 
+# ---- app/draw-hud.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The top bar of the floor: the time, the shift, and the sound panel.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # ---- the bar of the shift, at the top: a beam with the time.
 proc fhud {c W f hud} {
     global FI P
@@ -2666,7 +3357,7 @@ proc fhud {c W f hud} {
     set now [fget $f now 0]
     set ok [expr {[string is integer -strict $we] && [string is integer -strict $qe] && $we > 0 && $qe > $we}]
     set x0 14
-    set x1 [expr {$W - 52}]
+    set x1 [expr {$W - 132}]
     set what "SHIFT"
     if {$ok && [string is integer -strict $now] && $now > 0} {
         set phase [expr {$now < $we ? "work" : ($now < $qe ? "QA" : "the plane left")}]
@@ -2702,14 +3393,20 @@ proc fhud {c W f hud} {
     }
     fsoundbtn $c $W $hud
 }
-# The speaker: sound on (with waves) or off (with a cross).
+# The sound panel at the right of the top bar: the speaker (the sounds of
+# the floor), the note (the music), and four bars (the volume). Each one
+# works with a click, and with the keys: Tab moves the focus (a gold
+# ring), Enter or Space acts, m and M switch the sound and the music, and
+# + and - change the volume.
 proc fsoundbtn {c W hud} {
     global FI P
-    $c delete fsnd
-    set x [expr {$W - 40}]
+    $c delete fsnd fmus fvolc ffocus
     set y [expr {$hud / 2.0 - 1}]
+    set bg [fmix $P(pier) $P(shade) 0.35]
+    # The speaker: waves when on, a cross when off.
+    set x [expr {$W - 122}]
     set t [list fsnd]
-    $c create rectangle [expr {$x - 4}] [expr {$y - 12}] [expr {$x + 28}] [expr {$y + 12}] -width 0 -fill [fmix $P(pier) $P(shade) 0.35] -tags $t
+    $c create rectangle [expr {$x - 4}] [expr {$y - 12}] [expr {$x + 28}] [expr {$y + 12}] -width 0 -fill $bg -tags $t
     fr $c $x [expr {$y - 3}] [expr {$x + 5}] [expr {$y + 3}] $FI(text) $t
     $c create polygon [expr {$x + 5}] [expr {$y - 3}] [expr {$x + 11}] [expr {$y - 8}] [expr {$x + 11}] [expr {$y + 8}] [expr {$x + 5}] [expr {$y + 3}] -width 0 -fill $FI(text) -tags $t
     if {$::fsound} {
@@ -2719,22 +3416,130 @@ proc fsoundbtn {c W hud} {
         $c create line [expr {$x + 14}] [expr {$y - 4}] [expr {$x + 22}] [expr {$y + 4}] -fill $FI(dim) -width 2 -tags $t
         $c create line [expr {$x + 22}] [expr {$y - 4}] [expr {$x + 14}] [expr {$y + 4}] -fill $FI(dim) -width 2 -tags $t
     }
+    # The note of the music: gold when on, dim with a slash when off.
+    set x [expr {$W - 84}]
+    set t [list fmus]
+    set col [expr {$::fmusic ? $FI(gold) : $FI(dim)}]
+    $c create rectangle [expr {$x - 4}] [expr {$y - 12}] [expr {$x + 24}] [expr {$y + 12}] -width 0 -fill $bg -tags $t
+    $c create oval [expr {$x + 2}] [expr {$y + 2}] [expr {$x + 9}] [expr {$y + 8}] -width 0 -fill $col -tags $t
+    $c create oval [expr {$x + 11}] [expr {$y}] [expr {$x + 18}] [expr {$y + 6}] -width 0 -fill $col -tags $t
+    $c create line [expr {$x + 8}] [expr {$y + 5}] [expr {$x + 8}] [expr {$y - 8}] [expr {$x + 17}] [expr {$y - 10}] [expr {$x + 17}] [expr {$y + 3}] -fill $col -width 2 -tags $t
+    if {!$::fmusic} { $c create line [expr {$x}] [expr {$y + 9}] [expr {$x + 20}] [expr {$y - 10}] -fill $FI(dim) -width 2 -tags $t }
+    # The volume: four bars, lit up to the level (dim while the sound is off).
+    set x [expr {$W - 52}]
+    $c create rectangle [expr {$x - 4}] [expr {$y - 12}] [expr {$x + 38}] [expr {$y + 12}] -width 0 -fill $bg -tags fvolc
+    for {set k 0} {$k < 4} {incr k} {
+        set bx [expr {$x + 2 + $k * 9}]
+        set h [expr {5 + 4 * $k}]
+        set on [expr {$k < $::fvol}]
+        set col [expr {$on ? ($::fsound || $::fmusic ? $FI(gold) : $FI(text)) : [fmix $bg $FI(dim) 0.45]}]
+        $c create rectangle $bx [expr {$y + 8 - $h}] [expr {$bx + 6}] [expr {$y + 8}] -width 0 -fill $col -tags [list fvolc fv$k]
+        $c bind fv$k <Button-1> [list floorvol [expr {$k + 1}]]
+    }
     $c bind fsnd <Button-1> floorsound
+    $c bind fmus <Button-1> floormusic
+    # The focus ring of the keyboard.
+    if {$::fpfocus >= 0} {
+        set b [$c bbox [lindex {fsnd fmus fvolc} $::fpfocus]]
+        if {[llength $b] == 4} {
+            lassign $b a bb cc d
+            $c create rectangle [expr {$a - 2}] [expr {$bb - 2}] [expr {$cc + 2}] [expr {$d + 2}] -outline $FI(gold) -width 2 -tags [list ffocus shift]
+        }
+    }
 }
-proc floorsound {} {
-    set ::fsound [expr {!$::fsound}]
-    tojs sound on $::fsound
+proc fsoundbtnre {} {
     set W [winfo width $::FC]
     if {$W < 200} { set W 780 }
     fsoundbtn $::FC $W $::fhudh
 }
+proc floorsound {} {
+    set ::fsound [expr {!$::fsound}]
+    tojs sound on $::fsound
+    fsoundbtnre
+}
+proc floormusic {} {
+    set ::fmusic [expr {!$::fmusic}]
+    tojs music on $::fmusic
+    fsoundbtnre
+}
+proc floorvol {v} {
+    if {$v ni {1 2 3 4}} return
+    set ::fvol $v
+    tojs volume v $v
+    fsoundbtnre
+}
+proc fpfocusstep {d} {
+    # -1 (no focus), then sound, music, volume, and around.
+    set ::fpfocus [expr {(($::fpfocus + 1 + $d) % 4 + 4) % 4 - 1}]
+    fsoundbtnre
+}
+proc fpactivate {} {
+    switch -- $::fpfocus {
+        0 { floorsound }
+        1 { floormusic }
+        2 { floorvol [expr {$::fvol % 4 + 1}] }
+    }
+}
+
+# ---- app/sound.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The sounds of the work: each one is an event to the page (tojs sfx),
+# with the seat and the place. The page makes the sound.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
+# The place of a sound: an x of the canvas as 0 (left) to 1 (right).
+proc fpan {x} {
+    set W [winfo width $::FC]
+    if {$W < 200} { set W 780 }
+    if {![string is double -strict $x]} { return 0.5 }
+    format %.2f [expr {max(0.0, min(1.0, $x / double($W)))}]
+}
+# The sounds of the work, from the world loop (ten frames a second). Each
+# one follows what the worker does in the picture: key clicks in short
+# bursts at a bench (a burst every few seconds, never a steady stream), a
+# pen tick at the clipboard of the QA pass, a ratchet when the coordinator
+# takes the lever of the gate. A worker that is off makes no sound, and a
+# quiet floor (all off) makes none.
+array set ::fsk {}
+set ::fsmode {}
+proc fworksounds {} {
+    if {!$::fsound || $::fquiet || !$::fready} return
+    foreach who {W M L} {
+        if {![info exists ::fwk($who)] || [fstatus $who] eq "off"} continue
+        set mode [dict get $::fwk($who) mode]
+        set x [dict get $::fwk($who) x]
+        if {$mode eq "work"} {
+            if {![info exists ::fsk($who)]} { set ::fsk($who) [expr {$::fphase + 20 + int([frand] * 60)}] }
+            if {$::fphase >= $::fsk($who)} {
+                lassign [dict get {W {45 70} M {70 110} L {110 160}} $who] g0 g1
+                set ::fsk($who) [expr {$::fphase + $g0 + int([frand] * $g1)}]
+                fsfx keys who $who x [fpan $x] n [expr {3 + int([frand] * 4)}]
+            }
+        } elseif {$mode eq "qa"} {
+            set q [expr {($::fphase + [string first $who WML] * 11) % 40}]
+            if {$q == 2 && [frand] < 0.6} { fsfx pen who $who x [fpan $x] }
+        }
+        set was [expr {[dict exists $::fsmode $who] ? [dict get $::fsmode $who] : ""}]
+        if {$mode eq "lever" && $was ne "lever"} { fsfx ratchet who $who x [fpan $x] }
+        dict set ::fsmode $who $mode
+    }
+}
+
+# ---- app/draw-particles.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The particles: sparks, dust, and smoke, from one pool of items.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # ---- the particles: sparks, dust, and smoke.
 proc fburst {x y n color {up 0}} {
     for {set k 0} {$k < $n} {incr k} {
-        set a [expr {rand() * 6.283}]
-        set s [expr {0.6 + rand() * 1.8}]
-        lappend ::fparts [list $x $y [expr {cos($a) * $s}] [expr {sin($a) * $s - $up}] [expr {14 + int(rand() * 12)}] $color 0.12]
+        set a [expr {[frand] * 6.283}]
+        set s [expr {0.6 + [frand] * 1.8}]
+        lappend ::fparts [list $x $y [expr {cos($a) * $s}] [expr {sin($a) * $s - $up}] [expr {14 + int([frand] * 12)}] $color 0.12]
     }
     set ::fparts [lrange $::fparts end-27 end]
 }
@@ -2754,9 +3559,20 @@ proc fparticles {} {
         lappend keep [list $px $py $vx $vy $life $color $g]
         incr k
     }
-    for {} {$k < 28} {incr k} { $c coords p$k -9 -9 -8 -8 }
+    # Hide only the slots that showed a particle at the last step.
+    if {![info exists ::fpshown]} { set ::fpshown 28 }
+    for {set j $k} {$j < $::fpshown} {incr j} { $c coords p$j -9 -9 -8 -8 }
+    set ::fpshown $k
     set ::fparts $keep
 }
+
+# ---- app/motion-slide.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The path of a crate from one stage to the next, and the worker who
+# carries it.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # ---- the path of a crate from one stage to the next: down to a lane (the
 # belt, or the return belt for a rejected crate), along it, and up to the
@@ -2805,7 +3621,8 @@ proc fslidestart {key from to old new {who ""}} {
     set ::fslide($key) [list $pts $len 0 $n $from $to [expr {$carrier ? $who : ""}] $sA $sB]
     # A crate of a worker that is off moves with no sound.
     if {$who eq "" || [fstatus $who] ne "off"} {
-        switch -- $to { gate - ci { fsfx belt } back { fsfx reject } bench { fsfx belt } }
+        set sx [fpan [lindex $pts 0]]
+        switch -- $to { gate - ci { fsfx belt who $who x $sx } back { fsfx reject who $who x $sx } bench { fsfx belt who $who x $sx } }
     }
 }
 proc fcarrystep {tag key nx ny} {
@@ -2836,10 +3653,6 @@ proc fcarrystep {tag key nx ny} {
         set ::fhoming($who) 1
     }
 }
-proc floorwake {} {
-    # Any event or a move of the pointer wakes the motion to full speed.
-    set ::fidle 0
-}
 proc floordrag {y} {
     # A drag on the canvas scrolls a tall floor (on a narrow screen).
     if {![info exists ::fdrag]} return
@@ -2855,7 +3668,7 @@ proc fslideat {key} {
     lassign $::fslide($key) pts len k n
     if {$k > $n} {
         lassign [lrange $pts end-1 end] ex ey
-        return [list $ex [expr {$ey + ($k == $n + 1 ? 2 : 0)}]]
+        return [list $ex [expr {$ey + ($k <= $n + 1 ? 2 : 0)}]]
     }
     set s [expr {[fease [expr {max(0, $k - 2) / double(max(1, $n - 2))}]] * $len}]
     set prev [lrange $pts 0 1]
@@ -2868,6 +3681,15 @@ proc fslideat {key} {
     }
     return [lrange $pts end-1 end]
 }
+
+# ---- app/draw-exchange.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The talk of the sessions on the floor: the queue of new entries and
+# the frames of an exchange. The timeline is pure (app/exchange.tcl).
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # ---- the talk: the sessions send each other messages and files. The
 # player shows them one by one, oldest to newest, then rests and loops.
 proc ftalkkey {m} { return "[fget $m at_s]|[fget $m from]|[fget $m to]|[fget $m text]" }
@@ -2887,15 +3709,14 @@ proc fxnext {} {
         set ::fxq [lrange $::fxq 1 end]
         set from [fget $m from]
         set to [fget $m to]
-        if {![fxpresent $from]} continue
-        set rs {}
-        foreach o [expr {$to eq "all" ? {W M L} : [list $to]}] { if {$o ne $from && [fxpresent $o]} { lappend rs $o } }
+        set present {}
+        foreach o {W M L} { if {[fxpresent $o]} { lappend present $o } }
+        set rs [floor::exchange::cast $from $to $present]
         if {![llength $rs]} continue
-        if {$to ne "all" && ![fxpresent $to]} continue
         set kind [expr {[fget $m kind] eq "file" ? "file" : "msg"}]
         set ::fx [dict create m $m from $from rs $rs kind $kind fresh $fresh t 0]
         fxcreate
-        if {$fresh} { fsfx [expr {$kind eq "file" ? "file" : "msg"}] }
+        if {$fresh} { fsfx [expr {$kind eq "file" ? "file" : "msg"}] who $from x [fpan [dict get $::fwk($from) x]] }
         return 1
     }
     set ::fx ""
@@ -2906,7 +3727,7 @@ proc fxnext {} {
 #         arm down 36-44, motion ends 48, the bubble holds to 138.
 #   file: turn 0-4, reach 3-10, pick 10, lift 10-14, flight 14-38, catch
 #         36-40, tick 42-48, motion ends 54, the bubble holds to 144.
-array set ::FXT {msg,fly0 8 msg,fly1 32 msg,end 48 msg,hold 138 file,fly0 14 file,fly1 38 file,end 54 file,hold 144}
+array set ::FXT [floor::exchange::frames]
 proc fxcreate {} {
     # The items of the exchange in play: they move with fxrender.
     global FI P
@@ -3160,6 +3981,15 @@ proc fbubbleof {who kind text {meta ""} {fade 1.0}} {
     fbubble $::FC $who $x0 $x1 $bottom $px $text $kind $meta $mintop $fade
 }
 # A token: a small light for a message, a paper for a file.
+
+# ---- app/cards.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The hover cards of the floor: a short delay, then a paper card with
+# the words of the item under the pointer.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 # ---- the hover cards: a short delay, then a panel next to the pointer.
 proc fhoverbind {c tag kind key} {
     $c bind $tag <Enter> [list floorenter $kind $key %x %y]
@@ -3228,6 +4058,7 @@ proc fcardlines {kind key} {
     set f $::FLOOR
     set L {}
     switch -- $kind {
+        board { return [fboardcard $key] }
         crate {
             if {![info exists ::fcrate($key)]} { return {} }
             set p $::fcrate($key)
@@ -3379,11 +4210,20 @@ proc fcardshow {kind key} {
         if {!$hit} { set best [list $cx $cy]; break }
     }
     lassign $best x yy
-    $c create polygon {*}[fpanel [expr {$x + 4}] [expr {$yy + 4}] [expr {$x + $w + 4}] [expr {$yy + $h + 4}]] -width 0 -fill [fmix $P(shade) $P(ground) 0.2] -tags card
-    $c create polygon {*}[fpanel $x $yy [expr {$x + $w}] [expr {$yy + $h}]] -fill $FI(paper) -outline [fmix $FI(paperink) $FI(paper) 0.35] -width 1 -tags card
+    fpanelr $c [expr {$x + 4}] [expr {$yy + 4}] [expr {$x + $w + 4}] [expr {$yy + $h + 4}] 3 [fmix $P(shade) $P(ground) 0.2] card
+    fpanelr $c $x $yy [expr {$x + $w}] [expr {$yy + $h}] 3 $FI(paper) card
+    $c create polygon {*}[fpanel $x $yy [expr {$x + $w}] [expr {$yy + $h}]] -fill "" -outline [fmix $FI(paperink) $FI(paper) 0.35] -width 1 -tags card
     fr $c [expr {$x + 3}] [expr {$yy + 1}] [expr {$x + $w - 3}] [expr {$yy + 3}] $FI(gold) card
     foreach id $ids { $c raise $id; $c move $id [expr {$x + 12}] [expr {$yy + 10}] }
 }
+
+# ---- app/open.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The requests to open a pull request, an issue, or a milestone, and the
+# line of the clicked crate.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # ---- opening a pull request, an issue, or a milestone. The app sends only
 # a kind, a repo, and a number; the page builds the address.
@@ -3449,6 +4289,15 @@ proc floorhover {i on} {
 }
 
 # Draws the floor again from ::FLOOR.
+
+# ---- app/draw-floor.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The drawing of the whole floor from the data and the layout
+# (app/layout.tcl). It runs on a change of the data or of the size.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
 proc floordraw {} {
     if {$::SHARE} { .top.sub configure -text [expr {[winfo width .] < 560 ? "read-only" : "floor  ·  read-only"}] }
     if {[catch {floorpaint $::FC} err]} { puts "floor: $err" }
@@ -3483,7 +4332,10 @@ proc floorpaint {c} {
     if {$H < 200} { set H 600 }
     set f $::FLOOR
     if {[catch {dict size $f}]} { set f {} }
-    fpalette [fdark $f]
+    set ::fdarkpaint [fdark $f]
+    set ::fsig [fsignature]
+    set ::fstale 0
+    fpalette $::fdarkpaint
     fweather $f
     $c configure -background $::P(ground)
     # The crates, in groups by place, and the issue boxes of the dock.
@@ -3555,58 +4407,31 @@ proc floorpaint {c} {
     # sill), a band for the signs and the bubbles, the workers, and the
     # floor. The unit u comes from the width of a bench, so the people are
     # as big as the room allows. A narrow canvas has three rows and scrolls.
-    set hud 46
+    set L [floor::layout::rows $W $H]
+    set hud [dict get $L hud]
     set ::fhudh $hud
-    set foot 66
-    set bandh [expr {$W >= 1200 ? 132 : 158}]
-    if {$W >= 760} {
-        set hw [expr {$W * 0.15}]
-        set fy [expr {$H - $foot - 60}]
-        set u [expr {max(1.3, min(3.4, ($hw - 12) / 60.0, ($fy - $hud - $bandh - 90) / 63.0))}]
-        set rows [list [dict create top $hud fy $fy bot $H kinds {dock .09 bench .3 gate .16 ci .19 ship .26} seed 1 sill [expr {$fy - 63 * $u - $bandh}]]]
-    } else {
-        set hw [expr {$W * 0.35}]
-        set u [expr {max(1.2, min(2.6, ($hw - 12) / 60.0))}]
-        set y $hud
-        set rows {}
-        foreach {kinds seed below} [list {dock .3 bench .7} 1 60 {gate .55 ci .45} 2 30 {ship 1.0} 3 [expr {$foot + 30}]] {
-            set win [expr {$seed == 1 ? 96 : 70}]
-            set sill [expr {$y + $win}]
-            set fyr [expr {$seed == 3 ? $sill + 40 + round(42 * $u) : $sill + $bandh + round(63 * $u)}]
-            set bot [expr {$fyr + $below}]
-            lappend rows [dict create top $y fy $fyr bot $bot kinds $kinds seed $seed sill $sill]
-            set y [expr {$bot + 6}]
-        }
-        set H [expr {$y - 6}]
-    }
+    set foot [dict get $L foot]
+    set ::fboardy [dict get $L board]
+    set H [dict get $L H]
+    set u [dict get $L u]
     set ::fu $u
     set ::FCW [expr {round(max(42, min(60, 16 * $u)))}]
     set ::FCH [expr {round($::FCW * 0.55)}]
     set ::FCF [expr {$::FCW >= 54 ? "FBB" : "FS"}]
     set n 0
-    foreach r $rows {
-        set fyr [dict get $r fy]
-        dict set r u $u
-        set bu [expr {min($u, 2.2)}]
-        dict set r bu $bu
-        dict set r by [expr {$fyr - 15 * $bu}]
-        dict set r ret [expr {$fyr + 32}]
-        dict set r head [expr {$fyr - 63 * $u}]
-        lassign [fhall $c 0 $W [dict get $r top] [dict get $r sill] $fyr [dict get $r bot] $u [dict get $r seed]] sill chord pw np
+    foreach r [dict get $L rows] {
+        lassign [fhall $c 0 $W [dict get $r top] [dict get $r sill] [dict get $r fy] [dict get $r bot] $u [dict get $r seed]] sill chord pw np
         dict set r chord $chord
         if {$n > 0} { fr $c 0 [expr {[dict get $r top] - 6}] $W [dict get $r top] [fmix $::P(pier) $::P(shade) 0.35] }
-        set x 0
-        set edges {}
-        foreach {kind frac} [dict get $r kinds] {
-            set w [expr {$W * $frac}]
-            dict set edges $kind [list $x $w]
-            set x [expr {$x + $w}]
-        }
-        dict set r edges $edges
         lappend ::frows $r
         incr n
     }
     set ::frow0 [lindex $::frows 0]
+    # The flip board on the wall over the windows.
+    # The flip board on the wall over the windows: the values of the last
+    # drawing first, then the flaps flip to the new ones (not on the first drawing).
+    fboard $c $W {*}$::fboardy
+    fboardset [expr {$::fready && [floorshown]}]
     # Lamps and signs, then the backs of the stations, the belts, and the fronts.
     set li 0
     foreach r $::frows {
@@ -3705,6 +4530,7 @@ proc floorpaint {c} {
     fhoverbind $c office office 0
     fhoverbind $c docksign dock 0
     fhoverbind $c shift shift 0
+    foreach cell $::fbcells { fhoverbind $c bd-[lindex $cell 0] board [lindex $cell 0] }
     fhoverbind $c skyband sky 0
     fhoverbind $c sun sky 0
     foreach k [array names ::fcrate] { fhoverbind $c c$k crate $k }
@@ -3734,47 +4560,252 @@ proc floorpaint {c} {
     # The pool of particles, over the scene.
     for {set k 0} {$k < 28} {incr k} { $c create rectangle -9 -9 -8 -8 -width 0 -fill $FI(gold) -tags [list part p$k]; set ::fpcolor($k) $FI(gold) }
     set ::fparts {}
+    set ::fpshown 0
     $c raise bub
     $c raise card
     # The sounds of real events: a new question. A first drawing is silent.
     set q [openq]
-    if {$::fready && $q > $::fqopen && $::fqopen >= 0} { fsfx letter }
+    if {$::fready && $q > $::fqopen && $::fqopen >= 0} { fsfx letter x 0.05 }
+    # A short motif when a worker starts a new item (not on the first drawing).
+    foreach who {W M L} {
+        set item [fnow $who]
+        if {$::fready && $item ne "" && [info exists ::fitem($who)] && $::fitem($who) ne $item && [fstatus $who] ne "off" && [info exists ::fwk($who)]} {
+            fsfx start who $who x [fpan [dict get $::fwk($who) x]]
+        }
+        set ::fitem($who) $item
+    }
     set ::fqopen $q
     set ::fready 1
     $c configure -scrollregion [list 0 0 $W $H]
-    floorwake
     floorgo
 }
 bind $FC <Configure> { after cancel floordraw; after 60 floordraw }
-bind $FC <Motion> floorwake
-bind $FC <ButtonPress-1> { floorwake; set ::fdrag [list %y 0] }
+# Tab and Shift-Tab move the focus through the sound panel; Escape leaves it.
+bind $FC <Tab> { fpfocusstep 1; break }
+bind $FC <Shift-Tab> { fpfocusstep -1; break }
+catch { bind $FC <ISO_Left_Tab> { fpfocusstep -1; break } }
+bind $FC <Escape> { if {$::fpfocus >= 0} { set ::fpfocus -1; fsoundbtnre } }
+bind $FC <ButtonPress-1> { set ::fdrag [list %y 0] }
 bind $FC <B1-Motion> { floordrag %y }
 bind $FC <ButtonRelease-1> { unset -nocomplain ::fdrag }
 
-# The motion: about ten frames a second, only while the tab shows.
+# ---- app/motion.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The motion of the floor: the loop of ztk::game for the fast motion, a
+# timer for the slow world, the world step, the weather, and the minute.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
+# ---- the motion. Two parts move the floor, only while the Floor tab shows.
+#   The world (the belts, the poses, the lamps, the clouds, the schedule
+#   of the air traffic) moves in whole steps of 0.1 s: each step moves an
+#   item by a whole pixel or to the next pose, so this slow motion is
+#   regular at ten steps a second. With all three seats off it takes one
+#   step a second.
+#   The fast motion (a plane in the windows, a crate on its way, a worker
+#   who carries or walks home, an exchange of talk, the departure, rain)
+#   moves from the time of each frame, at the rate of the display. The
+#   frames of ztk::game drive it (a fixed step of 1/60 s, a loop with no
+#   pause on a loss of focus); the loop runs only while a fast motion is
+#   on, and stops after the last one. Then the world goes on with an
+#   `after` timer of 0.1 s (1 s when all are off).
+# A hidden page stops all of it: the frames of the page stop, and the
+# engine pauses its loop; <<GameResume>> starts it again. A loss of
+# focus never stops it.
+set ::fticking 0
+set ::frun ""
+set ::fclockacc 0.0
+set ::fxacc 0.0
+set ::frainy 0.0
+set ::frainx 0.0
+set ::fstale 0
+set ::fdarkpaint -99
+set ::fsig ""
+set ::fgame [expr {[llength [info commands ::ztk::game]] > 0}]
+if {$::fgame} { bind . <<GameResume>> { ztk::game resume } }
+# The random numbers of the motion: the seeded generator of the engine.
+proc frand {} {
+    if {$::fgame} { return [ztk::game random] }
+    expr {rand()}
+}
+proc ffastwant {} {
+    expr {$::fair ne "" || [llength $::fslides] || [array size ::fcarry] || [array size ::fhoming] ||
+        $::fx ne "" || [llength $::fxq] || $::fxgap > 0 || [info exists ::fhero] ||
+        ([info exists ::WX] && [dict get $::WX kind] in {rain storm})}
+}
+proc fslowms {} { expr {$::fquiet ? 1000 : 100} }
 proc floorgo {} {
-    if {$::fticking || ![floorshown]} return
+    if {![floorshown]} return
+    if {[ffastwant]} { ffaston; return }
+    if {$::frun eq ""} { set ::frun slow; set ::fticking 1; after [fslowms] floorslow }
+}
+proc floorslow {} {
+    if {$::frun ne "slow"} return
+    if {![floorshown]} { set ::frun ""; set ::fticking 0; $::FC delete card; return }
+    fworld
+    if {[ffastwant]} { ffaston; return }
+    after [fslowms] floorslow
+}
+proc ffaston {} {
+    if {$::frun eq "fast"} return
+    set ::frun fast
     set ::fticking 1
-    after 100 floortick
+    set ::fclockacc 0.0
+    set ::fxacc 0.0
+    if {$::fgame} { ztk::game loop -update fstep -rate 60 -maxsteps 4 -pauseonblur 0 } else { after 16 ffallback }
 }
-proc floortick {} {
-    # The motion of the floor. The world moves at ten frames a second; while
-    # an exchange plays, the tick runs at thirty frames a second for it, and
-    # the world still moves on every third tick.
-    if {![floorshown]} { set ::fticking 0; $::FC delete card; return }
-    set fast [expr {$::fx ne "" || [llength $::fxq] || $::fxgap > 0 || [info exists ::fhero]}]
-    incr ::fsub
-    if {!$fast || $::fsub % 3 == 0} {
-        incr ::fphase
-        incr ::fidle
-        if {[catch floorstep err]} { puts "floor: $err" }
+# Without ztk::game (an older build): a timer of 16 ms with a fixed step.
+proc ffallback {} {
+    if {$::frun ne "fast"} return
+    fstep 0.016
+    if {$::frun eq "fast"} { after 16 ffallback }
+}
+proc ffastoff {} {
+    set ::frun ""
+    set ::fticking 0
+    if {$::fgame} { catch { ztk::game stop } }
+    if {[floorshown]} { set ::frun slow; set ::fticking 1; after [fslowms] floorslow }
+}
+# One frame of the fast loop: dt seconds since the last one.
+proc fstep {dt} {
+    if {$::frun ne "fast"} return
+    if {![floorshown]} {
+        set ::frun ""
+        set ::fticking 0
+        if {$::fgame} { catch { ztk::game stop } }
+        $::FC delete card
+        return
     }
-    if {$fast && !$::fxmanual} { if {[catch fxstep err]} { puts "floor: $err" } }
-    if {[info exists ::fhero] && !$::fxmanual} { if {[catch fherostep err]} { puts "floor: $err" } }
-    # After about twenty quiet seconds the motion drops to one frame a second.
-    set busy [expr {[llength $::fslides] || [array size ::fcarry] || [array size ::fhoming] || $::fair ne ""}]
-    after [expr {$fast ? 33 : (($::fidle > 200 || $::fquiet) && !$busy ? 1000 : 100)}] floortick
+    set ws [expr {$::fquiet ? 1.0 : 0.1}]
+    set ::fclockacc [expr {$::fclockacc + $dt}]
+    while {$::fclockacc >= $ws} {
+        set ::fclockacc [expr {$::fclockacc - $ws}]
+        fworld
+    }
+    # The exchanges keep their frames of thirty a second.
+    if {$::fx ne "" || [llength $::fxq] || $::fxgap > 0} {
+        set ::fxacc [expr {$::fxacc + $dt}]
+        while {$::fxacc >= 0.0333} {
+            set ::fxacc [expr {$::fxacc - 0.0333}]
+            if {!$::fxmanual} { if {[catch fxstep err]} { puts "floor: $err" } }
+        }
+    } else {
+        set ::fxacc 0.0
+    }
+    if {[catch {fmotion $dt} err]} { puts "floor: $err" }
+    if {![ffastwant]} { ffastoff }
 }
+# One step of the world (0.1 s).
+proc fworld {} {
+    incr ::fphase
+    if {[catch floorstep err]} { puts "floor: $err" }
+}
+# The fast motion at the time of this frame.
+proc fmotion {dt} {
+    # A plane in the windows: ten steps of its pass in a second.
+    if {$::fair ne ""} {
+        dict set ::fair t [expr {[dict get $::fair t] + 10.0 * $dt}]
+        if {[dict get $::fair t] >= [dict get $::fair n]} { fairend } else { fairrender }
+    }
+    if {[llength $::fslides]} { fslidestep [expr {10.0 * $dt}] }
+    if {[array size ::fhoming]} { fhomestep [expr {10.0 * $dt}] }
+    if {[info exists ::fhero] && !$::fxmanual} { fherostep [expr {30.0 * $dt}] }
+    if {[info exists ::WX] && [dict get $::WX kind] in {rain storm}} { frainstep $dt }
+    foreach who [array names ::fcarry] { fpose $who }
+    foreach who [array names ::fhoming] { fpose $who }
+}
+# The crates on their way to a new stage: dk steps of the path (ten in a second).
+proc fslidestep {dk} {
+    set c $::FC
+    set next {}
+    foreach s $::fslides {
+        lassign $s tag key tx ty
+        if {![info exists ::fslide($key)]} continue
+        lassign $::fslide($key) pts len k n from to cw sA sB
+        set k [expr {$k + $dk}]
+        set ::fslide($key) [list $pts $len $k $n $from $to $cw $sA $sB]
+        lassign [fslideat $key] nx ny
+        lassign $::fslidecur($key) cx cy
+        $c move $tag [expr {$nx - $cx}] [expr {$ny - $cy}]
+        set ::fslidecur($key) [list $nx $ny]
+        fcarrystep $tag $key $nx $ny
+        # The author pushes the crate off the bench, or takes it back.
+        set p ""
+        foreach {ii pp} [array get ::fcrate] { if {"c$ii" eq $tag} { set p $pp } }
+        set who [fget $p who]
+        if {[info exists ::fwk($who)] && $who ne "L" && [fstatus $who] eq "work" && ($from in {bench back} || $to eq "bench")} {
+            if {[dict get $::fwk($who) mode] in {work idle push}} { dict set ::fwk($who) mode [expr {$k < $n * 0.4 ? "push" : [fwmode $who]}]; fpose $who }
+        }
+        if {$k >= $n + 2} {
+            if {$cw ne "" && [info exists ::fcarry($cw)]} { unset ::fcarry($cw); dict set ::fwk($cw) mode [fwmode $cw]; set ::fhoming($cw) 1 }
+            unset ::fslide($key)
+            if {$to eq "shipped" && [info exists ::fshipbox]} {
+                lassign $::fshipbox bx by
+                fburst $nx [expr {$ny + 4}] 10 $::FI(gold) 0.8
+                if {[fstatus $who] ne "off"} { fsfx ship who $who x [fpan $nx] }
+            }
+            if {$to eq "gate"} { set ::fstampwant 1 }
+            # A soft thunk where the crate lands.
+            if {$to in {gate ci bench back} && ($who eq "" || [fstatus $who] ne "off")} { fsfx thunk who $who x [fpan $nx] }
+            continue
+        }
+        lappend next $s
+    }
+    set ::fslides $next
+}
+# A worker walks back home after a carry: f steps of the walk (ten in a second).
+proc fhomestep {f} {
+    foreach who [array names ::fhoming] {
+        if {[info exists ::fcarry($who)] || ![info exists ::fwk($who)]} continue
+        set u [dict get $::fwk($who) u]
+        set x [dict get $::fwk($who) x]
+        set home [dict get $::fwk($who) home]
+        set lim [expr {4 * $u * $f}]
+        set step [expr {max(-$lim, min($lim, $home - $x))}]
+        dict set ::fwk($who) x [expr {$x + $step}]
+        dict set ::fwk($who) d [expr {abs($step) > 0.05 ? ($step < 0 ? -1 : 1) : [dict get $::fwk($who) d0]}]
+        dict set ::fwk($who) walk [expr {abs($home - $x - $step) > 0.5}]
+        if {abs($home - $x - $step) <= 0.5} { unset ::fhoming($who); dict set ::fwk($who) walk 0 }
+    }
+}
+# Rain falls at 100 pixels a second: the drops move from the time, and
+# jump back up by 30 pixels (the gap of the pattern), so they never end.
+proc frainstep {dt} {
+    set vx [dict get $::WX vx]
+    set dx [expr {max(-6, min(6, $vx * 0.25)) * 10 / 12.0}]
+    set my [expr {100.0 * $dt}]
+    set mx [expr {$dx * 10.0 * $dt}]
+    set ::frainy [expr {$::frainy + $my}]
+    set ::frainx [expr {$::frainx + $mx}]
+    if {$::frainy >= 30} {
+        $::FC move wxrain [expr {$mx - $::frainx}] [expr {$my - 30}]
+        set ::frainy [expr {$::frainy - 30}]
+        set ::frainx 0.0
+    } else {
+        $::FC move wxrain $mx $my
+    }
+}
+# The data that the floor shows, with no time in it: the same signature
+# means no new drawing.
+proc fsignature {} {
+    set f $::FLOOR
+    if {[catch {dict remove $f now now_et sky} f]} { set f $::FLOOR }
+    list $f $::QUEUE [openq] $::TITLE $::SEATS $::REPOS
+}
+proc ffloorrefresh {} {
+    if {![floorshown]} { set ::fstale 1; return }
+    if {[fsignature] eq $::fsig && !$::fstale} { fhudupdate; return }
+    floordraw
+}
+# The top bar again, with the time of now: a few items, no full drawing.
+proc fhudupdate {} {
+    set W [winfo width $::FC]
+    if {$W < 200} { set W 780 }
+    $::FC delete shift
+    fhud $::FC $W $::FLOOR $::fhudh
+}
+
 proc floorstep {} {
     set c $::FC
     # When all three are off the floor is quiet: the belts stand still, and
@@ -3791,59 +4822,17 @@ proc floorstep {} {
             set ::fcix($i) $x
         }
     }
-    # The crates on their way to a new stage.
-    set next {}
-    foreach s $::fslides {
-        lassign $s tag key tx ty
-        if {![info exists ::fslide($key)]} continue
-        lassign $::fslide($key) pts len k n from to cw sA sB
-        incr k
-        set ::fslide($key) [list $pts $len $k $n $from $to $cw $sA $sB]
-        lassign [fslideat $key] nx ny
-        lassign $::fslidecur($key) cx cy
-        $c move $tag [expr {$nx - $cx}] [expr {$ny - $cy}]
-        set ::fslidecur($key) [list $nx $ny]
-        fcarrystep $tag $key $nx $ny
-        # The author pushes the crate off the bench, or takes it back.
-        set p ""
-        foreach {ii pp} [array get ::fcrate] { if {"c$ii" eq $tag} { set p $pp } }
-        set who [fget $p who]
-        if {[info exists ::fwk($who)] && $who ne "L" && [fstatus $who] eq "work" && ($from in {bench back} || $to eq "bench")} {
-            if {[dict get $::fwk($who) mode] in {work idle push}} { dict set ::fwk($who) mode [expr {$k < $n * 0.4 ? "push" : [fwmode $who]}] }
-        }
-        if {$k >= $n + 2} {
-            if {$cw ne "" && [info exists ::fcarry($cw)]} { unset ::fcarry($cw); dict set ::fwk($cw) mode [fwmode $cw]; set ::fhoming($cw) 1 }
-            unset ::fslide($key)
-            if {$to eq "shipped" && [info exists ::fshipbox]} {
-                lassign $::fshipbox bx by
-                fburst $nx [expr {$ny + 4}] 10 $::FI(gold) 0.8
-                if {[fstatus $who] ne "off"} { fsfx ship }
-            }
-            if {$to eq "gate"} { set ::fstampwant 1 }
-            continue
-        }
-        lappend next $s
-    }
-    set ::fslides $next
     foreach who {W M L} {
         if {[info exists ::fwk($who)]} {
             set nod [dict get $::fwk($who) nod]
             if {$nod > 0} { dict set ::fwk($who) nod [expr {$nod - 1}] }
         }
-        # A worker walks back home after a carry.
-        if {[info exists ::fhoming($who)] && ![info exists ::fcarry($who)]} {
-            set u [dict get $::fwk($who) u]
-            set x [dict get $::fwk($who) x]
-            set home [dict get $::fwk($who) home]
-            set step [expr {max(-4 * $u, min(4 * $u, $home - $x))}]
-            dict set ::fwk($who) x [expr {$x + $step}]
-            dict set ::fwk($who) d [expr {abs($step) > 0.5 ? ($step < 0 ? -1 : 1) : [dict get $::fwk($who) d0]}]
-            dict set ::fwk($who) walk [expr {abs($step) > 0.5}]
-            if {abs($step) <= 0.5} { unset ::fhoming($who); dict set ::fwk($who) walk 0 }
-        }
     }
     if {!$::fquiet} { fpress }
     foreach who {W M L} { fpose $who }
+    fworksounds
+    # The flip board turns its rotating line every eight seconds.
+    if {$::fphase % 80 == 0 && [llength $::fbcells]} { incr ::fbrot; incr ::fbstat; fboardset 1 }
     if {!$::fcalm} { fscan }
     # The lamps flicker a little, and a red signal pulses.
     if {$::fcalm} {
@@ -3851,8 +4840,8 @@ proc floorstep {} {
         lassign $::fflick tag base
         fglowset $c $tag $::FI(gold) $base 1.0
         unset ::fflick
-    } elseif {[llength $::flamps] && rand() < 0.07} {
-        set ::fflick [lindex $::flamps [expr {int(rand() * [llength $::flamps])}]]
+    } elseif {[llength $::flamps] && [frand] < 0.07} {
+        set ::fflick [lindex $::flamps [expr {int([frand] * [llength $::flamps])}]]
         lassign $::fflick tag base
         fglowset $c $tag $::FI(gold) $base 0.82
     }
@@ -3890,7 +4879,6 @@ proc fwxstep {} {
         rain - storm {
             set sl [expr {max(-6, min(6, $vx * 0.25))}]
             set dx [expr {$sl * 10 / 12.0}]
-            if {$ph % 4 == 0} { $c move wxrain [expr {-3 * $dx}] -30 } else { $c move wxrain $dx 10 }
             if {$ph % 60 == 0} { $c move wxdrop 0 -30 } else { $c move wxdrop 0 0.5 }
         }
         snow {
@@ -3899,14 +4887,14 @@ proc fwxstep {} {
         }
     }
     if {[dict get $::WX kind] eq "storm"} {
-        if {![info exists ::wxflash]} { set ::wxflash [expr {$ph + 200 + int(rand() * 200)}] }
+        if {![info exists ::wxflash]} { set ::wxflash [expr {$ph + 200 + int([frand] * 200)}] }
         if {$ph == $::wxflash} {
             foreach {id col} $::fskyids { $c itemconfigure $id -fill [fmix $col #cfc8e6 0.3] }
         } elseif {$ph == $::wxflash + 1} {
             foreach {id col} $::fskyids { $c itemconfigure $id -fill $col }
-            set ::wxflash [expr {$ph + 200 + int(rand() * 200)}]
+            set ::wxflash [expr {$ph + 200 + int([frand] * 200)}]
         } elseif {$ph > $::wxflash + 1} {
-            set ::wxflash [expr {$ph + 200 + int(rand() * 200)}]
+            set ::wxflash [expr {$ph + 200 + int([frand] * 200)}]
         }
     }
 }
@@ -3920,31 +4908,285 @@ proc floornow {sec label {sky ""}} {
     set old [fget $::FLOOR now 0]
     dict set ::FLOOR now $sec
     dict set ::FLOOR now_et $label
-    if {[floorshown]} floordraw
+    # A full drawing only when the light of the sky moved enough to show,
+    # or the state of the release changed; else only the top bar.
+    if {![floorshown]} { set ::fstale 1; return }
+    if {abs([fdark $::FLOOR] - $::fdarkpaint) >= 0.04 || [frelstate $::FLOOR] ne $::fplanestate} { floordraw; return }
+    fhudupdate
 }
+
+# ---- app/draw-board.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The flip board on the wall over the windows: its drawing and the flips
+# of its flaps. The rows are pure (app/board.tcl).
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
+
+# ---- the flip board: a split-flap display on the wall over the windows.
+# A dark housing holds rows of cream flaps; each flap shows one letter and
+# has a hinge line across its middle. A small lamp starts each value.
+# When a value changes, each changed flap steps through some letters of
+# the drum between its old and its new letter (at most five steps), the
+# flaps start one frame apart from left to right, and each step shows the
+# falling leaf for one frame. The steps run at thirty frames a second only
+# while a flap moves; then the board is still. With reduced motion a value
+# just changes. All the values come from ::FLOOR; each text is plain text.
+array set ::fbshown {}
+set ::fbflip {}
+set ::fbticking 0
+set ::fbt 0
+set ::fbrot 0
+set ::fbstat 0
+set ::fbcells {}
+set ::fbrotreq ""
+set ::fboardy {0 0}
+# The height of the strip of the board: three rows wide, two rows narrow.
+interp alias {} fboardh {} floor::layout::boardHeight
+interp alias {} fbpad {} floor::board::pad
+proc fboard {c W y0 y1} {
+    global FI P
+    set ::fbcells {}
+    set ::fbflip {}
+    set ::fbticking 0
+    set wide [expr {$W >= 760}]
+    set pitch 13
+    set fh 20
+    set rowh 24
+    set pad 12
+    if {$wide} {
+        set rows [list {merged "MERGED TODAY" 3 open "OPEN PRS" 3 gate "IN THE GATE" 3} {ci "CI" 7 release "NEXT RELEASE" 18 issues "ISSUES LEFT" 3} {rot "" 0}]
+    } else {
+        set rows [list {stat "" 0} {rot "" 0}]
+    }
+    set bw 0
+    foreach r $rows {
+        set w 0
+        foreach {k lab n} $r { if {$n} { set w [expr {$w + 10 + ($lab ne "" ? [font measure FS $lab] + 6 : 0) + $n * $pitch + 20}] } }
+        set bw [expr {max($bw, $w - 20)}]
+    }
+    set bw [expr {$wide ? min($W - 24, $bw + 2 * $pad) : $W - 24}]
+    set bx0 [expr {round(($W - $bw) / 2.0)}]
+    set bx1 [expr {$bx0 + $bw}]
+    set bh [expr {[llength $rows] * $rowh + 12}]
+    set by0 [expr {round(($y0 + $y1 - $bh) / 2.0) + 2}]
+    set by1 [expr {$by0 + $bh}]
+    # The wall, a ledge over the windows, two rods, and the housing.
+    fr $c 0 $y0 $W $y1 $P(wall) board
+    fr $c 0 [expr {$y1 - 4}] $W $y1 [fmix $P(pier) $P(shade) 0.4] board
+    foreach x [list [expr {$bx0 + 30}] [expr {$bx1 - 30}]] {
+        fr $c [expr {$x - 1}] $y0 [expr {$x + 1}] $by0 $P(shade) board
+    }
+    set house #1c1724
+    fr $c [expr {$bx0 - 3}] [expr {$by0 - 3}] [expr {$bx1 + 3}] [expr {$by1 + 3}] [fmix $house $P(edge) 0.35] board
+    fr $c $bx0 $by0 $bx1 $by1 $house board
+    fr $c $bx0 $by0 $bx1 [expr {$by0 + 2}] [fmix $house $FI(paper) 0.12] board
+    set nfill [expr {int(($bw - 2 * $pad - 10) / $pitch)}]
+    set y [expr {$by0 + 6}]
+    set flap #efe2c2
+    set ink #2a2030
+    foreach r $rows {
+        set x [expr {$bx0 + $pad}]
+        foreach {k lab n} $r {
+            if {!$n} { set n [expr {min(44, $nfill)}] }
+            set t [list board bd-$k]
+            $c create oval $x [expr {$y + 7}] [expr {$x + 6}] [expr {$y + 13}] -width 0 -fill $FI(lampoff) -tags [concat $t bdl-$k]
+            set x [expr {$x + 10}]
+            if {$lab ne ""} {
+                $c create text $x [expr {$y + 3}] -anchor nw -text $lab -font FS -fill $FI(text) -tags $t
+                set x [expr {$x + [font measure FS $lab] + 6}]
+            }
+            set fx $x
+            for {set i 0} {$i < $n} {incr i} {
+                set a [expr {$fx + $i * $pitch}]
+                $c create rectangle $a $y [expr {$a + $pitch - 1}] [expr {$y + $fh}] -width 0 -fill $flap -tags $t
+                $c create text [expr {$a + ($pitch - 1) / 2.0}] [expr {$y + $fh / 2.0 + 1}] -anchor center -text " " -font FM -fill $ink -tags [concat $t flt-$k-$i]
+                $c create rectangle -20 -20 -19 -19 -width 0 -fill [fmix $flap $ink 0.22] -tags [concat $t fll-$k-$i]
+            }
+            $c create line $fx [expr {$y + $fh / 2}] [expr {$fx + $n * $pitch}] [expr {$y + $fh / 2}] -fill [fmix $flap $ink 0.22] -tags $t
+            lappend ::fbcells [list $k $n $fx $y]
+            $c bind bd-$k <Button-1> [list fboardclick $k]
+            set x [expr {$fx + $n * $pitch + 20}]
+        }
+        incr y $rowh
+    }
+    set ::fbbox [list $bx0 $by0 $bx1 $by1]
+}
+# The values of the board, from ::FLOOR.
+proc fboardvals {} {
+    # The values of the board from the data of now.
+    floor::board::values $::FLOOR [ftitle]
+}
+# A path of letters from one flap letter to the next: at most five steps
+# around the drum, the last one the new letter.
+proc fbpath {a b} {
+    # The letters of a flap from a to b, with a seeded count of steps.
+    floor::board::path $a $b [frand]
+}
+proc fbdraw {k s} {
+    set n [string length $s]
+    for {set i 0} {$i < $n} {incr i} { $::FC itemconfigure flt-$k-$i -text [string index $s $i] }
+}
+# Sets the board to the values of now. With anim, the changed flaps flip.
+proc fboardset {anim} {
+    if {![llength $::fbcells] || ![winfo exists $::FC]} return
+    set v [fboardvals]
+    set rl [dict get $v rotlist]
+    set rot [lindex $rl [expr {$::fbrot % [llength $rl]}]]
+    dict set v rot [lindex $rot 0]
+    set ::fbrotreq [lindex $rot 1]
+    set sl [dict get $v statlist]
+    dict set v stat [lindex $sl [expr {$::fbstat % [llength $sl]}]]
+    set anim [expr {$anim && !$::REDUCED && [floorshown]}]
+    set changed 0
+    set xs 0
+    foreach cell $::fbcells {
+        lassign $cell k n fx fy
+        set val [dict get $v $k]
+        # A long name of a release drops its time, so the name stays whole.
+        if {$k eq "release" && [string length $val] > $n} { set val [dict get $v release_short] }
+        set new [fbpad [string toupper $val] $n]
+        set old [expr {[info exists ::fbshown($k)] ? [fbpad $::fbshown($k) $n] : [string repeat " " $n]}]
+        set ::fbshown($k) $new
+        if {$new eq $old || !$anim} { fbdraw $k $new; continue }
+        fbdraw $k $old
+        for {set i 0} {$i < $n} {incr i} {
+            set a [string index $old $i]
+            set b [string index $new $i]
+            if {$a eq $b} continue
+            lappend ::fbflip [list $k $i [expr {$::fbt + 1 + $i}] [fbpath $a $b] $fx $fy]
+            incr changed
+        }
+        set xs $fx
+    }
+    fbstatus
+    if {$changed} {
+        lassign $::fbbox bx0 by0 bx1 by1
+        # A quiet floor (all off) makes no clack.
+        if {!$::fquiet} { fsfx flap n [expr {min(16, $changed)}] x [fpan [expr {($bx0 + $bx1) / 2.0}]] }
+        fbgo
+    }
+}
+# The lamps of the cells: the color of CI, amber for a busy gate, the
+# state of the release; the others glow a dim gold.
+proc fbstatus {} {
+    global FI
+    set f $::FLOOR
+    foreach cell $::fbcells {
+        set k [lindex $cell 0]
+        set col [fmix $FI(gold) $FI(lampoff) 0.5]
+        switch -- $k {
+            ci { set l [fget [fget $f lamps] ci]; set col [expr {$l eq "green" ? $FI(green) : ($l eq "amber" ? $FI(flame) : ($l eq "red" ? $FI(redhi) : $FI(lampoff)))}] }
+            gate { if {[string trim $::fbshown(gate)] ni {"" 0}} { set col $FI(flame) } }
+            release { set col [expr {[frelstate $f] eq "publishing" ? $FI(flame) : ($::fbshown(release) eq "" ? $FI(lampoff) : $FI(gold))}] }
+        }
+        $::FC itemconfigure bdl-$k -fill $col
+    }
+}
+proc fbgo {} {
+    if {$::fbticking || ![llength $::fbflip]} return
+    set ::fbticking 1
+    after 33 fbtick
+}
+proc fbtick {} {
+    set ::fbticking 0
+    if {![winfo exists $::FC]} return
+    set c $::FC
+    set done [expr {![floorshown]}]
+    incr ::fbt
+    set next {}
+    foreach fl $::fbflip {
+        lassign $fl k i start steps fx fy
+        set e [expr {$::fbt - $start}]
+        set ax [expr {$fx + $i * 13}]
+        if {!$done && $e < 0} { lappend next $fl; continue }
+        set s [expr {$e / 2}]
+        if {$done || $s >= [llength $steps]} {
+            $c itemconfigure flt-$k-$i -text [lindex $steps end]
+            $c coords fll-$k-$i -20 -20 -19 -19
+            continue
+        }
+        if {$e % 2 == 0} {
+            # The leaf falls: the new letter under it, the old top over it.
+            $c itemconfigure flt-$k-$i -text [lindex $steps $s]
+            $c coords fll-$k-$i $ax $fy [expr {$ax + 12}] [expr {$fy + 10}]
+        } else {
+            $c coords fll-$k-$i $ax [expr {$fy + 8}] [expr {$ax + 12}] [expr {$fy + 11}]
+        }
+        lappend next $fl
+    }
+    set ::fbflip $next
+    if {[llength $next]} { set ::fbticking 1; after 33 fbtick }
+}
+proc fboardclick {k} {
+    switch -- $k {
+        merged - open - gate - stat { if {!$::SHARE} { .nb select .nb.p } }
+        release - issues { floormilestone }
+        rot { if {[llength $::fbrotreq] == 3} { fopenreq {*}$::fbrotreq } }
+    }
+}
+proc fboardcard {k} {
+    set L {}
+    set ms [expr {![catch {dict size [fget $::FLOOR milestones]} n] && $n > 0}]
+    switch -- $k {
+        merged { lappend L [list "Merged today" FBB] [list "The pull requests that merged: in CI now, or in the release." FB] }
+        open { lappend L [list "Open pull requests" FBB] [list "On the benches, in the gate, or back at a bench." FB] }
+        gate { lappend L [list "In the gate" FBB] [list "The pull requests in the test tree now. The lamp is amber while the gate holds some." FB] }
+        ci { lappend L [list "CI of main" FBB] [list "GREEN: passed. RUNNING: a run is in work. RED: it failed. IDLE: no run." FB] }
+        release { lappend L [list "Next release" FBB] [list "The name of the release and the time the plane leaves (the end of QA)." FB] }
+        issues { lappend L [list "Issues left" FBB] [list "The open issues of the milestone of today." FB] }
+        stat { lappend L [list "The numbers of the floor" FBB] [list "Merged today, open PRs, in the gate, CI, the next release, and the issues left, one after the other." FB] }
+        rot { lappend L [list "The turning line" FBB] [list "Every eight seconds: the last shipped PR, the weather, the sun, and the rows of the data." FB] }
+    }
+    if {$k in {merged open gate stat} && !$::SHARE} { lappend L [list "click for the list of pull requests" hint] }
+    if {$k in {release issues} && $ms} { lappend L [list "click for the milestone" hint] }
+    if {$k eq "rot" && [llength $::fbrotreq] == 3} { lappend L [list "click to open the pull request" hint] }
+    return $L
+}
+
+# ---- app/refresh.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The refresh of each part after a change of the data, and the lazy
+# drawing of the hidden tabs.
+# The procs of this file are in the global namespace of the app: they are
+# the callbacks of Tk and share the state of the drawing.
 
 # Draws each part again from the data. The page calls it after each change.
 proc refresh {} {
+    fclean
     .top.title configure -text [ftitle]
     wm title . [ftitle]
     if {$::SHARE} {
         .top.sub configure -text "floor  ·  read-only"
-        floordraw
+        ffloorrefresh
         return
     }
     # The heading and the repos come from the data: "a and b", "a, b, and c".
     set r $::REPOS
-    set names [expr {[llength $r] < 3 ? [join $r " and "] : "[join [lrange $r 0 end-1] {, }], and [lindex $r end]"}]
+    set names [floor::model::repoNames $r]
     .top.sub configure -text "[expr {$names ne "" ? "$names  ·  " : ""}]updated $::UPDATED"
     side
-    plandraw
-    donedraw
-    redraw
     questions
-    sessions
-    prs
-    floordraw
+    # The other tabs draw again when they show: a hidden tab costs nothing.
+    set ::tabstale {.nb.plan .nb.done .nb.r .nb.q .nb.p}
+    tabfresh
+    ffloorrefresh
 }
+proc tabfresh {} {
+    set t [.nb select]
+    set i [lsearch -exact $::tabstale $t]
+    if {$i < 0} return
+    set ::tabstale [lreplace $::tabstale $i $i]
+    switch -- $t { .nb.plan plandraw .nb.done donedraw .nb.r redraw .nb.q sessions .nb.p prs }
+}
+set ::tabstale {}
+
+# ---- app/main.tcl ----
+# SPDX-License-Identifier: MIT
+#
+# The start of the app: the first drawing and the first view. It has no logic.
+
 refresh
 # The floor is the first view that a person sees.
 if {$::SHARE} { focus $FC; floorgo } else { .nb select .nb.floor; focus $FC }

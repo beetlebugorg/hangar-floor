@@ -81,18 +81,28 @@ lib/                  the logic, with no host access
   http.tcl            the rules of a request of the small server
   markdown.tcl        the Markdown reader of the doc site
   skill.tcl           the rules of the check
-tests/                one test file for each file of lib/; they run with no capability
+app/                  the status page app
+  files.list          the app files in the order of the build
+  model.tcl, sky.tcl, weather.tcl, traffic.tcl, exchange.tcl, board.tcl, layout.tcl, color.tcl
+                      pure modules: no Tk and no clock; they take the time, the seed, and the size as arguments
+  draw-*.tcl, tabs-*.tcl, motion*.tcl, sound.tcl, ...
+                      the files that draw with Tk and use the pure modules
+web/                  the page: the shells (page.html, share.html) and the JavaScript modules (sun, data, sound, page)
+tests/                the tests of lib/ and of the pure modules of app/ (app-*.test); they run with no capability
+tests/web/            the tests of the JavaScript modules, for node with no dependency
 skills/hangar-floor/  the skill as Claude Code reads it: SKILL.md, references/, assets/
   assets/*.tcl        the tools: thin scripts that use lib/ and touch the host
-  assets/site/        the status page
-tools/                the tools of this repo: check, pack, build-site
+  assets/site/        the status page, built from app/ and web/ by tools/build-app.tcl
+tools/                the tools of this repo: check, pack, build-app, build-site
 docs/                 the pages of the doc site that are not part of the skill
 ```
 
 The rule of the layout: a file of `lib/` opens no file, starts no program, and reads no clock. So each rule has a test that gives the same result on each machine, and the scripts that touch the host stay short.
 
 ```sh
-ztcl test                                                        # the tests of lib/, with no capability
+ztcl test                                                        # the tests of lib/ and app/, with no capability
+node tests/web/sun.test.mjs && node tests/web/data.test.mjs      # the tests of the page modules
+ztcl --allow file,channels --tclsh tools/build-app.tcl site      # build the status page from app/ and web/
 ztcl run version                                                 # run the program from the sources
 ztcl build                                                       # build/hangar-floor (needs ztcl 1.0.0-beta.7)
 ztcl --allow file,channels --tclsh tools/check.tcl               # the checks of the CI

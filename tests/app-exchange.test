@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+#
+# The timeline of an exchange of talk (app/exchange.tcl).
+source [file join [file dirname [info script]] .. app exchange.tcl]
+
+test app-exchange-1 {a message to a seat on the floor plays; to a seat that is off, it does not} -body {
+    list [floor::exchange::cast L M {W M L}] [floor::exchange::cast L M {W L}] [floor::exchange::cast W L {M L}]
+} -result {M {} {}}
+
+test app-exchange-2 {a message to all goes to each other seat on the floor} -body {
+    list [floor::exchange::cast L all {W M L}] [floor::exchange::cast L all {L M}] [floor::exchange::cast L all {L}]
+} -result {{W M} M {}}
+
+test app-exchange-3 {the phases of a message and of a file} -body {
+    list [lmap t {0 8 31 32 47 48 137 138} { floor::exchange::phase msg $t }] [floor::exchange::phase file 13] [floor::exchange::phase file 14]
+} -result {{mark fly fly land land hold hold done} mark fly}
+
+test app-exchange-4 {with reduced motion, an exchange is a hold of 90 frames} -body {
+    list [floor::exchange::phase msg 10 1] [floor::exchange::phase msg 90 1]
+} -result {hold done}
+
+cleanupTests

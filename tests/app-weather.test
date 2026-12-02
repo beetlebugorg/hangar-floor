@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+#
+# The weather of the data (app/weather.tcl), made safe.
+set here [file dirname [info script]]
+foreach f {model weather} { source [file join $here .. app $f.tcl] }
+
+test app-weather-1 {an unknown kind is clear, and a missing cover has the default of its kind} -body {
+    set a [floor::weather::of {weather {kind hail}} 0]
+    set b [floor::weather::of {weather {kind snow}} 0]
+    list [dict get $a kind] [dict get $a cloud] [dict get $b kind] [dict get $b cloud]
+} -result {clear 0.1 snow 0.85}
+
+test app-weather-2 {the cover is clamped, low for clear and high for rain} -body {
+    lmap w {{kind clouds cloud 7} {kind clear cloud 0.9} {kind rain cloud 0.1} {kind fog cloud lots}} {
+        dict get [floor::weather::of [dict create weather $w] 0] cloud
+    }
+} -result {1.0 0.35 0.85 0.5}
+
+test app-weather-3 {no weather: present is 0; the clouds drift with the wind, and east is at the left of the windows} -body {
+    set none [floor::weather::of {} 0]
+    set west [floor::weather::of {weather {kind clear wind_mph 10 wind_dir 270}} 0]
+    set east [floor::weather::of {weather {kind clear wind_mph 10 wind_dir 90}} 0]
+    list [dict get $none present] [dict get $none kind] [expr {[dict get $west vx] < 0}] [expr {[dict get $east vx] > 0}]
+} -result {0 clear 1 1}
+
+test app-weather-4 {the light of the day from the sun, or from the dark for old data} -body {
+    list [dict get [floor::weather::of {sky {elev 30}} 0] day] [dict get [floor::weather::of {sky {elev -20}} 0] day] [dict get [floor::weather::of {} 1.4] day]
+} -result {1.0 0.0 0.0}
+
+cleanupTests

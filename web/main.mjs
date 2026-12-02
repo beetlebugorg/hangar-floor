@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: MIT
+//
+// The full page. It holds no content of its own: it reads the data of the
+// artifact's store (or the file data.json next to it), gives it to the ztk
+// app as a Tcl script (mainTcl), and writes the answers and the messages
+// of the app back to the store.
+import { mainTcl, floorURL, fmtTime, skyTcl, partOfDay } from "./data.mjs";
+import { HOME, HOME_TITLE, note, stage, say, dark, openURL, sound, soundRequest, startTcl } from "./page.mjs";
+
+note.textContent = "Loading " + HOME_TITLE + ".";
+const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
+let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
+
+// The mood of the music: the part of the day from the real sky at the
+// place of the page, and a quiet floor when all three seats are off.
+sound.mood = () => {
+  const st = S.floor && typeof S.floor.status === "object" && S.floor.status ? S.floor.status : {};
+  return { variant: partOfDay(Date.now()), quiet: ["W", "M", "L"].every(k => st[k] === "off") };
+};
+
+// A line of the app that starts with "@@" is a request to the page.
+function onLog(text) {
+  for (const line of String(text).split("\n")) {
+    if (!line.startsWith("@@")) { if (line.trim()) console.log(line); continue; }
+    let req; try { req = JSON.parse(line.slice(2)); } catch (_) { continue; }
+    if (soundRequest(req)) continue;
+    if (req.op === "open") { const url = floorURL(req); if (url) openURL(url, app); continue; }
+    if (!db) continue;
+    const at = new Date().toISOString();
+    if (req.op === "answer" && /^[A-Za-z0-9_-]{1,80}$/.test(req.id || "")) db.doc("questions/" + req.id).update({ answer: String(req.text).slice(0, 2000), answeredAt: at }).catch(e => console.warn("answer not saved", e));
+    else if (req.op === "say") db.collection("inbox").add({ text: String(req.text).slice(0, 4000), at, from: "owner", reply: "" }).catch(e => console.warn("message not saved", e));
+  }
+}
+
+async function apply() {
+  if (!S.main || tcl == null) return;
+  let data;
+  try {
+    const out = mainTcl(S, { home: HOME, homeTitle: HOME_TITLE, store: !!db });
+    document.title = out.title;
+    data = out.tcl;
+  } catch (e) { console.warn("the data was not read", e); return; }
+  if (!app) {
+    if (starting) { again = true; return; }
+    starting = true;
+    try {
+      const { mount } = await import("./ztk.js");
+      app = await mount(stage, { script: startTcl() + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
+      note.hidden = true;
+      fit();
+      addEventListener("resize", fit);
+      // The shift bar of the floor shows the time: the page gives it each minute.
+      setInterval(() => { try { const t = Date.now(); app.eval("floornow " + Math.floor(t / 1000) + " {" + fmtTime(new Date(t)).replace(/[^0-9a-z: ]/g, "") + "} " + skyTcl(t)); } catch (_) {} }, 60000);
+    } catch (e) { say("The app did not start: " + (e && e.message ? e.message : e)); }
+    starting = false;
+    if (again) { again = false; later(); }
+    return;
+  }
+  try { app.eval(data + "refresh\n"); } catch (e) { console.warn("refresh failed", e); }
+  fit();
+}
+// The window of the app takes the size of the page. A call with the size of
+// the last fit does nothing, so a change of the data costs no second
+// drawing. The same size two times does nothing in ztk, so the page sets
+// another size first.
+let lastFit = "";
+function fit() {
+  if (!app) return;
+  const r = stage.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0)) return;
+  const w = Math.round(r.width), h = Math.round(r.height);
+  if (w + "x" + h === lastFit) return;
+  lastFit = w + "x" + h;
+  app.resize(w, h - 1);
+  app.resize(w, h);
+  try { app.eval("wm geometry . " + w + "x" + h + "; after 150 {floordraw; set ::tabstale {.nb.plan .nb.done .nb.r .nb.q .nb.p}; tabfresh}"); } catch (_) {}
+}
+const later = () => { clearTimeout(timer); timer = setTimeout(apply, 80); };
+
+fetch("river.tcl").then(r => { if (!r.ok) throw new Error("river.tcl " + r.status); return r.text(); }).then(t => { tcl = t; later(); }).catch(e => say("The app did not load: " + e.message));
+
+const wait = setTimeout(() => { if (!S.main) say(db ? "No data arrived. Open this page signed in to claude.ai." : "No data arrived. This page reads the file data.json next to it."); }, 10000);
+const fail = e => console.warn("store", e);
+db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+if (db) {
+  db.doc("state/main").onSnapshot(s => { S.main = s.exists ? s.data() : null; if (S.main) clearTimeout(wait); later(); }, fail);
+  // The plan is one document with a list of items.
+  db.doc("state/plan").onSnapshot(s => { S.plan = s.exists && Array.isArray(s.data().items) ? s.data().items : []; later(); }, fail);
+  // The floor is one document: crates, dock, lamps, release, and shift.
+  db.doc("state/floor").onSnapshot(s => { S.floor = s.exists ? s.data() : null; later(); }, fail);
+  // A river document is one entry, or a block of older entries in `entries`.
+  db.collection("river").onSnapshot(q => { S.river = q.docs.flatMap(d => { const x = d.data(); return Array.isArray(x.entries) ? x.entries : [x]; }); later(); }, fail);
+  for (const name of ["questions", "inbox"]) {
+    db.collection(name).onSnapshot(q => { S[name] = q.docs.map(d => ({ id: d.id, ...d.data() })); later(); }, fail);
+  }
+} else {
+  // Outside the Claude viewer, the page reads data.json next to it, and reads
+  // it again every 10 seconds, so a person or a script can change the file. A
+  // failed read keeps the last good data. The file holds the shapes of the
+  // store in one object: main, plan, floor, river, questions, inbox. This
+  // copy of the page is read-only (::READONLY).
+  const list = x => (Array.isArray(x) ? x : []).filter(e => e && typeof e === "object" && !Array.isArray(e));
+  let last = "";
+  const poll = async () => {
+    try {
+      const r = await fetch("data.json?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) throw new Error("data.json " + r.status);
+      const text = await r.text();
+      if (text === last) return;
+      const d = JSON.parse(text);
+      if (!d || typeof d !== "object" || !d.main || typeof d.main !== "object" || Array.isArray(d.main)) throw new Error("data.json has no object main");
+      last = text;
+      S.main = d.main;
+      S.floor = d.floor && typeof d.floor === "object" && !Array.isArray(d.floor) ? d.floor : null;
+      S.plan = list(Array.isArray(d.plan) ? d.plan : d.plan && d.plan.items);
+      S.river = list(d.river).flatMap(x => Array.isArray(x.entries) ? list(x.entries) : [x]);
+      S.questions = list(d.questions);
+      S.inbox = list(d.inbox);
+      clearTimeout(wait);
+      later();
+    } catch (e) { console.debug("data.json not read", e && e.message); }
+  };
+  await poll();
+  setInterval(poll, 10000);
+}

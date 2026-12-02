@@ -41,7 +41,9 @@ foreach path [walk $root] {
     set rel [string range $path $rootlen end]
     set ext [file extension $path]
     if {$ext in {.wasm .png .jpg .ico .zip .skill}} continue
-    if {[hangar::skill::tool $rel] && ![string match skills/hangar-floor/assets/site/* $rel]} {
+    # The JavaScript of the status page (web/, its tests, and the built site) is
+    # page code, not a tool.
+    if {[hangar::skill::tool $rel] && ![string match skills/hangar-floor/assets/site/* $rel] && ![string match web/* $rel] && ![string match tests/web/* $rel]} {
         lappend faults "$rel: a tool that is not a Tcl script"
     }
     set body [slurp $path]

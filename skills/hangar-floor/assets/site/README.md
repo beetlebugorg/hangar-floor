@@ -112,6 +112,7 @@ The settings of the project (`title`, `tz`, `place`, `repos`, `seats`) come from
 - `status`: the state of each seat: `work` (at its bench), `qa` (it runs the QA pass at the end of CI), or `off` (stopped for the day). Another value or no value is `work`. When all seats are off, the floor stops its motion.
 - `work`: the item in work of each seat. The bubble of a seat shows the `now` item of its session in `main.queue`, and this text when the queue has none.
 - `weather`: the weather that you write; the page calls no weather service. `kind` is `clear`, `clouds`, `rain`, `snow`, `fog`, or `storm`. `cloud` is the cover from 0 to 1. `temp_f`, `wind_mph`, and `wind_dir` (degrees, where the wind comes from) are numbers. `text` is the words of the sky card, `at` the time of the observation, and `place` replaces the name of `main.place` on the card.
+- `board`: custom rows for the flip board on the wall, at most 6: `{ "label": "BUILDS", "value": "3 of 3 green" }`. The label has 14 characters at most and the value 30. They join the turning line of the board. The other rows of the board come from the data above: merged today, open PRs, in the gate, CI, the next release, and the issues left.
 - `talk`: the messages (`kind` `msg`) and files (`kind` `file`) between seats, newest first, 20 at most. `to` is a seat or `all`. A new entry plays one time on the floor: a walk between the seats, or a message. An entry that the page saw before does not play again, and a seat that is off sends and gets nothing.
 
 ### river
@@ -137,6 +138,10 @@ The settings of the project (`title`, `tz`, `place`, `repos`, `seats`) come from
 ```
 
 The messages of the person to the coordinator, with the reply of the coordinator.
+
+## Sound and music
+
+The floor has its own small sound, made at run time in the manner of an 8-bit home computer sound chip: pulse, triangle, and noise voices. There are no sound files. The top bar of the floor has three controls: the sound of the floor, the music, and the volume (four steps). Both are off until a person turns them on, and the page remembers the choice in the browser. The keys are `m` (sound), `M` (music), `+` and `-` (volume), and Tab on the floor moves a gold focus ring through the three controls. The workers make small sounds that follow their work, each seat in its own pitch, placed left or right by its place on the floor. A seat that is off makes no sound. The music is a short tune in A minor, with a brighter form by day and a slower form at night, from the sky of `main.place`. A hidden page stops all sound.
 
 ## Safety
 

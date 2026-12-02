@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MIT
+#
+# The layout of the floor (app/layout.tcl), wide and narrow: the rows and
+# the stations never overlap, and the flip board sits over the windows.
+source [file join [file dirname [info script]] .. app layout.tcl]
+
+proc checkLayout {W H} {
+    set L [floor::layout::rows $W $H]
+    lassign [dict get $L board] b0 b1
+    set prev $b1
+    set faults {}
+    foreach r [dict get $L rows] {
+        dict with r {}
+        if {$top < $prev} { lappend faults "row over the row above" }
+        if {!($top < $sill && $sill < $fy && $fy <= $bot)} { lappend faults "row order $top $sill $fy $bot" }
+        if {$sill - $top < 60} { lappend faults "windows too low: [expr {$sill - $top}]" }
+        set x 0
+        dict for {kind e} $edges {
+            lassign $e x0 w
+            if {abs($x0 - $x) > 0.01 || $w <= 0} { lappend faults "station $kind" }
+            set x [expr {$x0 + $w}]
+        }
+        if {abs($x - $W) > 0.01} { lappend faults "stations do not fill the width" }
+        set prev $bot
+    }
+    if {$b0 != [dict get $L hud]} { lappend faults "board not under the top bar" }
+    return $faults
+}
+
+test app-layout-1 {wide and narrow sizes: no overlap, windows of 60 pixels at least} -body {
+    set out {}
+    foreach size {{1400 900} {1920 1080} {1000 700} {760 600} {420 800} {360 640} {759 900}} {
+        lappend out [llength [checkLayout {*}$size]]
+    }
+    set out
+} -result {0 0 0 0 0 0 0}
+
+test app-layout-2 {a wide canvas has one row of five stations; a narrow one three rows} -body {
+    list [llength [dict get [floor::layout::rows 1400 900] rows]] [dict keys [dict get [lindex [dict get [floor::layout::rows 1400 900] rows] 0] edges]] \
+        [llength [dict get [floor::layout::rows 420 800] rows]]
+} -result {1 {dock bench gate ci ship} 3}
+
+test app-layout-3 {the unit stays in its bounds, and a narrow canvas scrolls} -body {
+    set w [floor::layout::rows 1400 900]
+    set n [floor::layout::rows 420 800]
+    list [expr {[dict get $w u] >= 1.3 && [dict get $w u] <= 3.4}] [expr {[dict get $n u] >= 1.2 && [dict get $n u] <= 2.6}] [expr {[dict get $n H] > 800}]
+} -result {1 1 1}
+
+test app-layout-4 {the strip of the board: three rows wide, two rows narrow} -body {
+    list [floor::layout::boardHeight 1400] [floor::layout::boardHeight 420] [dict get [floor::layout::rows 1400 900] board]
+} -result {104 76 {46 150}}
+
+cleanupTests

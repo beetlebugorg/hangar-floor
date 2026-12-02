@@ -150,104 +150,119 @@
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "26 ZTCL, 33 ZTK, 15 HANGAR FLOOR"
+   "value": "26 ZTCL, 33 ZTK, 16 HANGAR FLOOR"
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "28 CLOSED, 20 OPEN"
+   "value": "28 CLOSED, 21 OPEN"
   }
  ],
-  "dock": 20,
+  "dock": 21,
   "issues": [
   {
+   "repo": "ztcl",
    "n": 1221,
-   "repo": "ztcl",
-   "t": "exec -ignorestderr drops the stderr text of the program, where tclsh p"
+   "t": "exec -ignorestderr drops the stderr text of the program, where tclsh passes it through"
   },
   {
+   "repo": "ztcl",
    "n": 1198,
-   "repo": "ztcl",
-   "t": "Design: ztcl::markdown, a fast Markdown reader, and Flight Manual, the"
+   "t": "Design: ztcl::markdown, a fast Markdown reader, and Flight Manual, the docs site generator in ztcl"
   },
   {
+   "repo": "ztcl",
    "n": 1177,
-   "repo": "ztcl",
-   "t": "The scheduled CI run fails each night: two clock tests on the CI machi"
+   "t": "The scheduled CI run fails each night: two clock tests on the CI machine, and one Tcl 9 test on the Intel Mac"
   },
   {
+   "repo": "ztcl",
    "n": 1170,
-   "repo": "ztcl",
-   "t": "tools/suite-run.sh runs its two passes at one time, and the http tests"
+   "t": "tools/suite-run.sh runs its two passes at one time, and the http tests fail"
   },
   {
-   "n": 1165,
    "repo": "ztcl",
+   "n": 1165,
    "t": "ztcl lsp: a language server in the default build"
   },
   {
+   "repo": "ztcl",
    "n": 1142,
-   "repo": "ztcl",
-   "t": "Audio engine, stage 5: the sound devices of Windows (WASAPI), Linux (P"
+   "t": "Audio engine, stage 5: the sound devices of Windows (WASAPI), Linux (PipeWire, ALSA), and the web (AudioWorklet)"
   },
   {
+   "repo": "ztcl",
    "n": 1141,
-   "repo": "ztcl",
-   "t": "Audio engine, stage 4: interruptions, routes, background sound and its"
+   "t": "Audio engine, stage 4: interruptions, routes, background sound and its bundle keys, Now Playing"
   },
   {
+   "repo": "ztcl",
    "n": 1140,
-   "repo": "ztcl",
-   "t": "Audio engine, stage 3: the sound devices of iOS and macOS (CoreAudio) "
+   "t": "Audio engine, stage 3: the sound devices of iOS and macOS (CoreAudio) and of Android"
   },
   {
+   "repo": "ztcl",
    "n": 1127,
-   "repo": "ztcl",
-   "t": "A script asks for its capabilities in its first lines, and the program"
+   "t": "A script asks for its capabilities in its first lines, and the program asks the user"
   },
   {
-   "n": 1119,
    "repo": "ztcl",
+   "n": 1119,
    "t": "zig build stops with a general protection fault in CI, at random"
   },
   {
-   "n": 1104,
    "repo": "ztcl",
-   "t": "Windows: file mtime/atime with a time, file attributes, file readlink,"
+   "n": 1104,
+   "t": "Windows: file mtime/atime with a time, file attributes, file readlink, and named time zones"
   },
   {
+   "repo": "ztk",
+   "n": 741,
+   "t": "Check and radio buttons draw no -image"
+  },
+  {
+   "repo": "ztk",
    "n": 737,
-   "repo": "ztk",
-   "t": "Helper on the web: the label of a row covers the focus ring of its ent"
+   "t": "Helper on the web: the label of a row covers the focus ring of its entry"
   },
   {
+   "repo": "ztk",
    "n": 736,
-   "repo": "ztk",
-   "t": "Drag and drop on the web shows nothing during the drag; check each nat"
+   "t": "Drag and drop on the web shows nothing during the drag; check each native platform"
   },
   {
-   "n": 714,
    "repo": "ztk",
+   "n": 714,
    "t": "The site check fails at random on a picture of the spreadsheet demo"
   },
   {
-   "n": 689,
    "repo": "ztk",
-   "t": "Web build: a moved item draws the whole scene again, and filled shapes"
+   "n": 689,
+   "t": "Web build: a moved item draws the whole scene again, and filled shapes cost CPU at each frame"
   },
   {
-   "n": 684,
    "repo": "ztk",
+   "n": 684,
    "t": "Build a ztk app into one WebAssembly file for the web"
   },
   {
-   "n": 681,
    "repo": "ztk",
-   "t": "Three test scripts run only on Linux: cli.sh, apps.sh, and the desktop"
+   "n": 681,
+   "t": "Three test scripts run only on Linux: cli.sh, apps.sh, and the desktop part of bundle-headless.sh"
   },
   {
-   "n": 680,
    "repo": "ztk",
+   "n": 680,
    "t": "ztk::game: should a game pause when its desktop window is hidden?"
+  },
+  {
+   "repo": "ztk",
+   "n": 660,
+   "t": "A callback at each display frame, for a script that draws from a clock"
+  },
+  {
+   "repo": "ztk",
+   "n": 657,
+   "t": "Boot images, stage 1: an image of vm-x86_64 that boots a ztk app to its first frame"
   }
  ],
   "weather": {
@@ -260,15 +275,309 @@
   "at": "2026-12-02T18:55:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T19:19:32Z",
+  "updated": "2026-12-02T19:24:24Z",
   "counts": {
-  "merged": 74,
+  "merged": 75,
   "merged_by_repo": {
    "ztcl": 26,
    "ztk": 33,
-   "hangar-floor": 15
+   "hangar-floor": 16
   },
-  "issues_open": 20,
+  "issues_open": 21,
   "issues_closed": 28
+ },
+  "burn": {
+  "start": "2026-12-02T05:00:00Z",
+  "work_end": "2026-12-03T01:00:00Z",
+  "qa_end": "2026-12-03T05:00:00Z",
+  "samples": [
+   {
+    "t": "2026-12-02T05:00:00Z",
+    "open": 25,
+    "closed": 7,
+    "merged": 0
+   },
+   {
+    "t": "2026-12-02T05:30:00Z",
+    "open": 26,
+    "closed": 7,
+    "merged": 3
+   },
+   {
+    "t": "2026-12-02T06:00:00Z",
+    "open": 27,
+    "closed": 7,
+    "merged": 3
+   },
+   {
+    "t": "2026-12-02T06:30:00Z",
+    "open": 27,
+    "closed": 7,
+    "merged": 3
+   },
+   {
+    "t": "2026-12-02T07:00:00Z",
+    "open": 27,
+    "closed": 7,
+    "merged": 3
+   },
+   {
+    "t": "2026-12-02T07:30:00Z",
+    "open": 27,
+    "closed": 7,
+    "merged": 6
+   },
+   {
+    "t": "2026-12-02T08:00:00Z",
+    "open": 26,
+    "closed": 8,
+    "merged": 11
+   },
+   {
+    "t": "2026-12-02T08:30:00Z",
+    "open": 27,
+    "closed": 8,
+    "merged": 14
+   },
+   {
+    "t": "2026-12-02T09:00:00Z",
+    "open": 22,
+    "closed": 14,
+    "merged": 23
+   },
+   {
+    "t": "2026-12-02T09:30:00Z",
+    "open": 22,
+    "closed": 14,
+    "merged": 24
+   },
+   {
+    "t": "2026-12-02T10:00:00Z",
+    "open": 21,
+    "closed": 15,
+    "merged": 26
+   },
+   {
+    "t": "2026-12-02T10:30:00Z",
+    "open": 21,
+    "closed": 15,
+    "merged": 26
+   },
+   {
+    "t": "2026-12-02T11:00:00Z",
+    "open": 21,
+    "closed": 15,
+    "merged": 26
+   },
+   {
+    "t": "2026-12-02T11:30:00Z",
+    "open": 20,
+    "closed": 17,
+    "merged": 31
+   },
+   {
+    "t": "2026-12-02T12:00:00Z",
+    "open": 23,
+    "closed": 18,
+    "merged": 32
+   },
+   {
+    "t": "2026-12-02T12:30:00Z",
+    "open": 24,
+    "closed": 18,
+    "merged": 32
+   },
+   {
+    "t": "2026-12-02T13:00:00Z",
+    "open": 22,
+    "closed": 20,
+    "merged": 35
+   },
+   {
+    "t": "2026-12-02T13:30:00Z",
+    "open": 22,
+    "closed": 20,
+    "merged": 35
+   },
+   {
+    "t": "2026-12-02T14:00:00Z",
+    "open": 19,
+    "closed": 23,
+    "merged": 40
+   },
+   {
+    "t": "2026-12-02T14:30:00Z",
+    "open": 19,
+    "closed": 23,
+    "merged": 40
+   },
+   {
+    "t": "2026-12-02T15:00:00Z",
+    "open": 21,
+    "closed": 23,
+    "merged": 41
+   },
+   {
+    "t": "2026-12-02T15:30:00Z",
+    "open": 21,
+    "closed": 23,
+    "merged": 46
+   },
+   {
+    "t": "2026-12-02T16:00:00Z",
+    "open": 19,
+    "closed": 26,
+    "merged": 51
+   },
+   {
+    "t": "2026-12-02T16:30:00Z",
+    "open": 19,
+    "closed": 26,
+    "merged": 52
+   },
+   {
+    "t": "2026-12-02T17:00:00Z",
+    "open": 18,
+    "closed": 27,
+    "merged": 54
+   },
+   {
+    "t": "2026-12-02T17:30:00Z",
+    "open": 18,
+    "closed": 27,
+    "merged": 61
+   },
+   {
+    "t": "2026-12-02T18:00:00Z",
+    "open": 19,
+    "closed": 28,
+    "merged": 68
+   },
+   {
+    "t": "2026-12-02T18:30:00Z",
+    "open": 20,
+    "closed": 28,
+    "merged": 69
+   },
+   {
+    "t": "2026-12-02T19:00:00Z",
+    "open": 20,
+    "closed": 28,
+    "merged": 69
+   },
+   {
+    "t": "2026-12-02T19:24:24Z",
+    "open": 21,
+    "closed": 28,
+    "merged": 75
+   }
+  ],
+  "candidates": [
+   {
+    "repo": "ztcl",
+    "n": 1221,
+    "t": "exec -ignorestderr drops the stderr text of the program, where tclsh passes it through"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1198,
+    "t": "Design: ztcl::markdown, a fast Markdown reader, and Flight Manual, the docs site generator in ztcl"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1177,
+    "t": "The scheduled CI run fails each night: two clock tests on the CI machine, and one Tcl 9 test on the Intel Mac"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1170,
+    "t": "tools/suite-run.sh runs its two passes at one time, and the http tests fail"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1165,
+    "t": "ztcl lsp: a language server in the default build"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1142,
+    "t": "Audio engine, stage 5: the sound devices of Windows (WASAPI), Linux (PipeWire, ALSA), and the web (AudioWorklet)"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1141,
+    "t": "Audio engine, stage 4: interruptions, routes, background sound and its bundle keys, Now Playing"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1140,
+    "t": "Audio engine, stage 3: the sound devices of iOS and macOS (CoreAudio) and of Android"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1127,
+    "t": "A script asks for its capabilities in its first lines, and the program asks the user"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1119,
+    "t": "zig build stops with a general protection fault in CI, at random"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1104,
+    "t": "Windows: file mtime/atime with a time, file attributes, file readlink, and named time zones"
+   },
+   {
+    "repo": "ztk",
+    "n": 741,
+    "t": "Check and radio buttons draw no -image"
+   },
+   {
+    "repo": "ztk",
+    "n": 737,
+    "t": "Helper on the web: the label of a row covers the focus ring of its entry"
+   },
+   {
+    "repo": "ztk",
+    "n": 736,
+    "t": "Drag and drop on the web shows nothing during the drag; check each native platform"
+   },
+   {
+    "repo": "ztk",
+    "n": 714,
+    "t": "The site check fails at random on a picture of the spreadsheet demo"
+   },
+   {
+    "repo": "ztk",
+    "n": 689,
+    "t": "Web build: a moved item draws the whole scene again, and filled shapes cost CPU at each frame"
+   },
+   {
+    "repo": "ztk",
+    "n": 684,
+    "t": "Build a ztk app into one WebAssembly file for the web"
+   },
+   {
+    "repo": "ztk",
+    "n": 681,
+    "t": "Three test scripts run only on Linux: cli.sh, apps.sh, and the desktop part of bundle-headless.sh"
+   },
+   {
+    "repo": "ztk",
+    "n": 680,
+    "t": "ztk::game: should a game pause when its desktop window is hidden?"
+   },
+   {
+    "repo": "ztk",
+    "n": 660,
+    "t": "A callback at each display frame, for a script that draws from a clock"
+   },
+   {
+    "repo": "ztk",
+    "n": 657,
+    "t": "Boot images, stage 1: an image of vm-x86_64 that boots a ztk app to its first frame"
+   }
+  ]
  }
 }

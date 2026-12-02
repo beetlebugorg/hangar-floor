@@ -46,4 +46,4 @@ This page shows how the coordinator updates the floor and the plan with one comm
 
 Each run reads GitHub, also `--check` and `--dry`. In a test, give a fake program with `--gh` or `config.gh`.
 
-Next: [the data format](../skills/hangar-floor/references/data-shapes.md#tick-json), with each key of `tick.json`.
+Next: [the data format](../skills/hangar-floor/references/data-shapes.md#the-tick-settings), with each key of `tick.json`.

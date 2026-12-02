@@ -53,6 +53,7 @@ For the coordinator: keep a short notes file outside the repo with the open batc
 ## The status page shows old data
 
 - **Static copy:** check that `data.json` is valid JSON (`jq . data.json` prints the place of a fault). A bad file keeps the last good data on the page, so the page looks frozen. Check `main.updated`.
+- **GitHub branch:** the source line of the page says "GitHub cannot be reached" or "A document is not JSON", and names the document. The page keeps the last good data. Check the push of the data branch and the JSON of the document that it names.
 - **Artifact:** check that the write to the store succeeded, and that the document path is right (`state/main`, not `main`).
 - **A link opens nothing:** the short repo name of the crate is not in `main.repos`, or the entry fails the checks of `data-shapes.md`.
 

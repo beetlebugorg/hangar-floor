@@ -23,6 +23,7 @@ scope: src/cli/ and its tests; no change to the library API
 rules: none beyond PROCESS.md
 test: the unit tests and one real run of `lumen render` on a path of 300 characters
 report: one line for each item: PR, state, checks that ran
+tokens: the output of tokens.tcl, as the last line
 ```
 
 ## A brief for an agent that this session starts

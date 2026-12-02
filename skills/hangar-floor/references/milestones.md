@@ -4,7 +4,7 @@ Each day (or each release) has one milestone in each repo. Each open issue has t
 
 ## The script
 
-`assets/milestones.tcl` uses only the GitHub CLI `gh`. Check `gh auth status` first.
+`assets/milestones.tcl` uses only the GitHub CLI `gh`. Check `gh auth status` first. `--gh PROGRAM` runs another program in place of `gh`, such as a fake one for a test. `--help` prints the usage.
 
 A dry run is the default. It reads the milestones and the issues and prints each change as `would run: gh ...`. Show that output to the owner. Run the same command with `--apply` only after the owner's yes, because milestones and issue edits are visible to everyone who watches the repo.
 

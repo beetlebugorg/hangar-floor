@@ -140,6 +140,7 @@ if {[dict get $o init]} {
     exit 0
 }
 if {![file exists [dict get $o file]]} { fail "no [dict get $o file]; see references/data-shapes.md, \"tick.json\"" }
+set tickDir [file dirname [file normalize [dict get $o file]]]
 set tick [readJson [dict get $o file]]
 # The gh program: --gh, else config.gh, else gh.
 if {$GH eq ""} { set GH [${J}::plain [${J}::get $tick config gh]] }
@@ -216,6 +217,12 @@ if {[llength $stamps] == 3} {
     lappend keys burn $burn shift "\{\"work_end\": [${J}::str $s1], \"qa_end\": [${J}::str $s2]\}"
 }
 
+# A path of tick.json: a relative path is in the folder of tick.json.
+proc besideTick {path} {
+    if {$path eq "" || [file pathtype $path] ne "relative" || [string match ~* $path]} { return $path }
+    file join $::tickDir $path
+}
+
 # The logs of the gates. A log can be a glob pattern (a ~ at the start is
 # the home folder): the newest file that matches is the log.
 proc newest {pattern} {
@@ -223,6 +230,7 @@ proc newest {pattern} {
         if {[catch {set ::env(HOME)} home] && [catch {file home} home]} { return "" }
         set pattern [file join $home [string range $pattern 2 end]]
     }
+    set pattern [besideTick $pattern]
     set best ""
     set at -1
     foreach f [glob -nocomplain -types f -- $pattern] {
@@ -234,7 +242,10 @@ proc newest {pattern} {
 set logs [dict create]
 foreach g [lindex [${J}::get $tick gates] 1] {
     set log [${J}::plain [${J}::get $g log]]
-    if {$log ne ""} { dict set logs [${J}::plain [${J}::get $g id]] [slurp [newest $log]] }
+    if {$log eq ""} continue
+    set path [newest $log]
+    if {$path eq ""} { puts stderr "tick: no file matches the log of the gate [${J}::plain [${J}::get $g id]]: $log" }
+    dict set logs [${J}::plain [${J}::get $g id]] [slurp $path]
 }
 set pat [${J}::get $cfg patterns]
 set done [${J}::plain [${J}::get $pat done]]
@@ -242,12 +253,15 @@ set failed [${J}::plain [${J}::get $pat failed]]
 if {$done eq ""} { set done {^(ok|PASS|pass)\M} }
 if {$failed eq ""} { set failed {^(?:FAIL|not ok|FAILED)\s*:?\s*(.*)$} }
 set end [${J}::plain [${J}::get $pat end]]
+if {$end eq ""} { set end {^gate: } }
 
 # The stores, and the floor before this update.
 set stores [${J}::get $cfg stores]
 set floorFile [${J}::plain [${J}::get $stores floor]]
-set mainFile [${J}::plain [${J}::get $stores main]]
+set mainFile [besideTick [${J}::plain [${J}::get $stores main]]]
+set dataFile [besideTick [${J}::plain [${J}::get $stores data]]]
 if {$floorFile eq ""} { set floorFile state/floor.json }
+set floorFile [besideTick $floorFile]
 set oldFloorText [slurp $floorFile]
 set oldFloor [expr {[string trim $oldFloorText] eq "" ? {} : [readJson $floorFile]}]
 set oldMain [expr {$mainFile eq "" ? {} : [readJson $mainFile]}]
@@ -307,6 +321,18 @@ if {$mainFile ne ""} {
     if {[catch {hangar::counts::merge [slurp $mainFile] $mkeys} mainText]} { fail "$mainFile: $mainText" }
     spit $mainFile $mainText
     puts "wrote $mainFile"
+}
+# stores.data: one data.json for a page in a static folder. The keys
+# floor and main are made new; the plan, the river, the questions, and
+# the inbox stay as they are.
+if {$dataFile ne ""} {
+    set d [readJson $dataFile]
+    set d [expr {[lindex $d 0] eq "o" ? [lindex $d 1] : {}}]
+    foreach k {plan river questions inbox} { if {![dict exists $d $k]} { dict set d $k {a {}} } }
+    dict set d floor [${J}::parse $floorText]
+    if {$mainFile ne ""} { dict set d main [${J}::parse $mainText] }
+    spit $dataFile "[${J}::write [list o $d]]\n"
+    puts "wrote $dataFile"
 }
 if {[dict get $o print-patch]} {
     set pt [list floor [hangar::tick::patch $oldFloor [${J}::parse $floorText] [dict get $o patch-skip]]]

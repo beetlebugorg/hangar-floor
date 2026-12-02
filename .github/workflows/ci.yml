@@ -28,6 +28,7 @@ jobs:
           node tests/web/counts-tool.test.mjs
           node tests/web/estimates-tool.test.mjs
           node tests/web/tick-tool.test.mjs
+          node tests/web/frame.test.mjs
       - name: The built status page is up to date
         run: ztcl --allow file,channels --tclsh tools/build-app.tcl site --check
       - name: Build the program

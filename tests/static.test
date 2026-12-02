@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+#
+# The logic of the static build for S3 and CloudFront (lib/static.tcl):
+# the names with a hash, the rewrite of the names, the content security
+# policy, the cache times, and the commands of a deploy.
+source [file join [file dirname [info script]] .. lib static.tcl]
+
+test static-1 {a name with the hash of its content} -body {
+    list [hangar::static::hashedName ztk.js 0123456789abcdef0123] [hangar::static::hashedName ztk.wasm 0123456789abcdef] [catch {hangar::static::hashedName a.js xyz}]
+} -result {ztk.0123456789ab.js ztk.0123456789ab.wasm 1}
+
+test static-2 {a rewrite needs each old name the given count of times} -body {
+    set t {import x from "./webgpu.js"; new URL("./ztk.wasm"); new URL("./ztk.wasm")}
+    list [hangar::static::rewrite $t {{{"./webgpu.js"} {"./w.1.js"} 1} {{"./ztk.wasm"} {"./z.2.wasm"} 2}}] [catch {hangar::static::rewrite $t {{{"./ztk.wasm"} x 1}}} e] $e
+} -result {{import x from "./w.1.js"; new URL("./z.2.wasm"); new URL("./z.2.wasm")} 1 {found ""./ztk.wasm"" 2 times, not 1}}
+
+test static-3 {the policy permits only the site, WebAssembly, a blob worker, and api.github.com} -body {
+    list [hangar::static::csp] [string match *frame-ancestors* [hangar::static::csp {} 1]] [string match "*connect-src 'self' https://api.github.com https://floor.example.org*" [hangar::static::csp https://floor.example.org]]
+} -result {{default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com; worker-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'} 0 1}
+
+test static-4 {a year for the files of a/, 60 seconds for the others; the types} -body {
+    list [hangar::static::cacheOf a/ztk.1.js] [hangar::static::cacheOf index.html] [lmap f {a.html a.js a.wasm a.tcl a.css a.json a.bin} { hangar::static::typeOf $f }]
+} -result {{public, max-age=31536000, immutable} {public, max-age=60, must-revalidate} {{text/html; charset=utf-8} {text/javascript; charset=utf-8} application/wasm {text/plain; charset=utf-8} {text/css; charset=utf-8} application/json application/octet-stream}}
+
+test static-5 {the commands of a deploy: a/ first, then index.html, then one invalidation} -body {
+    set c [hangar::static::deployCommands out {index.html a/ztk.1.js a/ztk.2.wasm a/app.3.js data.json} floor-bucket E1ABCDEF2GHIJK]
+    lmap x $c { hangar::static::shellLine $x }
+} -result {{aws s3 sync out/a s3://floor-bucket/a --exclude '*' --include '*.js' --cache-control 'public, max-age=31536000, immutable' --content-type 'text/javascript; charset=utf-8'} {aws s3 sync out/a s3://floor-bucket/a --exclude '*' --include '*.wasm' --cache-control 'public, max-age=31536000, immutable' --content-type application/wasm} {aws s3 cp out/data.json s3://floor-bucket/data.json --cache-control 'public, max-age=60, must-revalidate' --content-type application/json} {aws s3 cp out/index.html s3://floor-bucket/index.html --cache-control 'public, max-age=60, must-revalidate' --content-type 'text/html; charset=utf-8'} {aws cloudfront create-invalidation --distribution-id E1ABCDEF2GHIJK --paths /data.json /index.html /}}
+
+test static-6 {a bad bucket or distribution stops the deploy; a quote in a word is safe} -body {
+    list [catch {hangar::static::deployCommands out {index.html} "a;rm -rf" E1ABCDEF2GHIJK}] [catch {hangar::static::deployCommands out {index.html} floor-bucket "x y"}] [hangar::static::shellLine [list echo "it's"]]
+} -result {1 1 {echo 'it'\''s'}}

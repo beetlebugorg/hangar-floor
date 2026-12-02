@@ -78,6 +78,7 @@ lib/                  the logic, with no host access
   cli.tcl             the command line of the program
   data.tcl            the document paths and the trees of the data writer
   dates.tcl           dates with no clock
+  static.tcl          the hashed names, the content security policy, and the deploy commands of the static build
   milestones.tcl      the options and the plan of the milestone tool
   tokens.tcl          the token numbers of a session from its transcript
   http.tcl            the rules of a request of the small server
@@ -95,7 +96,7 @@ tests/web/            the tests of the JavaScript modules, for node with no depe
 skills/hangar-floor/  the skill as Claude Code reads it: SKILL.md, references/, assets/
   assets/*.tcl        the tools: thin scripts that use lib/ and touch the host
   assets/site/        the status page, built from app/ and web/ by tools/build-app.tcl
-tools/                the tools of this repo: check, pack, build-app, build-site
+tools/                the tools of this repo: check, pack, build-app (with the static build for S3), build-site, deploy-aws (a dry run by default)
 docs/                 the pages of the doc site that are not part of the skill
 ```
 

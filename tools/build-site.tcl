@@ -31,6 +31,7 @@ set pages [list \
     [file join $ref troubleshooting.md] troubleshooting.html "The process" "Faults and fixes" \
     [file join $skill assets site README.md] status-page.html "The status page" "The status page" \
     [file join $ref data-shapes.md] data-shapes.html "The status page" "The data format" \
+    [file join $root docs hosting-aws.md] hosting-aws.html "The status page" "Host it on AWS" \
     [file join $root CHANGELOG.md] changelog.html Project Changes]
 foreach {src name group label} $pages { set bySource([file normalize $src]) $name }
 

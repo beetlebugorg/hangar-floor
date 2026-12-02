@@ -30,7 +30,7 @@
    "note": "1231, 1238, 1239, 1240 in one tree",
    "since": "2026-12-02T20:55:53Z",
    "checks": {
-    "done": 0,
+    "done": 4,
     "total": 41
    }
   },
@@ -44,7 +44,7 @@
    "id": "hangar-floor",
    "label": "hangar-floor",
    "lamp": "",
-   "note": "idle: 22 ok on PR 46"
+   "note": "idle: 22 ok on PR 48"
   }
  ],
   "work": {
@@ -54,14 +54,14 @@
    "n": 1239,
    "helpers": [
     {
-     "t": "The update command, part 2",
+     "t": "A frame benchmark of the floor",
      "repo": "hangar-floor",
-     "n": 44
+     "n": 30
     },
     {
-     "t": "Flight Manual, stage 4: the ztcl docs site",
+     "t": "Flight Manual, stage 5: checks at build time",
      "repo": "flight-manual",
-     "n": 5
+     "n": 6
     }
    ]
   },
@@ -156,22 +156,6 @@
   },
   {
    "repo": "ztk",
-   "n": 742,
-   "who": "W",
-   "stage": "shipped",
-   "t": "Widget reference: five ttk pages",
-   "since": "2026-12-02T20:52:00Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 735,
-   "who": "M",
-   "stage": "shipped",
-   "t": "Design: native platform APIs",
-   "since": "2026-12-02T20:52:00Z"
-  },
-  {
-   "repo": "ztk",
    "n": 746,
    "who": "M",
    "stage": "shipped",
@@ -187,50 +171,55 @@
    "since": "2026-12-02T20:52:00Z"
   },
   {
-   "repo": "hangar-floor",
-   "n": 46,
+   "repo": "flight-manual",
+   "n": 12,
    "who": "L",
-   "stage": "shipped",
-   "t": "One update command: hangar-floor tick",
-   "since": "2026-12-02T20:53:20Z"
-  },
-  {
-   "repo": "hangar-floor",
-   "n": 45,
-   "who": "L",
-   "stage": "shipped",
-   "t": "A carried crate stays in the hands",
-   "since": "2026-12-02T20:53:00Z"
+   "stage": "ci",
+   "t": "The ztcl docs site, built and compared",
+   "since": "2026-12-02T21:08:00Z"
   },
   {
    "repo": "flight-manual",
-   "n": 9,
+   "n": 10,
    "who": "L",
    "stage": "shipped",
-   "t": "The menu, the highlight, and the themes",
-   "since": "2026-12-02T20:48:49Z"
+   "t": "Search with no server",
+   "since": "2026-12-02T20:59:50Z"
   },
   {
-   "repo": "flight-manual",
-   "n": 8,
+   "repo": "hangar-floor",
+   "n": 48,
    "who": "L",
    "stage": "shipped",
-   "t": "A site of plain pages from a docs folder",
-   "since": "2026-12-02T20:42:42Z"
+   "t": "The stations are on one pixel grid",
+   "since": "2026-12-02T21:00:59Z"
+  },
+  {
+   "repo": "hangar-floor",
+   "n": 47,
+   "who": "L",
+   "stage": "shipped",
+   "t": "The update command: patch and init",
+   "since": "2026-12-02T21:00:01Z"
   }
  ],
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "31 ZTCL, 37 ZTK, 26 HANGAR FLOOR, 3 FLIGHT MANUAL"
+   "value": "31 ZTCL, 37 ZTK, 28 HANGAR FLOOR, 4 FLIGHT MANUAL"
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "30 CLOSED, 10 OPEN"
+   "value": "30 CLOSED, 11 OPEN"
   }
  ],
-  "dock": 10,
+  "dock": 11,
   "issues": [
+  {
+   "repo": "ztcl",
+   "n": 1247,
+   "t": "The fetch of SQLite for -Dmod-sqlite fails with a hash mismatch"
+  },
   {
    "repo": "ztcl",
    "n": 1237,
@@ -292,16 +281,16 @@
   "at": "2026-12-02T20:20:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T20:56:18Z",
+  "updated": "2026-12-02T21:04:34Z",
   "counts": {
-  "merged": 97,
+  "merged": 100,
   "merged_by_repo": {
    "ztcl": 31,
    "ztk": 37,
-   "hangar-floor": 26,
-   "flight-manual": 3
+   "hangar-floor": 28,
+   "flight-manual": 4
   },
-  "issues_open": 10,
+  "issues_open": 11,
   "issues_closed": 30
  },
   "burn": {
@@ -502,17 +491,23 @@
     "merged": 85
    },
    {
-    "t": "2026-12-02T20:56:17Z",
+    "t": "2026-12-02T21:00:00Z",
     "open": 10,
     "closed": 30,
-    "merged": 97
+    "merged": 99
+   },
+   {
+    "t": "2026-12-02T21:04:34Z",
+    "open": 11,
+    "closed": 30,
+    "merged": 100
    }
   ],
   "candidates": [
    {
     "repo": "ztcl",
-    "n": 1237,
-    "t": "With --tcl 8.6, set in namespace eval writes a global variable that was unset"
+    "n": 1247,
+    "t": "The fetch of SQLite for -Dmod-sqlite fails with a hash mismatch"
    },
    {
     "repo": "ztcl",

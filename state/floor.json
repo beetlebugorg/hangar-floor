@@ -30,22 +30,21 @@
    "note": "1223 and 1228 in one tree (run started again)",
    "since": "2026-12-02T19:50:51Z",
    "checks": {
-    "done": 19,
+    "done": 39,
     "total": 41
    }
   },
   {
    "id": "ztk",
    "label": "ztk",
-   "lamp": "amber",
-   "note": "742, 745, 735, 746, 743 in one tree",
-   "since": "2026-12-02T19:50:51Z"
+   "lamp": "",
+   "note": "idle: four PRs merged; 745, 764, and 766 are next"
   },
   {
    "id": "hangar-floor",
    "label": "hangar-floor",
    "lamp": "",
-   "note": "idle: v0.3.0 is released"
+   "note": "idle: 22 ok on PR 46"
   }
  ],
   "work": {
@@ -55,26 +54,26 @@
    "n": 1223,
    "helpers": [
     {
-     "t": "Polish: the carry of a crate and the text grid",
+     "t": "The update command, part 2",
      "repo": "hangar-floor",
-     "n": 30
+     "n": 44
     },
     {
-     "t": "Flight Manual, stage 1: plain pages from a docs folder",
+     "t": "Flight Manual, stage 4: the ztcl docs site",
      "repo": "flight-manual",
-     "n": 2
+     "n": 5
     }
    ]
   },
   "M": {
-   "t": "lassign with lmap gives a wrong result",
+   "t": "A shadow run with no inline commands, for the QA",
    "repo": "ztcl",
-   "n": 1230
+   "n": 1233
   },
   "W": {
-   "t": "A differential test of the core commands",
+   "t": "Repairs of two wrong results from the differential test",
    "repo": "ztcl",
-   "n": 1232
+   "n": 1236
   }
  },
   "prs": [
@@ -98,48 +97,12 @@
   },
   {
    "repo": "ztk",
-   "n": 742,
-   "who": "W",
-   "stage": "gate",
-   "gate": "ztk",
-   "t": "Widget reference: five ttk pages",
-   "since": "2026-12-02T19:50:51Z"
-  },
-  {
-   "repo": "ztk",
    "n": 745,
    "who": "W",
-   "stage": "gate",
-   "gate": "ztk",
+   "stage": "back",
    "t": "Widget reference: five classic pages",
-   "since": "2026-12-02T19:50:51Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 735,
-   "who": "M",
-   "stage": "gate",
-   "gate": "ztk",
-   "t": "Design: native platform APIs",
-   "since": "2026-12-02T19:50:51Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 746,
-   "who": "M",
-   "stage": "gate",
-   "gate": "ztk",
-   "t": "The scrollbar shows only on a scroll",
-   "since": "2026-12-02T19:50:51Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 743,
-   "who": "W",
-   "stage": "gate",
-   "gate": "ztk",
-   "t": "Windows: the drag picture of a ztk drag",
-   "since": "2026-12-02T19:50:51Z"
+   "since": "2026-12-02T20:52:00Z",
+   "note": "needs a rebase after the merge of 742"
   },
   {
    "repo": "ztk",
@@ -147,7 +110,15 @@
    "who": "W",
    "stage": "bench",
    "t": "Widget reference: five entry pages",
-   "since": "2026-12-02T20:00:00Z"
+   "since": "2026-12-02T20:52:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 766,
+   "who": "M",
+   "stage": "bench",
+   "t": "macOS: the system drag picture",
+   "since": "2026-12-02T20:52:00Z"
   },
   {
    "repo": "ztcl",
@@ -155,76 +126,108 @@
    "who": "W",
    "stage": "bench",
    "t": "exec -ignorestderr keeps the stderr text",
-   "since": "2026-12-02T20:14:00Z"
+   "since": "2026-12-02T20:52:00Z"
   },
   {
    "repo": "ztcl",
-   "n": 1217,
+   "n": 1238,
+   "who": "W",
+   "stage": "bench",
+   "t": "A differential test against tclsh",
+   "since": "2026-12-02T20:52:00Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1239,
+   "who": "M",
+   "stage": "bench",
+   "t": "lassign, foreach, and lmap take the right table",
+   "since": "2026-12-02T20:52:00Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1240,
+   "who": "M",
+   "stage": "bench",
+   "t": "Design: proofs for fast paths",
+   "since": "2026-12-02T20:52:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 742,
+   "who": "W",
+   "stage": "shipped",
+   "t": "Widget reference: five ttk pages",
+   "since": "2026-12-02T20:52:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 735,
    "who": "M",
    "stage": "shipped",
-   "t": "Markdown reader: character positions by default",
-   "since": "2026-12-02T19:35:33Z"
+   "t": "Design: native platform APIs",
+   "since": "2026-12-02T20:52:00Z"
   },
   {
-   "repo": "ztcl",
-   "n": 1220,
+   "repo": "ztk",
+   "n": 746,
+   "who": "M",
+   "stage": "shipped",
+   "t": "The scrollbar shows only on a scroll",
+   "since": "2026-12-02T20:52:00Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 743,
    "who": "W",
    "stage": "shipped",
-   "t": "The security page says the true state of sqlite",
-   "since": "2026-12-02T19:35:33Z"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1222,
-   "who": "W",
-   "stage": "shipped",
-   "t": "SQLite in the build, with full-text search",
-   "since": "2026-12-02T19:35:33Z"
+   "t": "Windows: the drag picture of a ztk drag",
+   "since": "2026-12-02T20:52:00Z"
   },
   {
    "repo": "hangar-floor",
-   "n": 38,
+   "n": 46,
    "who": "L",
    "stage": "shipped",
-   "t": "Release v0.3.0",
-   "since": "2026-12-02T20:13:53Z"
+   "t": "One update command: hangar-floor tick",
+   "since": "2026-12-02T20:53:20Z"
   },
   {
    "repo": "hangar-floor",
-   "n": 39,
+   "n": 45,
    "who": "L",
    "stage": "shipped",
-   "t": "The reader of estimates and actuals",
-   "since": "2026-12-02T20:13:38Z"
+   "t": "A carried crate stays in the hands",
+   "since": "2026-12-02T20:53:00Z"
   },
   {
-   "repo": "hangar-floor",
-   "n": 42,
+   "repo": "flight-manual",
+   "n": 9,
    "who": "L",
    "stage": "shipped",
-   "t": "The bubble takes its text from the floor",
-   "since": "2026-12-02T20:33:00Z"
+   "t": "The menu, the highlight, and the themes",
+   "since": "2026-12-02T20:48:49Z"
   },
   {
-   "repo": "hangar-floor",
-   "n": 43,
+   "repo": "flight-manual",
+   "n": 8,
    "who": "L",
    "stage": "shipped",
-   "t": "The tools of the estimates",
-   "since": "2026-12-02T20:34:40Z"
+   "t": "A site of plain pages from a docs folder",
+   "since": "2026-12-02T20:42:42Z"
   }
  ],
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "29 ZTCL, 33 ZTK, 24 HANGAR FLOOR"
+   "value": "29 ZTCL, 37 ZTK, 26 HANGAR FLOOR"
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "28 CLOSED, 12 OPEN"
+   "value": "29 CLOSED, 11 OPEN"
   }
  ],
-  "dock": 12,
+  "dock": 11,
   "issues": [
   {
    "repo": "ztcl",
@@ -238,8 +241,8 @@
   },
   {
    "repo": "ztcl",
-   "n": 1234,
-   "t": "`interp limit` is absent, so a script cannot stop a child interpreter that runs with no end"
+   "n": 1235,
+   "t": "file copy from the files of a program to the disk fails with read-only file system"
   },
   {
    "repo": "ztcl",
@@ -280,11 +283,6 @@
    "repo": "ztk",
    "n": 736,
    "t": "Drag and drop on the web shows nothing during the drag; check each native platform"
-  },
-  {
-   "repo": "ztk",
-   "n": 714,
-   "t": "The site check fails at random on a picture of the spreadsheet demo"
   }
  ],
   "weather": {
@@ -292,21 +290,21 @@
   "text": "Clear",
   "cloud": 0,
   "temp_f": 54,
-  "wind_mph": 6,
-  "wind_dir": 150,
-  "at": "2026-12-02T19:40:00+00:00",
+  "wind_mph": 5,
+  "wind_dir": 180,
+  "at": "2026-12-02T20:20:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T20:35:28Z",
+  "updated": "2026-12-02T20:53:58Z",
   "counts": {
-  "merged": 86,
+  "merged": 92,
   "merged_by_repo": {
    "ztcl": 29,
-   "ztk": 33,
-   "hangar-floor": 24
+   "ztk": 37,
+   "hangar-floor": 26
   },
-  "issues_open": 12,
-  "issues_closed": 28
+  "issues_open": 11,
+  "issues_closed": 29
  },
   "burn": {
   "start": "2026-12-02T05:00:00Z",
@@ -501,15 +499,15 @@
    },
    {
     "t": "2026-12-02T20:30:00Z",
-    "open": 10,
+    "open": 9,
     "closed": 28,
     "merged": 84
    },
    {
-    "t": "2026-12-02T20:35:27Z",
-    "open": 12,
-    "closed": 28,
-    "merged": 86
+    "t": "2026-12-02T20:53:57Z",
+    "open": 11,
+    "closed": 29,
+    "merged": 92
    }
   ],
   "candidates": [
@@ -520,23 +518,13 @@
    },
    {
     "repo": "ztcl",
-    "n": 1236,
-    "t": "string replace on an empty string gives the replacement, where tclsh gives the empty string"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1234,
-    "t": "`interp limit` is absent, so a script cannot stop a child interpreter that runs with no end"
+    "n": 1235,
+    "t": "file copy from the files of a program to the disk fails with read-only file system"
    },
    {
     "repo": "ztcl",
     "n": 1232,
     "t": "QA of beta.8: a differential test of the core commands against tclsh, for wrong results with no error"
-   },
-   {
-    "repo": "ztcl",
-    "n": 1230,
-    "t": "`lassign [lmap ...] p q` in a loop gives the values of the first pass on each pass"
    },
    {
     "repo": "ztk",

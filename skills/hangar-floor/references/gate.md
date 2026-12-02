@@ -66,6 +66,16 @@ gate: 2 ok, 1 failed, 1 skipped (web)
 
 Exit status: 0 when no check failed, 1 when a check failed, 2 for a bad option or a bad start.
 
+### The log for the floor
+
+The floor shows the run of a gate from its output. Keep the output in a file:
+
+```sh
+tclsh tools/gate.tcl --logs ../gate-logs/batch-7 | tee ../gate-logs/batch-7.out
+```
+
+In `tick.json`, give the gate `"log": "../gate-logs/batch-*.out"`: the newest file that matches is the log. The patterns that `tick --init` writes read this output: `^ok\s` is a check done, `^FAIL\s+(\S+)` is a failed check and its name, and `^gate: ` is the end of the run. The files of `--logs` have the output of each check, not these lines.
+
 ## Pass rules
 
 - **A merge needs exit 0 and no skip of a check that CI runs.** A skip because a tool is missing means that the gate did not test that part. Install the tool (with the owner's word) or run that check on a machine that has it, and say so in the merge comment.

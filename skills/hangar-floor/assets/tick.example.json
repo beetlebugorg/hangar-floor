@@ -11,7 +11,7 @@
     "seats": 3,
     "history": ["v0.3.0", "v0.2.0"],
     "authors": { "windows-bot": "W", "macos-bot": "M" },
-    "patterns": { "done": "^(ok|PASS)\\M", "failed": "^(?:FAIL|not ok)\\s*:?\\s*(.*)$" },
+    "patterns": { "done": "^ok\\s", "failed": "^FAIL\\s+(\\S+)", "end": "^gate: " },
     "release": "v0.4.0",
     "stores": {
       "floor": "state/floor.json",

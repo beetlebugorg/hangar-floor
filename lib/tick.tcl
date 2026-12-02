@@ -341,7 +341,7 @@ proc hangar::tick::init {main floor shift paths} {
         lappend cfg shift [list o [list start [apply $s [dict get $shift start]] work_end [apply $s [dict get $shift work_end]] qa_end [apply $s [dict get $shift qa_end]]]]
     }
     if {$seats} { lappend cfg seats [list n $seats] }
-    lappend cfg history {a {}} authors {o {}} patterns [list o [list done [apply $s {^(ok|PASS|pass)\M}] failed [apply $s {^(?:FAIL|not ok|FAILED)\s*:?\s*(.*)$}]]]
+    lappend cfg history {a {}} authors {o {}} patterns [list o [list done [apply $s {^ok\s}] failed [apply $s {^FAIL\s+(\S+)}] end [apply $s {^gate: }]]]
     if {$rel ne ""} { lappend cfg release [apply $s $rel] }
     lappend cfg stores [list o [list floor [apply $s [dict get $paths floor]] main [apply $s [dict get $paths main]]]]
     set out [list config [list o $cfg]]

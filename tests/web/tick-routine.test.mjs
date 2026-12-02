@@ -34,8 +34,9 @@ try {
   mkdirSync(join(dir, "state")); mkdirSync(join(dir, "gates"));
   writeFileSync(join(dir, "state", "main.json"), JSON.stringify(sample.main));
   writeFileSync(join(dir, "state", "floor.json"), JSON.stringify(sample.floor));
-  writeFileSync(join(dir, "gates", "lumen.log"), "ok unit\nok lint\n");
-  writeFileSync(join(dir, "gates", "lumen-web.log"), "ok unit\nFAIL links: a broken link\n");
+  // The output of tools/gate.tcl (assets/gate.template.tcl).
+  writeFileSync(join(dir, "gates", "lumen.log"), "ok    unit             12 s\nok    lint             3 s\n");
+  writeFileSync(join(dir, "gates", "lumen-web.log"), "ok    unit             2 s\nFAIL  links            1 s   a broken link\ngate: 1 ok, 1 failed, 0 skipped\n");
 
   // 1. --init, and the list of what to check.
   const i = tick("--init");
@@ -58,11 +59,24 @@ try {
 
   // 4. One update, then the check has no fault.
   const u = tick();
-  check("the update writes the floor and the plan", u.code === 0 && /wrote state\/floor.json/.test(u.out) && /wrote state\/main.json/.test(u.out), u.out);
+  check("the update writes the floor and the plan", u.code === 0 && /wrote \S*state\/floor.json/.test(u.out) && /wrote \S*state\/main.json/.test(u.out), u.out);
   const c1 = tick("--check");
   check("--check after the update: 0 faults", c1.code === 0 && /check: 0 faults/.test(c1.out), c1.out);
   const f = JSON.parse(readFileSync(join(dir, "state", "floor.json"), "utf8"));
-  check("the floor: crates from GitHub, gates from the logs, and the work of L", f.prs.length === 8 && f.gates[1].lamp === "red" && f.gates[1].failed === "links: a broken link" && f.work.L.t.startsWith("Gate") && f.updated === NOW, [f.prs.length, f.gates]);
+  check("the floor: crates from GitHub, gates from the logs, and the work of L", f.prs.length === 8 && f.gates[1].lamp === "red" && f.gates[1].failed === "links" && f.work.L.t.startsWith("Gate") && f.updated === NOW, [f.prs.length, f.gates]);
+
+  // 5. From another folder: the paths of tick.json are beside it, a log
+  // that matches no file is reported, and stores.data makes data.json
+  // for a page in a static folder.
+  t.config.stores.data = "page/data.json";
+  t.gates[0].log = "gates/none-*.log";
+  writeFileSync(join(dir, "tick.json"), JSON.stringify(t, null, 2));
+  const r = spawnSync("ztcl", ["--allow", "file,channels,exec,clock", "--tclsh", TOOL, "--now", NOW, "--file", join(dir, "tick.json")], { encoding: "utf8", cwd: tmpdir() });
+  const out = (r.stdout || "") + (r.stderr || "");
+  let data = null; try { data = JSON.parse(readFileSync(join(dir, "page", "data.json"), "utf8")); } catch (_) {}
+  check("from another folder the stores are beside tick.json", r.status === 0 && new RegExp("wrote " + dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/state/floor.json").test(out), out);
+  check("a log that matches no file is reported", /no file matches the log of the gate lumen: gates\/none-\*\.log/.test(out), out);
+  check("stores.data makes data.json with the floor, the plan, and empty lists", data && data.floor.updated === NOW && data.main.updated === NOW && Array.isArray(data.plan) && Array.isArray(data.river) && Array.isArray(data.questions), data && Object.keys(data));
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

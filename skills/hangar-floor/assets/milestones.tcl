@@ -131,6 +131,10 @@ proc show {o} {
     }
 }
 
+if {[lindex $argv 0] in {-h --help}} {
+    puts "usage: tclsh milestones.tcl create|shift|list -R OWNER/NAME ?options? ?--apply? ?--gh PROGRAM?\nThe top of the file has each option."
+    exit 0
+}
 if {[catch {hangar::milestones::options $argv} o]} {
     puts stderr "milestones.tcl: $o\nusage: tclsh milestones.tcl create|shift|list -R OWNER/NAME ?options?\nThe top of the file has each option."
     exit 2

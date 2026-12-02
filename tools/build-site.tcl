@@ -35,6 +35,7 @@ set pages [list \
     [file join $ref briefs.md] briefs.html Guides "Briefs for workers" \
     [file join $ref troubleshooting.md] troubleshooting.html Guides "Faults and fixes" \
     [file join $root docs hosting-aws.md] hosting-aws.html Guides "Host it on AWS" \
+    [file join $root docs guide-offline.md] guide-offline.html Guides "Try it with no GitHub" \
     [file join $skill assets] tools.html Reference "The tools" \
     [file join $ref data-shapes.md] data-shapes.html Reference "The data format" \
     [file join $skill assets site README.md] status-page.html Reference "The status page" \

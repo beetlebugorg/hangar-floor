@@ -18,6 +18,7 @@ A session runs `assets/tokens.tcl --mark FILE` when it starts an issue. At the p
 
 ## The correction factor
 
+<!-- run -->
 ```sh
 tclsh assets/estimates.tcl -R lumen=example-org/lumen --milestone v0.4.0
 ```

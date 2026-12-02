@@ -20,7 +20,7 @@ Only the coordinator merges. A change reaches the main branch only after the gat
 |---|---|
 | Roles | One coordinator, one worker for each platform, and the owner |
 | The gate | One script that runs every check before a merge |
-| The hourly loop | Workers open small pull requests; the coordinator merges all ready ones each hour |
+| The hourly loop | Workers open small pull requests. Each hour, the coordinator tests and merges each one that is ready |
 | Milestones | One milestone for each day or release is the plan |
 | The release routine | A QA window, a version change, a green CI, and a tag |
 | The status page | The plan, the questions for you, and the floor: each pull request is a crate on its way to the shipping bay |
@@ -31,7 +31,7 @@ Hangar Floor is made to own the daily work of a repo. Through the GitHub CLI `gh
 
 ## How we use it
 
-The projects ztcl and ztk are run with Hangar Floor. ztcl is a sandboxed Tcl in Zig. ztk is Tk, made again in Zig on ztcl. One coordinator session on Linux and one worker session for each platform (Linux, macOS, and Windows) do the work. Each project writes its work model in its `PROCESS.md`.
+The projects ztcl and ztk are run with Hangar Floor. ztcl is a sandboxed Tcl in Zig. ztk is Tk, made again in Zig on ztcl. A coordinator session on Linux and two worker sessions, one on macOS and one on Windows, do the work. Each project writes its work model in its `PROCESS.md`.
 
 | Project | Repository | Work model | Site |
 |---|---|---|---|
@@ -44,4 +44,4 @@ The projects ztcl and ztk are run with Hangar Floor. ztcl is a sandboxed Tcl in 
 2. [Install the skill](install.md).
 3. Follow [a first team in ten minutes](first-team.md).
 
-The skill then asks you a few questions about the project, the platforms, and the tests, and it sets up the rest.
+The skill then asks you six questions: the repositories, the sessions, the gate, the hours, the releases, and the rules of engagement. Then it shows its plan and waits for your yes.

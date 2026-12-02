@@ -71,8 +71,12 @@ async function apply() {
       app = await mount(stage, { script: startTcl() + (FLOOR_ONLY ? "set ::SHARE 1\n" : "") + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
       note.hidden = true;
       // The frame benchmark (tests/web/frame-bench.mjs): with ?bench in the
-      // address, hfBench runs a Tcl script and gives its time in ms.
-      if (new URLSearchParams(location.search).has("bench")) window.hfBench = s => { const t = performance.now(); app.eval(s); return performance.now() - t; };
+      // address, hfBench runs a Tcl script and gives its time in ms, and
+      // hfEval runs a Tcl script and gives { ok, result } (tests/web/).
+      if (new URLSearchParams(location.search).has("bench")) {
+        window.hfBench = s => { const t = performance.now(); app.eval(s); return performance.now() - t; };
+        window.hfEval = s => app.eval(s);
+      }
       fit();
       addEventListener("resize", fit);
       // The shift bar of the floor shows the time: the page gives it each minute.

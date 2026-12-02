@@ -33,6 +33,7 @@ jobs:
           node tests/web/tools-help.test.mjs
           node tests/web/site-readme.test.mjs
           node tests/web/frame.test.mjs
+          node tests/web/board-cover.test.mjs
       - name: The built status page is up to date
         run: ztcl --allow file,channels --tclsh tools/build-app.tcl site --check
       - name: Build the program

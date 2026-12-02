@@ -52,11 +52,15 @@ export function bigDay(d) {
 
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 
-export async function bench({ chromium = "chromium", frames = 300, probe = "" } = {}) {
+// Opens the built page in a headless Chromium of WIDTH x HEIGHT with the
+// data that DATA makes from the sample data, and gives { js, close }:
+// js runs an expression in the page and gives its value. The page has
+// hfBench and hfEval (web/main.mjs) when it starts.
+export async function openPage({ chromium = "chromium", width = 1600, height = 900, data = d => d } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "hf-bench-"));
   const site = join(dir, "site");
   cpSync(join(ROOT, "skills", "hangar-floor", "assets", "site"), site, { recursive: true });
-  writeFileSync(join(site, "data.json"), JSON.stringify(bigDay(JSON.parse(readFileSync(join(site, "data.json"), "utf8")))));
+  writeFileSync(join(site, "data.json"), JSON.stringify(data(JSON.parse(readFileSync(join(site, "data.json"), "utf8")))));
   const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".tcl": "text/plain" };
   const server = createServer((q, r) => {
     const p = join(site, decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/\.\./g, "") || "index.html");
@@ -64,7 +68,15 @@ export async function bench({ chromium = "chromium", frames = 300, probe = "" } 
   });
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const port = server.address().port;
-  const browser = spawn(chromium, ["--headless=new", "--no-sandbox", "--enable-unsafe-swiftshader", "--hide-scrollbars", "--user-data-dir=" + join(dir, "prof"), "--remote-debugging-port=0", "--window-size=1600,900", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const browser = spawn(chromium, ["--headless=new", "--no-sandbox", "--enable-unsafe-swiftshader", "--hide-scrollbars", "--user-data-dir=" + join(dir, "prof"), "--remote-debugging-port=0", `--window-size=${width},${height}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  let ws = null;
+  const close = async () => {
+    try { ws && ws.close(); } catch (_) {}
+    browser.kill();
+    server.close();
+    await sleep(300);
+    rmSync(dir, { recursive: true, force: true });
+  };
   try {
     const wsURL = await new Promise((res, rej) => {
       let buf = "";
@@ -74,7 +86,7 @@ export async function bench({ chromium = "chromium", frames = 300, probe = "" } 
     });
     const base = wsURL.replace(/^ws/, "http").replace(/\/devtools.*$/, "");
     const page = (await (await fetch(base + "/json/list")).json()).find(t => t.type === "page");
-    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise(r => ws.onopen = r);
     let id = 0; const wait = new Map();
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } };
@@ -84,6 +96,16 @@ export async function bench({ chromium = "chromium", frames = 300, probe = "" } 
     for (let i = 0; i < 120 && !(await js("typeof window.hfBench === 'function'")); i++) await sleep(250);
     if (!(await js("typeof window.hfBench === 'function'"))) throw new Error("the page did not start");
     await sleep(1500);
+    return { js, close };
+  } catch (e) {
+    await close();
+    throw e;
+  }
+}
+
+export async function bench({ chromium = "chromium", frames = 300, probe = "" } = {}) {
+  const { js, close } = await openPage({ chromium, data: bigDay });
+  try {
     // The large chart open, then the runs. A paint waits for one frame of
     // the browser after it, as a paint on new data does.
     await js("hfBench('fburnbig toggle')");
@@ -99,13 +121,9 @@ export async function bench({ chromium = "chromium", frames = 300, probe = "" } 
     const probes = {};
     for (const p of probe ? probe.split(";;") : []) probes[p] = +(await js(`(() => { const a = []; for (let i = 0; i < 11; i++) a.push(hfBench(${JSON.stringify(p)})); a.sort((x, y) => x - y); return a[5]; })()`)).toFixed(2);
     const r = { paint, frame };
-    ws.close();
     return { frame: { p50: +pct(r.frame, 0.5).toFixed(2), p95: +pct(r.frame, 0.95).toFixed(2) }, paint: { p50: +pct(r.paint, 0.5).toFixed(2), p95: +pct(r.paint, 0.95).toFixed(2) }, frames: r.frame.length, ...(probe ? { probes } : {}) };
   } finally {
-    browser.kill();
-    server.close();
-    await sleep(300);
-    rmSync(dir, { recursive: true, force: true });
+    await close();
   }
 }
 

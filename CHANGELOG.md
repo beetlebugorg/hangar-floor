@@ -25,6 +25,7 @@ Fixed:
 - The bubble of a seat took the queue of the plan before the work of the floor, so a stale plan showed done work. The floor now comes first.
 - A carried crate left the hands of its worker, and a worker turned on the way. The worker now walks to the crate, holds it at the center of the hands, and stops short of another worker.
 - Texts and the edges of the stations stood at half pixels. They are now on whole pixels and on one grid.
+- On a floor of about 600 to 1000 px, the glow of the office covered the left end of the flip board. The glow now stays under the board, and a test checks it at 600, 740, 1000, and 1400 px.
 
 ## v0.3.0
 

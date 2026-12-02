@@ -19,7 +19,7 @@
   "ci": "green"
  },
   "lamp_notes": {
-  "gate": "the gate runs ztcl 1223 and 1228",
+  "gate": "the gates run four ztcl PRs and four ztk PRs",
   "ci": ""
  },
   "gates": [
@@ -30,7 +30,7 @@
    "note": "1231, 1238, 1239, 1240 in one tree",
    "since": "2026-12-02T20:55:53Z",
    "checks": {
-    "done": 19,
+    "done": 25,
     "total": 41
    }
   },
@@ -45,7 +45,7 @@
    "id": "hangar-floor",
    "label": "hangar-floor",
    "lamp": "",
-   "note": "idle: 23 ok on PR 50"
+   "note": "idle: 23 ok on PR 51"
   }
  ],
   "work": {
@@ -55,9 +55,9 @@
    "n": 1239,
    "helpers": [
     {
-     "t": "The config of the update command",
+     "t": "The update command, part 4, and a partial repaint",
      "repo": "hangar-floor",
-     "n": 44
+     "n": 30
     },
     {
      "t": "DuckDB: the build and the sizes",
@@ -67,14 +67,14 @@
    ]
   },
   "M": {
-   "t": "The drag picture of the other widgets",
+   "t": "The section Why ztk?",
    "repo": "ztk",
-   "n": 736
+   "n": 765
   },
   "W": {
-   "t": "The SQLite package hash differs by platform",
+   "t": "A synchronous thread::send stops the script",
    "repo": "ztcl",
-   "n": 1247
+   "n": 1225
   }
  },
   "prs": [
@@ -166,6 +166,30 @@
   },
   {
    "repo": "ztcl",
+   "n": 1251,
+   "who": "W",
+   "stage": "bench",
+   "t": "The SQLite package hash and a fresh build check",
+   "since": "2026-12-02T21:30:00Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1250,
+   "who": "M",
+   "stage": "bench",
+   "t": "AGENTS.md: the suite total",
+   "since": "2026-12-02T21:30:00Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1249,
+   "who": "M",
+   "stage": "bench",
+   "t": "A shadow run with no inline commands",
+   "since": "2026-12-02T21:30:00Z"
+  },
+  {
+   "repo": "ztcl",
    "n": 1239,
    "who": "M",
    "stage": "gate",
@@ -191,49 +215,25 @@
    "since": "2026-12-02T21:12:51Z"
   },
   {
-   "repo": "flight-manual",
-   "n": 13,
-   "who": "L",
-   "stage": "shipped",
-   "t": "Checks at build time and a strict mode",
-   "since": "2026-12-02T21:11:56Z"
-  },
-  {
-   "repo": "flight-manual",
-   "n": 12,
-   "who": "L",
-   "stage": "shipped",
-   "t": "The ztcl docs site, built and compared",
-   "since": "2026-12-02T21:10:45Z"
-  },
-  {
    "repo": "hangar-floor",
-   "n": 50,
+   "n": 51,
    "who": "L",
    "stage": "shipped",
-   "t": "The changelog of v0.4.0 so far",
-   "since": "2026-12-02T21:17:18Z"
-  },
-  {
-   "repo": "hangar-floor",
-   "n": 49,
-   "who": "L",
-   "stage": "shipped",
-   "t": "A frame benchmark with a budget",
-   "since": "2026-12-02T21:16:26Z"
+   "t": "The update command keeps the seat of a crate",
+   "since": "2026-12-02T21:31:20Z"
   }
  ],
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "31 ZTCL, 37 ZTK, 30 HANGAR FLOOR, 7 FLIGHT MANUAL"
+   "value": "31 ZTCL, 37 ZTK, 31 HANGAR FLOOR, 7 FLIGHT MANUAL"
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "30 CLOSED, 11 OPEN"
+   "value": "30 CLOSED, 12 OPEN"
   }
  ],
-  "dock": 11,
+  "dock": 12,
   "issues": [
   {
    "repo": "ztcl",
@@ -267,6 +267,11 @@
   },
   {
    "repo": "ztcl",
+   "n": 1225,
+   "t": "A synchronous `thread::send` ends the script with no error and exit code 0 (ztcl), and hangs ztk"
+  },
+  {
+   "repo": "ztcl",
    "n": 1221,
    "t": "exec -ignorestderr drops the stderr text of the program, where tclsh passes it through"
   },
@@ -295,22 +300,22 @@
   "kind": "clear",
   "text": "Clear",
   "cloud": 0,
-  "temp_f": 54,
+  "temp_f": 52,
   "wind_mph": 5,
-  "wind_dir": 180,
-  "at": "2026-12-02T20:20:00+00:00",
+  "wind_dir": 190,
+  "at": "2026-12-02T21:10:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T21:19:37Z",
+  "updated": "2026-12-02T21:34:41Z",
   "counts": {
-  "merged": 105,
+  "merged": 106,
   "merged_by_repo": {
    "ztcl": 31,
    "ztk": 37,
-   "hangar-floor": 30,
+   "hangar-floor": 31,
    "flight-manual": 7
   },
-  "issues_open": 11,
+  "issues_open": 12,
   "issues_closed": 30
  },
   "burn": {
@@ -500,35 +505,36 @@
    },
    {
     "t": "2026-12-02T20:00:00Z",
-    "open": 6,
+    "open": 7,
     "closed": 28,
     "merged": 81
    },
    {
     "t": "2026-12-02T20:30:00Z",
-    "open": 9,
+    "open": 10,
     "closed": 28,
     "merged": 85
    },
    {
     "t": "2026-12-02T21:00:00Z",
-    "open": 10,
+    "open": 11,
     "closed": 30,
     "merged": 99
    },
    {
-    "t": "2026-12-02T21:19:37Z",
-    "open": 11,
+    "t": "2026-12-02T21:30:00Z",
+    "open": 12,
     "closed": 30,
     "merged": 105
+   },
+   {
+    "t": "2026-12-02T21:34:40Z",
+    "open": 12,
+    "closed": 30,
+    "merged": 106
    }
   ],
   "candidates": [
-   {
-    "repo": "ztcl",
-    "n": 1247,
-    "t": "The fetch of SQLite for -Dmod-sqlite fails with a hash mismatch"
-   },
    {
     "repo": "ztcl",
     "n": 1235,
@@ -538,6 +544,11 @@
     "repo": "ztcl",
     "n": 1232,
     "t": "QA of beta.8: a differential test of the core commands against tclsh, for wrong results with no error"
+   },
+   {
+    "repo": "ztcl",
+    "n": 1225,
+    "t": "A synchronous `thread::send` ends the script with no error and exit code 0 (ztcl), and hangs ztk"
    },
    {
     "repo": "ztk",

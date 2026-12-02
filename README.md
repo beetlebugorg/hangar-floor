@@ -61,7 +61,7 @@ ztcl --allow file,channels,exec --tclsh tools/pack.tcl        # the two files of
 ztcl --allow file,channels --tclsh tools/build-site.tcl _site  # the doc site
 ```
 
-The doc site is at <https://beetlebugorg.github.io/hangar-floor/>.
+The doc site is at <https://beetlebug.org/hangar-floor/>.
 
 ## License
 

@@ -119,7 +119,12 @@ The count of repositories changes only the data on GitHub, not the cost on AWS. 
 
 ## Private repositories and the token
 
-A private repository needs a token in the browser. In step A the reader makes a fine-grained personal access token for the one repository, with the right Contents (read-only, or read and write to answer), and pastes it into the panel **GitHub token** of the page. Step B, a sign-in with a GitHub App, will give the same kind of token to the same code; it needs a small server part and is a later step.
+A private repository needs a token in the browser. There are two ways, and the same data source code uses both:
+
+- Step A: a token that the reader makes and gives to the page.
+- Step B: a sign-in with a GitHub App, through one Lambda function (next section).
+
+In step A the reader makes a fine-grained personal access token for the one repository, with the right Contents (read-only, or read and write to answer), and pastes it into the panel **GitHub token** of the page.
 
 What the page does with the token:
 
@@ -143,3 +148,60 @@ What the page does with the token:
 | The token has more rights than the page needs | The panel asks for a fine-grained token for the one repository and the right Contents only. GitHub makes the token, so the page cannot check its rights before a write (to verify). |
 | A stolen token writes to the repository | Left for the time of the token. A read-only token cannot write. Revoke a token on GitHub at once when the device is lost. |
 | A write of the page drops a change of the coordinator | Each write gives the SHA of the file that the page read; GitHub refuses a write on a changed file, and the page reads the branch again and tries one more time. The writer of the coordinator keeps an answer of the owner. |
+
+## Step B: the sign-in with a GitHub App
+
+The sign-in needs a small server part for the exchange of the code: the client secret of the app must stay out of the browser. `lambda/auth.mjs` is that part, as one file for Node.js with no npm package. This repository deploys nothing. You make the app, the function, and the parameters.
+
+### The GitHub App
+
+| Setting | Value |
+|---|---|
+| Callback URL | `https://YOUR-DOMAIN/` (the page itself) |
+| Expire user authorization tokens | On: a token lasts 8 hours, and a refresh token 6 months (to verify) |
+| Request user authorization (OAuth) during installation | Off |
+| Webhook | Off |
+| Repository permissions | Metadata: read-only. Contents: read-only, or read and write to answer from the page. |
+
+Install the app on the repository of the data. The token of a user can read only the repositories where the app is installed and the user has access (to verify).
+
+Put the client id into `#home` of the page: `"signin": { "clientId": "Iv1.abc..." }`. The client id is not a secret.
+
+### The function
+
+| Setting | Value |
+|---|---|
+| Runtime | Node.js 20 or later (to verify) |
+| Handler | `auth.handler` |
+| Memory | 128 MB |
+| Reserved concurrency | 5 |
+| Function URL | On, in front of CloudFront only (origin access control for Lambda, to verify) |
+| Layer | The AWS Parameters and Secrets Lambda Extension (to verify) |
+| Environment | `CLIENT_ID`, `SITE_ORIGIN` (such as `https://floor.example.org`), `SECRET_PARAM`, `KEY_PARAM` |
+| Parameters | Two SecureString parameters of Parameter Store: the client secret, and 32 random bytes in base64 for the cookie key (`openssl rand -base64 32`). Only the role of the function may read them. |
+| Log group | A retention of 14 days |
+
+In CloudFront, add a behavior for `/auth/*` to the function URL: methods GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE (POST is the one that the function takes), the managed cache policy CachingDisabled, and an origin request policy that sends the cookies and the header `Origin` (to verify).
+
+### What the function does
+
+- `POST /auth/token` with the code and the PKCE verifier: it gets the tokens from GitHub, gives the page the access token and its end time, and puts the refresh token into a cookie.
+- `POST /auth/refresh`: a new access token from the cookie, for example after a reload.
+- `POST /auth/signout`: the cookie goes, and GitHub revokes the access token of the page (to verify).
+
+The page keeps the access token in memory only. The cookie is `Secure`, `HttpOnly`, `SameSite=Strict`, with the path `/auth/`, and its value is the refresh token encrypted with AES-256-GCM. The function takes only POST with the header `Origin` of the site, and a body of at most 4 KB. It logs only the method, the path, the status, and the time.
+
+### More threats of the sign-in
+
+| Threat | What stops it, or what is left |
+|---|---|
+| A forged sign-in, or a code of another site | A random `state`, checked at the return, and PKCE with S256. The return address is the page, and GitHub permits only the callback address of the app. |
+| The code stays in the address | The page removes the code and the state from the address before it posts them. A code works one time (to verify). |
+| A script reads the refresh token | It is in an HttpOnly cookie that no script can read, and only `/auth/` gets it. |
+| A copy of the cookie | It is encrypted with a key of Parameter Store. A copy works only on this site, until the sign-out or the end of the refresh token. |
+| Another site calls the function | `SameSite=Strict` and the check of the header `Origin`. |
+| The function logs a secret | It logs no code, token, cookie, secret, or body. A test checks the log lines. |
+| The client secret leaks | It is a SecureString of Parameter Store, and only the role of the function reads it. Rotate it in the settings of the app. |
+| A large bill from abuse | A reserved concurrency of 5, an alarm of AWS Budgets, and CloudFront in front of the function. The data reads go to GitHub, not to AWS. |
+
+The function runs about 30,000 times each month for 250 readers with 4 loads each day. The free tier of Lambda has 1 million calls each month (to verify), so its cost is about $0.

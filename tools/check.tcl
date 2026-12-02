@@ -42,8 +42,9 @@ foreach path [walk $root] {
     set ext [file extension $path]
     if {$ext in {.wasm .png .jpg .ico .zip .skill}} continue
     # The JavaScript of the status page (web/, its tests, and the built site) is
-    # page code, not a tool.
-    if {[hangar::skill::tool $rel] && ![string match skills/hangar-floor/assets/site/* $rel] && ![string match web/* $rel] && ![string match tests/web/* $rel]} {
+    # page code, not a tool. lambda/ is the sign-in function of the site, for
+    # Node.js on AWS Lambda: also not a tool of the skill.
+    if {[hangar::skill::tool $rel] && ![string match skills/hangar-floor/assets/site/* $rel] && ![string match web/* $rel] && ![string match tests/web/* $rel] && ![string match lambda/* $rel]} {
         lappend faults "$rel: a tool that is not a Tcl script"
     }
     set body [slurp $path]

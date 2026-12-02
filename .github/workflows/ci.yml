@@ -19,6 +19,7 @@ jobs:
           node tests/web/data.test.mjs
           node tests/web/github.test.mjs
           node tests/web/ghtoken.test.mjs
+          node tests/web/signin.test.mjs
           node tests/web/data-writer.test.mjs
           node tests/web/static-build.test.mjs
           node tests/web/music.test.mjs

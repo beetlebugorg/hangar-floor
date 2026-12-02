@@ -8,6 +8,7 @@
 import { mainTcl, stateOf, floorURL, fmtTime, skyTcl } from "./data.mjs";
 import { ghConfig, GitHubSource } from "./github.mjs";
 import { ghTokenStore, ghTokenPanel } from "./ghtoken.mjs";
+import { signinConfig, SignIn } from "./signin.mjs";
 import { HOME, HOME_TITLE, note, stage, say, dark, openURL, sound, soundRequest, startTcl, moodOf } from "./page.mjs";
 
 note.textContent = "Loading " + HOME_TITLE + ".";
@@ -118,7 +119,21 @@ if (db) {
   let storage = null;
   try { storage = window.localStorage; } catch (_) {}
   const tokens = ghTokenStore(storage, GH.repo);
-  ghToken = () => tokens.get();
+  // Step B: the sign-in with a GitHub App (web/signin.mjs, #home "signin").
+  // Its token is in memory only and comes before a token of step A.
+  const SI = signinConfig(HOME);
+  let signin = null;
+  if (SI) {
+    let session = null;
+    try { session = window.sessionStorage; } catch (_) {}
+    if (session) {
+      signin = new SignIn(SI, { fetch: (u, o) => fetch(u, o), crypto: window.crypto, session, origin: location.origin, go: u => location.assign(u), now: () => Date.now(), timer: (f, ms) => setTimeout(f, ms) });
+      const res = await signin.finish(location.href, u => history.replaceState(null, "", u));
+      if (res === "none") await signin.refresh();
+      else if (res && srcLine) srcLine.textContent = res;
+    }
+  }
+  ghToken = () => (signin && signin.token()) || tokens.get();
   let panel = { show() {} };
   const src = ghSrc = new GitHubSource(GH, {
     fetch: (u, o) => fetch(u, o),
@@ -134,6 +149,19 @@ if (db) {
     await src.poll();
     later();
   });
+  if (signin) {
+    const box = document.getElementById("ghbox"), part = box && box.querySelector("[data-signin]");
+    if (part) {
+      part.hidden = false;
+      part.querySelector("[data-repo2]").textContent = GH.repo;
+      const msg = part.querySelector("[data-signin-msg]");
+      const show = () => { msg.textContent = signin.signedIn() ? "You are signed in." : "You are not signed in."; };
+      part.querySelector("[data-signin-go]").addEventListener("click", () => signin.start());
+      part.querySelector("[data-signout]").addEventListener("click", () => signin.signout());
+      show();
+      signin.onChange = async () => { show(); src.etag = ""; ghWrite = await src.canWrite(); await src.poll(); later(); };
+    }
+  }
   ghWrite = await src.canWrite();
   await src.poll();
   setInterval(() => src.poll(), GH.poll * 1000);

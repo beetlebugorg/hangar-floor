@@ -51,11 +51,25 @@ The tools of the skill are Tcl scripts. They need a `tclsh` of Tcl 8.6 or later,
 
 The status page runs on [ztk](https://github.com/beetlebugorg/ztk), a Tk on WebAssembly.
 
+## The program
+
+The repo is a [ztcl project](https://beetlebug.org/ztcl/). `ztcl build` makes `build/hangar-floor`: one file with the Tcl runtime, the skill, and the status page inside.
+
+```sh
+hangar-floor install          # put the skill into ~/.claude/skills
+hangar-floor site DIR         # write the status page to a new folder
+hangar-floor serve            # serve the status page with its sample data
+```
+
+`hangar-floor gate` and `hangar-floor milestones` wait for a change in ztcl: a built program cannot yet give the environment of your user to the programs that it starts. Use `tclsh` for those two tools until then.
+
 ## Work on this repo
 
 The tools of the repo run with ztcl:
 
 ```sh
+ztcl run version                                               # run the program from the sources
+ztcl build                                                     # build/hangar-floor (needs ztcl 1.0.0-beta.7)
 ztcl --allow file,channels --tclsh tools/check.tcl             # the checks of the CI
 ztcl --allow file,channels,exec --tclsh tools/pack.tcl        # the two files of a release, in dist/
 ztcl --allow file,channels --tclsh tools/build-site.tcl _site  # the doc site

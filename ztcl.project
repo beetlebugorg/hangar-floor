@@ -1,0 +1,13 @@
+# The project file of Hangar Floor. ztcl reads it with no command run.
+# `ztcl run` starts the program, and `ztcl build` makes build/hangar-floor:
+# one file with the Tcl runtime, the tools, the skill, and the status page.
+format   1
+kind     tool
+name     hangar-floor
+version  0.2.0
+tcl      8.6
+main     main.tcl
+files    {skills}
+allow    {file channels exec clock env socket event}
+tests    tests
+requires {}

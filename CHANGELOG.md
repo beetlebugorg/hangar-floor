@@ -1,5 +1,9 @@
 # Changes
 
+## Next
+
+- The repo is a ztcl project. `ztcl build` makes the program `hangar-floor` with the Tcl runtime, the skill, and the status page inside: `install`, `site`, and `serve` work; `gate` and `milestones` wait for a change in ztcl.
+
 ## v0.1.0
 
 The first release.

@@ -45,7 +45,8 @@ proc serve {chan addr p} {
     if {![file isfile $file]} {
         return [reply $chan 404 "Not Found" text/plain "no such file\n"]
     }
-    set f [open $file rb]
+    set f [open $file]
+    fconfigure $f -translation binary
     set body [read $f]
     close $f
     set ext [string tolower [file extension $file]]

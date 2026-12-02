@@ -90,6 +90,16 @@ try {
   check("push refuses a kept document that is not public", r.code === 1 && /not public data/.test(r.out), r);
   rmSync(list);
 
+  // A remote that writes "remote:" lines to stderr: the push works, and
+  // the writer says so and empties its list.
+  writeFileSync(join(remote, "hooks", "post-receive"), "#!/bin/sh\necho 'remote: Resolving deltas: 100%' >&2\necho 'hello from the remote' >&2\nexit 0\n", { mode: 0o755 });
+  writeFileSync(join(docs, "floor.json"), JSON.stringify({ prs: [], dock: 6, updated: "2026-12-02T18:00:00Z" }) + "\n");
+  tool(work, "put", "state/floor", join(docs, "floor.json"));
+  r = tool(work, "push");
+  check("a push with output on stderr is a success", r.code === 0 && /pushed [0-9a-f]{12}/.test(r.out) && /hello from the remote/.test(r.out) && !/stay in the list/.test(r.out) && /nothing to push/.test(tool(work, "status").out), r);
+  check("the key updated is public", JSON.parse(git(remote, "show", "hangar-floor-data:state/floor.json")).updated === "2026-12-02T18:00:00Z", "");
+  rmSync(join(remote, "hooks", "post-receive"));
+
   // A folder of the branch.
   tool(work, "put", "state/floor", join(docs, "floor.json"));
   r = tool(work, "push", "--branch", "data2", "--folder", "floor/x");

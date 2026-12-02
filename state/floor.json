@@ -15,31 +15,36 @@
   "W": "work"
  },
   "lamps": {
-  "gate": "amber",
-  "ci": "amber"
+  "gate": "red",
+  "ci": "green"
  },
   "lamp_notes": {
-  "gate": "the gate runs ztcl 1217 and 1220",
-  "ci": "the CI of ztcl main runs on four merges"
+  "gate": "shell-table failed on ztcl 1217",
+  "ci": ""
  },
   "gates": [
   {
    "id": "ztcl",
    "label": "ztcl",
-   "lamp": "amber",
+   "lamp": "red",
    "note": "1217 and 1220 in one tree",
    "since": "2026-12-02T18:00:24Z",
    "checks": {
     "done": 18,
     "total": 41
-   }
+   },
+   "failed": "shell-table"
   },
   {
    "id": "ztk",
    "label": "ztk",
    "lamp": "amber",
-   "note": "734: checks and the site check",
-   "since": "2026-12-02T17:46:02Z"
+   "note": "734: the site check runs",
+   "since": "2026-12-02T17:46:02Z",
+   "checks": {
+    "done": 17,
+    "total": 18
+   }
   },
   {
    "id": "hangar-floor",
@@ -262,5 +267,5 @@
   "at": "2026-12-02T17:45:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T18:19:28Z"
+  "updated": "2026-12-02T18:20:19Z"
 }

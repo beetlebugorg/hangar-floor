@@ -28,6 +28,7 @@ The reason for all of this: several AI sessions that push to one repo break `mai
 | `assets/site/` | The static build of Hangar Floor: `index.html`, `river.tcl`, `ztk.js`, `webgpu.js`, `ztk.wasm`, `data.json`, `README.md`. |
 | `assets/sample-data.json` | Sample data for an invented project "lumen". |
 | `references/data-shapes.md` | Every document of the status page, with an example and the rules of each field. |
+| `references/github.md` | What the team does on GitHub, the access that `gh` needs, and how to limit it. Show it to the owner at the setup. |
 | `references/gate.md` | How to write and extend the gate. |
 | `references/milestones.md` | How to plan and shift milestones. |
 | `references/briefs.md` | Templates: a worker message, an agent brief, a review comment, a merge comment. |
@@ -47,6 +48,8 @@ Ask only what you need. Read the repo first (README, CI files, build files, `git
 3. **The gate.** The commands that must pass before a merge. Start from the CI files: each check that CI runs belongs in the gate.
 4. **The hours.** The work hours, the end of the QA pass, and the time zone (an IANA name, such as `Europe/Berlin`).
 5. **The releases.** How a release is named (`v0.N.0`, a date, or no release), and whether a release comes out each day.
+
+Before the plan, tell the owner plainly what this work model does on GitHub, with `references/github.md`: the coordinator makes and closes issues and milestones, **merges pull requests into the main branch**, and **makes tags that start releases**; the workers push branches and open pull requests; all of it happens under the login of `gh`. Run `gh auth status`, show the account and its scopes, and name the repos that the team will write to. Propose a narrow token or a machine account for only those repos, and the branch rules of that file. Continue only after the owner says yes to this, in their own words.
 
 Then show the plan as a list of the files and the changes, and **wait for the owner's yes** before any step that changes a repo or publishes something. A plan that the owner has not seen is not approved. The steps:
 
@@ -113,6 +116,7 @@ The data shapes are in `references/data-shapes.md`. The rules for the content:
 
 Each rule has a reason. Keep the reason in mind for a case that the rule does not name.
 
+- **Write only in the repos of the setup, with the access that the owner approved.** Do not change the settings, the secrets, the collaborators, or the rules of a repo, do not force push to the main branch, and do not move or delete a tag. These are steps for the owner (`references/github.md`).
 - **The full gate before each merge.** No merge on a partial check, and no merge because "only docs changed". A partial check passes the exact failures that the skipped checks catch.
 - **Security findings stay private** until the owner decides: a local file outside the repo and direct messages only. PR titles and bodies stay plain, such as "Check the length of a header". A public finding before a fix helps an attacker.
 - **Never do for a peer what its own permission check denied.** If a worker's tool call was denied, ask the owner. The denial is the owner's decision, and a way around it breaks that decision.

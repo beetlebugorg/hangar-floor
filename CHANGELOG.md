@@ -2,6 +2,7 @@
 
 ## Next
 
+- A page on what the team does on GitHub: each action, the access that `gh` needs, how to limit it, and what stays with the owner. The setup now shows it and waits for a yes.
 - The repo is a ztcl project. `ztcl build` makes the program `hangar-floor` with the Tcl runtime, the skill, and the status page inside: `install`, `site`, and `serve` work; `gate` and `milestones` wait for a change in ztcl.
 
 ## v0.1.0

@@ -6,6 +6,10 @@ One session is the coordinator. It plans the work, runs the tests before each me
 
 The skill also gives you a status page. The page shows the plan, the open questions for you, and a factory floor: each pull request is a crate that moves from a bench through the gate and the CI to the shipping bay.
 
+## It owns the repo
+
+Hangar Floor is made to own the daily work of a repo. Through the GitHub CLI `gh` and your login, the team makes issues and milestones, opens pull requests, **merges them into the main branch**, and **tags releases**. Read [What the team does on GitHub](skills/hangar-floor/references/github.md) before you start: it lists each action, the access that `gh` needs, how to limit it with a narrow token, and the branch rules that hold even after a mistake.
+
 ## What you get
 
 - **Roles:** one coordinator, one worker for each platform, and the owner. Only the coordinator merges.
@@ -39,7 +43,7 @@ Open <http://127.0.0.1:8000/>. The page reads `data.json` in the same folder; `R
 
 ## Requirements
 
-The tools of the skill are Tcl scripts. They need a `tclsh` of Tcl 8.6 or later, or [ztcl](https://github.com/beetlebugorg/ztcl) with a link of the name `tclsh`. The milestone tool also needs the GitHub CLI `gh`.
+The tools of the skill are Tcl scripts. They need a `tclsh` of Tcl 8.6 or later, or [ztcl](https://github.com/beetlebugorg/ztcl) with a link of the name `tclsh`. The team works through the GitHub CLI `gh`, so it needs `gh` with a login that can write to the repos of the project.
 
 ## Contents
 

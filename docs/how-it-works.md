@@ -35,6 +35,10 @@ The slow pace is on purpose. The coordinator can always read and test what comes
 
 The coordinator does not guess a decision that is yours. It writes a question with its options to the status page and continues with the work that does not depend on the answer.
 
+## On GitHub
+
+The coordinator acts on GitHub with `gh` and your login: issues, milestones, merges into the main branch, and tags. The workers push branches and open pull requests. [GitHub access](../skills/hangar-floor/references/github.md) has the full list, the access that `gh` needs, and the limits.
+
 ## Safety rules
 
 - Only the coordinator merges, and only after the gate.

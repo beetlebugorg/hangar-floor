@@ -25,10 +25,15 @@ Only the coordinator merges. A change reaches the main branch only after the gat
 | The release routine | A QA window, a version change, a green CI, and a tag |
 | The status page | The plan, the questions for you, and the floor: each pull request is a crate on its way to the shipping bay |
 
+## It owns the repo
+
+Hangar Floor is made to own the daily work of a repo. Through the GitHub CLI `gh` and your login, the team makes issues and milestones, opens pull requests, **merges them into the main branch**, and **tags releases**. Read [GitHub access](../skills/hangar-floor/references/github.md) first: it lists each action, the access that `gh` needs, and how to limit it to a narrow token and to protected branches.
+
 ## Start
 
-1. [Install the skill](install.md).
-2. Start Claude Code in your project.
-3. Say: "Set up Hangar Floor for this project."
+1. Read [GitHub access](../skills/hangar-floor/references/github.md).
+2. [Install the skill](install.md).
+3. Start Claude Code in your project.
+4. Say: "Set up Hangar Floor for this project."
 
 The skill then asks you a few questions about the project, the platforms, and the tests, and it sets up the rest.

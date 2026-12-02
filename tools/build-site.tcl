@@ -24,6 +24,7 @@ set pages [list \
     [file join $root docs index.md] index.html "" Home \
     [file join $root docs install.md] install.html Start Install \
     [file join $root docs how-it-works.md] how-it-works.html Start "How it works" \
+    [file join $ref github.md] github.html Start "GitHub access" \
     [file join $ref gate.md] gate.html "The process" "The gate" \
     [file join $ref milestones.md] milestones.html "The process" Milestones \
     [file join $ref release.md] release.html "The process" "The release" \

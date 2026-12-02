@@ -30,7 +30,7 @@
    "note": "1210, 1214, 1215, 1216 in one tree",
    "since": "2026-12-02T16:49:22Z",
    "checks": {
-    "done": 25,
+    "done": 27,
     "total": 41
    }
   },
@@ -38,23 +38,19 @@
    "id": "ztk",
    "label": "ztk",
    "lamp": "amber",
-   "note": "729: the site check runs",
-   "since": "2026-12-02T16:55:00Z",
-   "checks": {
-    "done": 17,
-    "total": 18
-   }
+   "note": "732 in the checks",
+   "since": "2026-12-02T17:32:24Z"
   },
   {
    "id": "hangar-floor",
    "label": "hangar-floor",
    "lamp": "",
-   "note": "idle: PRs 23 and 24 passed"
+   "note": "idle: PR 26 passed"
   }
  ],
   "work": {
-  "L": "Gate of four ztcl PRs; ztk checks of 729",
-  "M": "The cause of the picture fault on Linux (ztk 714)",
+  "L": "Gate of four ztcl PRs; ztk checks of 732",
+  "M": "The picture fault on Linux (ztk 714)",
   "W": "SQLite in the build (ztcl 1218)"
  },
   "prs": [
@@ -288,5 +284,6 @@
   "wind_dir": 170,
   "at": "2026-12-02T16:00:00+00:00",
   "place": "Washington, DC"
- }
+ },
+  "updated": "2026-12-02T17:34:33Z"
 }

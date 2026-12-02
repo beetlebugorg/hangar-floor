@@ -7,12 +7,15 @@
 // back to the store.
 import { mainTcl, stateOf, floorURL, fmtTime, skyTcl } from "./data.mjs";
 import { ghConfig, GitHubSource } from "./github.mjs";
+import { ghTokenStore, ghTokenPanel } from "./ghtoken.mjs";
 import { HOME, HOME_TITLE, note, stage, say, dark, openURL, sound, soundRequest, startTcl, moodOf } from "./page.mjs";
 
 note.textContent = "Loading " + HOME_TITLE + ".";
 const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
 let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
 const GH = ghConfig(HOME);
+// The GitHub source, and 1 when its token may write the answers.
+let ghSrc = null, ghWrite = false, ghToken = () => "";
 const srcLine = document.getElementById("src");
 
 // The mood of the music and of the ambience follows the floor.
@@ -25,7 +28,20 @@ function onLog(text) {
     let req; try { req = JSON.parse(line.slice(2)); } catch (_) { continue; }
     if (soundRequest(req)) continue;
     if (req.op === "open") { const url = floorURL(req); if (url) openURL(url, app); continue; }
-    if (!db) continue;
+    if (!db) {
+      // With a token that may write, an answer and a message are commits.
+      if (!ghSrc || !ghWrite) continue;
+      const at = new Date().toISOString();
+      const done = res => {
+        if (!res) return;
+        if (res === "denied") { ghWrite = false; later(); }
+        const line = document.getElementById("src");
+        if (line) line.textContent = res === "denied" ? "GitHub refused the write: the page is read-only now." : res;
+      };
+      if (req.op === "answer" && /^[A-Za-z0-9_-]{1,80}$/.test(req.id || "")) ghSrc.answer(req.id, String(req.text), at).then(done);
+      else if (req.op === "say") ghSrc.message(String(req.text), at).then(done);
+      continue;
+    }
     const at = new Date().toISOString();
     if (req.op === "answer" && /^[A-Za-z0-9_-]{1,80}$/.test(req.id || "")) db.doc("questions/" + req.id).update({ answer: String(req.text).slice(0, 2000), answeredAt: at }).catch(e => console.warn("answer not saved", e));
     else if (req.op === "say") db.collection("inbox").add({ text: String(req.text).slice(0, 4000), at, from: "owner", reply: "" }).catch(e => console.warn("message not saved", e));
@@ -38,7 +54,7 @@ async function apply() {
   if (!S.main || tcl == null) return;
   let data;
   try {
-    const out = mainTcl(S, { home: HOME, homeTitle: HOME_TITLE, store: !!db, roText: !db && GH ? "This page reads the GitHub branch " + GH.branch + " of " + GH.repo + " and is read-only. Answers and messages work in the Claude artifact." : "" });
+    const out = mainTcl(S, { home: HOME, homeTitle: HOME_TITLE, store: !!db || ghWrite, roText: !db && GH ? "This page reads the GitHub branch " + GH.branch + " of " + GH.repo + " and is read-only. " + (ghToken() ? "The token cannot write the repository: answer in chat." : "To answer here, keep a token with write access (the button GitHub token).") : "" });
     document.title = out.title;
     data = out.tcl;
   } catch (e) { console.warn("the data was not read", e); return; }
@@ -98,11 +114,27 @@ if (db) {
 } else if (GH) {
   // The documents of a GitHub branch, polled with the ETag of its tree. A
   // failed poll keeps the last good data and says why in #src.
-  const src = new GitHubSource(GH, {
+  // A private repository: the token of the reader (web/ghtoken.mjs).
+  let storage = null;
+  try { storage = window.localStorage; } catch (_) {}
+  const tokens = ghTokenStore(storage, GH.repo);
+  ghToken = () => tokens.get();
+  let panel = { show() {} };
+  const src = ghSrc = new GitHubSource(GH, {
     fetch: (u, o) => fetch(u, o),
+    token: ghToken,
     onData: d => { const x = stateOf(d); if (!x) return; Object.assign(S, x); clearTimeout(wait); later(); },
-    onState: t => { if (srcLine) srcLine.textContent = t; },
+    onState: t => { if (srcLine) srcLine.textContent = t; if (/needs a token|cannot read|did not accept/.test(t)) panel.show(true); },
   });
+  panel = ghTokenPanel(document, tokens, GH.repo, async kind => {
+    // Forget: a new start, so no data of the private repository stays in memory.
+    if (kind === "forget") { location.reload(); return; }
+    src.etag = "";
+    ghWrite = await src.canWrite();
+    await src.poll();
+    later();
+  });
+  ghWrite = await src.canWrite();
   await src.poll();
   setInterval(() => src.poll(), GH.poll * 1000);
 } else {

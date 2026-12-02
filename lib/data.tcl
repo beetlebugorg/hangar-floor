@@ -12,14 +12,16 @@
 #         list give the files of the new tree. plan orders the folders
 #         deepest first, so git mktree can make each tree after the trees
 #         in it. git commit-tree makes one commit with the old head as
-#         its parent, and git push sends it without force.
+#         its parent, and git push sends it without force. A question
+#         with an answer of the owner on the branch keeps that answer
+#         (keepsAnswer).
 #
 # A document path is that of the data source "GitHub branch"
 # (web/github.mjs): state/main, state/plan, state/floor, or
 # river|questions|inbox/NAME, with an optional ".json".
 
 namespace eval hangar::data {
-    namespace export docPath jsonish plan treeText message
+    namespace export docPath jsonish plan treeText message keepsAnswer
 }
 
 # The file of a document path, such as state/floor.json, or "" for a bad
@@ -94,4 +96,14 @@ proc hangar::data::message {paths} {
     set head "Update the floor data: [join [lrange $names 0 4] {, }]"
     if {[llength $names] > 5} { append head " and [expr {[llength $names] - 5}] more" }
     return $head
+}
+
+# 1 when the file of a question on the branch has an answer of the owner
+# and the new file of the writer has none: the push then keeps the file
+# of the branch, so a new write of a question never drops an answer that
+# the owner gave on the page.
+proc hangar::data::keepsAnswer {path branchText newText} {
+    if {![string match */questions/* /$path]} { return 0 }
+    set has {"answer"\s*:\s*"[^"]}
+    expr {[regexp -- $has $branchText] && ![regexp -- $has $newText]}
 }

@@ -24,7 +24,10 @@
 # The writer uses the git of the machine and holds no token: git pushes
 # with the login that it has. It changes no file of the work tree and not
 # the index. The author of the commit is user.name and user.email of the
-# git config. The logic is in lib/data.tcl.
+# git config. A question that has an answer of the owner on the branch
+# keeps the file of the branch when the new file has no answer. Read the
+# answers with: git fetch; git show origin/hangar-floor-data:questions/ID.json
+# The logic is in lib/data.tcl.
 
 set here [file dirname [info script]]
 set lib [file join $here lib]
@@ -129,8 +132,15 @@ switch -- $cmd {
                     dict set files $path [list $mode $sha]
                 }
             }
+            set kept {}
             dict for {p sha} $d {
-                dict set files [expr {$folder eq "" ? $p : "$folder/$p"}] [list 100644 $sha]
+                set fp [expr {$folder eq "" ? $p : "$folder/$p"}]
+                # An answer of the owner on the branch stays.
+                if {[dict exists $files $fp] && [hangar::data::keepsAnswer $fp [git cat-file blob [lindex [dict get $files $fp] 1]] [git cat-file blob $sha]]} {
+                    puts "kept the answer of the owner in $fp"
+                    continue
+                }
+                dict set files $fp [list 100644 $sha]
             }
             set made [dict create]
             foreach entry [hangar::data::plan $files] {

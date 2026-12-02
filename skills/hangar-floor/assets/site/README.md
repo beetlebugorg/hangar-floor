@@ -79,7 +79,17 @@ The writer runs in a clone of the repository. It uses git plumbing, so the work 
 
 To serve the page from S3 and CloudFront, see [Host the status page on AWS](../../../../docs/hosting-aws.md).
 
-A private repository needs a token. This page has no place for a token yet, so a private repository shows the note "a private repository needs a token". The page is read-only with this source.
+A private repository needs a token. With no token, the page says so and opens its panel **GitHub token** (a button at the foot of the page):
+
+1. Make a fine-grained personal access token on GitHub for the one repository. Give it the right Contents: read-only to read, or read and write to answer from the page (to verify).
+2. Paste it into the panel and click Save. The browser keeps it on this device only, and the page sends it only to `https://api.github.com`, in the header `Authorization`.
+3. Click Forget to remove it. The page then starts again, so no data of the repository stays in its memory.
+
+With a token that may write (GitHub gives `permissions.push` for the repository), the Questions tab has its answer buttons and its message box again. An answer changes the file `questions/ID.json` of its question (`answer` and `answeredAt`), and a message is a new file `inbox/ID.json`, each as one commit by the user of the token. A refused write turns the page read-only. With no such token the page is read-only, and its note says so.
+
+The coordinator reads the answers from the branch: `git fetch` and `git show origin/hangar-floor-data:questions/ID.json`. A new `put` of a question with no answer keeps the answer that is on the branch.
+
+The threat model of the token is in [Host the status page on AWS](../../../../docs/hosting-aws.md#private-repositories-and-the-token).
 
 ## The shape of data.json
 

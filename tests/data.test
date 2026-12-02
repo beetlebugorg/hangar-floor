@@ -32,3 +32,11 @@ test data-6 {the command line passes the words of data on} -setup {
 } -body {
     hangar::cli::parse {data put state/floor floor.json}
 } -result {do data argv {put state/floor floor.json}}
+
+test data-7 {a question with an answer on the branch keeps it; other files do not} -body {
+    set a {{"text":"Ship?","answer":"yes"}}
+    set q {{"text":"Ship?"}}
+    list [hangar::data::keepsAnswer questions/q1.json $a $q] [hangar::data::keepsAnswer floor/questions/q1.json $a $q] \
+        [hangar::data::keepsAnswer questions/q1.json $a {{"text":"Ship?","answer":"no"}}] [hangar::data::keepsAnswer questions/q1.json $q $q] \
+        [hangar::data::keepsAnswer state/main.json $a $q] [hangar::data::keepsAnswer questions/q1.json {{"answer":""}} $q]
+} -result {1 1 0 0 0 0}

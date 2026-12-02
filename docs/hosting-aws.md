@@ -9,7 +9,8 @@ Each price and each fact about AWS or GitHub on this page that was not checked a
 - A static page: `index.html` and the folder `a/`. No server runs.
 - The data comes from a branch of your repository, through `api.github.com` (see "Data from a GitHub branch" in [the status page](../skills/hangar-floor/assets/site/README.md)).
 - The coordinator writes the data with `hangar-floor data put` and `hangar-floor data push`.
-- The page is read-only with this data source. The owner answers in chat.
+- A public repository needs no token. A private repository needs a token of the reader, which the browser keeps (see the last section).
+- With a token that may write, the owner answers on the page, and each answer is a commit. Else the page is read-only, and the owner answers in chat.
 
 ## 1. Build the folder
 
@@ -115,3 +116,30 @@ An estimate for 250 readers and 1,000 repositories, each reader with 4 page load
 | **Total** | | | **about $1.80** |
 
 The count of repositories changes only the data on GitHub, not the cost on AWS. GitHub limits a reader with no token to about 60 requests of the API each hour (to verify). The page reads one tree each minute, and GitHub says that an answer 304 does not count against the limit (to verify).
+
+## Private repositories and the token
+
+A private repository needs a token in the browser. In step A the reader makes a fine-grained personal access token for the one repository, with the right Contents (read-only, or read and write to answer), and pastes it into the panel **GitHub token** of the page. Step B, a sign-in with a GitHub App, will give the same kind of token to the same code; it needs a small server part and is a later step.
+
+What the page does with the token:
+
+- It keeps the token in `localStorage` of the browser, on that device only, under a key for the one repository.
+- It sends the token only to `https://api.github.com`, only in the header `Authorization`. The address of each request starts with that host in the code (`GH_API` of `web/github.mjs`), and a test checks each request.
+- It never puts the token into a URL, a log line, an error text, or the data of the app.
+- The control Forget removes the token and starts the page again.
+
+### Threat model
+
+| Threat | What stops it, or what is left |
+|---|---|
+| A script of another site reads the token | No third-party script: the policy permits scripts of the site only (`script-src 'self'`), and the page has no inline script. |
+| An injected text of the data runs as code | The app shows each text of the data as text, and the policy permits no inline script, so an injected `<script>` does not run. |
+| A script of the page sends the token to another host | `connect-src` permits only the site and `https://api.github.com`. |
+| The page shows in a frame of another site (clickjacking of the panel) | `frame-ancestors 'none'` and `X-Frame-Options: DENY`. |
+| The token is in a URL, so it goes into a log of a proxy, of CloudFront, or of the history | The token is only in a header. The page reads no token from a URL. |
+| The token is in the console or in a report of an error | The code writes no header and no token into a log line or an error text. |
+| A person with the device reads `localStorage` | Left: the storage of a browser is not secret from the user of the device. Use a token with the least rights and a short expiry, and click Forget on a shared device. |
+| An extension of the browser reads the page | Left: an extension with access to the site can read the page and the storage. |
+| The token has more rights than the page needs | The panel asks for a fine-grained token for the one repository and the right Contents only. GitHub makes the token, so the page cannot check its rights before a write (to verify). |
+| A stolen token writes to the repository | Left for the time of the token. A read-only token cannot write. Revoke a token on GitHub at once when the device is lost. |
+| A write of the page drops a change of the coordinator | Each write gives the SHA of the file that the page read; GitHub refuses a write on a changed file, and the page reads the branch again and tries one more time. The writer of the coordinator keeps an answer of the owner. |

@@ -9,9 +9,14 @@
 # The crates (the key prs): each open PR of a repo is a crate. Its stage
 # is gate when a gate of tick.json lists it in prs, back when tick.json
 # lists it in back, and bench for the rest. Each PR merged since the start
-# of the day is a shipped crate. The seat of a crate is the seat whose
-# work names the PR or an issue that the PR closes, else the seat of its
-# author in authors (login to seat), else L. A draft says "draft".
+# of the day is a shipped crate; only the newest config.shipped (12 by
+# default) stay, since the floor shows the count from counts. A PR in the
+# list hide of tick.json is no crate. The seat of a crate is the seat
+# whose work names the PR or an issue that the PR closes, else its seat
+# in the map who of tick.json ("repo/n": seat), else its seat on the
+# floor before this update, else the seat of its author in authors
+# (login to seat), else L. Its seat on the old floor matters when all
+# sessions use one GitHub login. A draft says "draft".
 #
 # A gate (the key gates): its id, note, and start come from tick.json;
 # the checks done and the failed check come from its log, line by line:
@@ -29,8 +34,16 @@ namespace eval hangar::tick {
 # that the PR closes, a list); merged: rows of {repo n mergedAt title
 # author}; start: the start of the day (UTC stamp); tick: the typed
 # tick.json; est: the issues of lib/estimates.tcl (or {}).
-proc hangar::tick::crates {open merged start tick est} {
+proc hangar::tick::crates {open merged start tick est {old {}}} {
     set J hangar::json
+    set was [dict create]
+    foreach p [lindex [${J}::get $old prs] 1] {
+        set s [${J}::plain [${J}::get $p who]]
+        if {$s in {W M L}} { dict set was [${J}::plain [${J}::get $p repo]]/[${J}::plain [${J}::get $p n]] $s }
+    }
+    set hide [lmap p [lindex [${J}::get $tick hide] 1] { ${J}::plain $p }]
+    set keep [${J}::plain [${J}::get $tick config shipped]]
+    if {![string is integer -strict $keep] || $keep < 0} { set keep 12 }
     set inGate [dict create]
     foreach g [lindex [${J}::get $tick gates] 1] {
         foreach p [lindex [${J}::get $g prs] 1] { dict set inGate [${J}::plain $p] [${J}::plain [${J}::get $g id]] }
@@ -39,7 +52,7 @@ proc hangar::tick::crates {open merged start tick est} {
     set out {}
     foreach row $open {
         lassign $row repo n title draft created author closes
-        if {![string is integer -strict $n]} continue
+        if {![string is integer -strict $n] || "$repo/$n" in $hide} continue
         set key $repo/$n
         set stage bench
         set gate ""
@@ -53,24 +66,30 @@ proc hangar::tick::crates {open merged start tick est} {
         } elseif {$key in $back} {
             set stage back
         }
-        set who [Who $tick $repo $n $closes $author]
+        set who [Who $tick $repo $n $closes $author $was]
         set c [list repo [list s $repo] n [list n $n] who [list s $who] stage [list s $stage]]
         if {$gate ne ""} { lappend c gate [list s $gate] }
         lappend c t [list s $title] since [list s $since] note [list s [expr {$draft eq "true" ? "draft" : ""}]]
         lappend out [list o [concat $c [Est $est $repo $closes]]]
     }
+    set ship {}
     foreach row $merged {
         lassign $row repo n at title author
-        if {![string is integer -strict $n] || [string compare $at $start] < 0} continue
-        set c [list repo [list s $repo] n [list n $n] who [list s [Who $tick $repo $n {} $author]] stage [list s shipped] t [list s $title] since [list s $at] note [list s ""]]
+        if {![string is integer -strict $n] || [string compare $at $start] < 0 || "$repo/$n" in $hide} continue
+        lappend ship $row
+    }
+    foreach row [lrange [lsort -decreasing -index 2 $ship] 0 [expr {$keep - 1}]] {
+        lassign $row repo n at title author
+        set c [list repo [list s $repo] n [list n $n] who [list s [Who $tick $repo $n {} $author $was]] stage [list s shipped] t [list s $title] since [list s $at] note [list s ""]]
         lappend out [list o $c]
     }
     list a $out
 }
 
 # The seat of a PR: the work of a seat names it or an issue it closes,
+# else the map who of tick.json, else was (the seats of the old floor),
 # else the author, else L.
-proc hangar::tick::Who {tick repo n closes author} {
+proc hangar::tick::Who {tick repo n closes author {was {}}} {
     set J hangar::json
     foreach who {W M L} {
         set w [${J}::get $tick work $who]
@@ -78,6 +97,9 @@ proc hangar::tick::Who {tick repo n closes author} {
         set wn [${J}::plain [${J}::get $w n]]
         if {$wn eq $n || $wn in $closes} { return $who }
     }
+    set s [${J}::plain [${J}::get $tick who $repo/$n]]
+    if {$s in {W M L}} { return $s }
+    if {[dict exists $was $repo/$n]} { return [dict get $was $repo/$n] }
     set s [${J}::plain [${J}::get $tick config authors $author]]
     expr {$s in {W M L} ? $s : "L"}
 }

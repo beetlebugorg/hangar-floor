@@ -28,6 +28,16 @@ test tick-1 {the crates: the stage from the gates and back, the seat from the wo
     hangar::json::write [hangar::tick::crates $open $merged 2026-12-01T23:00:00Z $tick $est]
 } -result {[{"repo": "lumen", "n": 46, "who": "W", "stage": "bench", "t": "Long paths", "since": "2026-12-02T09:30:00Z", "note": "", "est_min": 40}, {"repo": "lumen", "n": 41, "who": "W", "stage": "gate", "gate": "lumen", "t": "Color", "since": "2026-12-02T10:00:00Z", "note": ""}, {"repo": "lumen", "n": 15, "who": "L", "stage": "back", "t": "Old", "since": "2026-12-01T08:00:00Z", "note": "draft"}, {"repo": "lumen", "n": 50, "who": "L", "stage": "bench", "t": "Ver", "since": "2026-12-02T08:00:00Z", "note": "", "est_min": 30, "actual_min": 50}, {"repo": "lumen", "n": 38, "who": "W", "stage": "shipped", "t": "Exit code", "since": "2026-12-02T07:00:00Z", "note": ""}]}
 
+test tick-1b {the crates: the map who, the seat of the old floor, hide, and the newest shipped crates} -body {
+    set t [hangar::json::parse {{"config": {"shipped": 2}, "who": {"lumen/7": "M"}, "hide": ["lumen/9"]}}]
+    set old [hangar::json::parse {{"prs": [{"repo": "lumen", "n": 8, "who": "W"}, {"repo": "lumen", "n": 7, "who": "W"}]}}]
+    set open {{lumen 7 A false 2026-12-02T09:00:00Z bot {}} {lumen 8 B false 2026-12-02T09:00:00Z bot {}} {lumen 9 C true 2026-12-02T09:00:00Z bot {}}}
+    set merged {{lumen 1 2026-12-02T07:00:00Z D bot} {lumen 3 2026-12-02T09:00:00Z E bot} {lumen 2 2026-12-02T08:00:00Z F bot} {lumen 9 2026-12-02T10:00:00Z G bot}}
+    lmap c [lindex [hangar::tick::crates $open $merged 2026-12-01T23:00:00Z $t {} $old] 1] {
+        set _ [hangar::json::plain [hangar::json::get $c n]]/[hangar::json::plain [hangar::json::get $c who]]/[hangar::json::plain [hangar::json::get $c stage]]
+    }
+} -result {7/M/bench 8/W/bench 3/L/shipped 2/L/shipped}
+
 test tick-2 {the gates: checks done and the failed check from the log, and the lamp} -body {
     set logs [dict create lumen "ok a\nok b\nFAIL link format\nok c\n"]
     list [hangar::json::write [hangar::tick::gates $tick $logs {^ok } {^FAIL (.*)$}]] \

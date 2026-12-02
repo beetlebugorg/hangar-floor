@@ -168,6 +168,9 @@ The file of the coordinator for `assets/tick.tcl`. The tool makes the rest of th
 | `work`, `status`, `release` | Copied to the floor. The work of a seat gets `est_min` and `start` from the `estimate:` line of its issue. |
 | `gates` | The gates in progress: `prs` (`repo/n`) are the crates in the gate; `start`, `checks` (the total), and `log` give the run. The lamp is red with a failed check, green with all checks done, and amber while it runs. |
 | `back` | The PRs that a gate sent back (`repo/n`). |
+| `who` | The seat of a crate (`"repo/n": "W"`), when the work names neither the PR nor an issue it closes. With no entry, a crate keeps its seat of the floor before the update, then the seat of its author in `config.authors`, then `L`. Use it when all sessions use one GitHub login. |
+| `hide` | PRs that get no crate (`repo/n`), for an old PR or a draft that waits. |
+| `config.shipped` | The number of shipped crates on the floor: the newest merges of the day (default 12). The count of the day comes from `counts`. |
 | `queue` | The queue of the plan (`state/main.queue`). |
 
 ## river/<id>

@@ -36,7 +36,7 @@ proc floor::color::ease {t} {
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
+    namespace export nowText age helpers clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -208,6 +208,55 @@ proc floor::model::mins {m} {
     set r [expr {$m % 60}]
     if {!$h} { return "$r min" }
     expr {$r ? "$h h $r min" : "$h h"}
+}
+
+# The text of the work of now of a seat: the key work of the floor
+# first (the coordinator writes it at each update), else the "now" item
+# of the queue of the plan (queue: a dict of session name to a list of
+# {state text}; name: the label of the seat; a session matches when its
+# name starts with the label). "" for none.
+proc floor::model::nowText {floor queue who name} {
+    set w [get [get $floor work] $who]
+    if {$w ne ""} { return $w }
+    if {$name eq "" || [catch {dict size $queue}]} { return "" }
+    dict for {sess items} $queue {
+        if {[string first [string tolower $name] [string tolower $sess]] != 0} continue
+        foreach item $items {
+            if {[lindex $item 0] eq "now"} { return [lindex $item 1] }
+        }
+    }
+    return ""
+}
+
+# The age of the data as words, for a bubble: "" when the data is at
+# most 20 minutes old (or has no time), else "25 min ago", "3 h ago", or
+# "2 days ago".
+proc floor::model::age {floor} {
+    set now [get $floor now 0]
+    set up [get $floor updated_s 0]
+    if {![string is integer -strict $up] || $up <= 0 || ![string is integer -strict $now]} { return "" }
+    set m [expr {($now - $up) / 60}]
+    if {$m <= 20} { return "" }
+    if {$m < 120} { return "$m min ago" }
+    if {$m < 2880} { return "[expr {$m / 60}] h ago" }
+    return "[expr {$m / 1440}] days ago"
+}
+
+# The helpers of a seat (build agents of its session): a list of dicts
+# of t, repo, and n, at most 3, with a text or a ref each.
+proc floor::model::helpers {floor who} {
+    set list [get [get $floor helpers] $who]
+    if {[catch {llength $list}]} { return {} }
+    set out {}
+    foreach h $list {
+        if {[catch {dict size $h}]} continue
+        set e [dict create t [get $h t] repo [get $h repo] n [get $h n]]
+        if {![string is integer -strict [dict get $e n]] || [dict get $e repo] eq ""} { dict set e repo ""; dict set e n "" }
+        if {[dict get $e t] eq "" && [dict get $e repo] eq ""} continue
+        lappend out $e
+        if {[llength $out] == 3} break
+    }
+    return $out
 }
 
 # The clock of the estimates and the forecast: now, or the time of the
@@ -2486,19 +2535,10 @@ proc fwho {who} {
 }
 # The text of the item in work of a session: the entry with state "now".
 proc fnow {who} {
-    # The item in work: from ::QUEUE on the full page, from the key work of
-    # ::FLOOR on the shared floor (and when the queue has none).
-    set work [plain [fget [fget $::FLOOR work] $who]]
-    if {$::SHARE} { return $work }
-    set name [fwho $who]
-    if {$name eq "" || [catch {dict size $::QUEUE}]} { return $work }
-    dict for {sess items} $::QUEUE {
-        if {[string first [string tolower $name] [string tolower $sess]] != 0} continue
-        foreach item $items {
-            if {[lindex $item 0] eq "now"} { return [plain [lindex $item 1]] }
-        }
-    }
-    return $work
+    # The item in work: the key work of ::FLOOR first, which the
+    # coordinator writes at each update; the queue of the plan only when
+    # the floor has none (the shared floor has no queue).
+    plain [floor::model::nowText $::FLOOR [expr {$::SHARE ? {} : $::QUEUE}] $who [fwho $who]]
 }
 proc fshort {s n} {
     if {[string length $s] <= $n} { return $s }
@@ -2907,12 +2947,19 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
         # would reach above minTop. The card of the worker has the full text.
         if {$top >= $minTop || $chars <= 14} break
         # Before a cut, the line of the name goes: the color of the frame
-        # and the worker below say who speaks.
-        if {$mh > 0 && $kind eq "work"} {
+        # and the worker below say who speaks. The age of old data stays.
+        if {$mh > 0 && $kind eq "work" && ![regexp {^[^·]* ago$} $meta]} {
             $c delete $mid
-            set meta ""
-            set mh 0
             $c delete $id
+            if {[regexp {^(\S.*? ago)  ·  } $meta -> age]} {
+                set meta $age
+                set mid [$c create text [expr {$x0 + $pad}] 0 -anchor nw -width [expr {$w - 2 * $pad}] -text $meta -font FS -fill [fmix $ink $paper 0.45] -tags $tags]
+                lassign [$c bbox $mid] ma mb mc md
+                set mh [expr {$md - $mb + 1}]
+            } else {
+                set meta ""
+                set mh 0
+            }
             continue
         }
         $c delete $id
@@ -2947,6 +2994,40 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
     if {$meta ne ""} {
         $c raise $mid
         $c move $mid 0 [expr {$top + $pad + $th}]
+    }
+}
+
+# The helpers of a seat (build agents of its session): a small worker
+# for each, beside the seat at x, with a tag of its "now:" text above it.
+# A helper has no walk and no pose; a hover opens its card.
+proc fhelpers {c who x fy u} {
+    global FI P
+    set list [floor::model::helpers $::FLOOR $who]
+    if {![llength $list]} return
+    lassign [fwcolors $who] c1 csh chi leg
+    set lh [font metrics FX -linespace]
+    set k 0
+    foreach h $list {
+        set hx [expr {$x + (18 + 9 * $k) * $u}]
+        set tags [list helper helper$who-$k]
+        $c create oval [expr {$hx - 5 * $u}] [expr {$fy - 1.2 * $u}] [expr {$hx + 5 * $u}] [expr {$fy + 1.2 * $u}] -width 0 -fill [fmix $P(ground) $P(shade) 0.7] -tags $tags
+        fr $c [expr {$hx - 3 * $u}] [expr {$fy - 9 * $u}] [expr {$hx - 0.5 * $u}] $fy $leg $tags
+        fr $c [expr {$hx + 0.5 * $u}] [expr {$fy - 9 * $u}] [expr {$hx + 3 * $u}] $fy $leg $tags
+        fr $c [expr {$hx - 4 * $u}] [expr {$fy - 20 * $u}] [expr {$hx + 4 * $u}] [expr {$fy - 9 * $u}] $c1 $tags
+        fr $c [expr {$hx - 4 * $u}] [expr {$fy - 15 * $u}] [expr {$hx + 4 * $u}] [expr {$fy - 13.8 * $u}] $FI(gold) $tags
+        fr $c [expr {$hx - 3 * $u}] [expr {$fy - 26 * $u}] [expr {$hx + 3 * $u}] [expr {$fy - 20 * $u}] $FI(face) $tags
+        fr $c [expr {$hx - 1.6 * $u}] [expr {$fy - 24 * $u}] [expr {$hx - 0.6 * $u}] [expr {$fy - 23 * $u}] $FI(sil) $tags
+        fr $c [expr {$hx - 3.6 * $u}] [expr {$fy - 28.5 * $u}] [expr {$hx + 3.6 * $u}] [expr {$fy - 25.5 * $u}] $FI(gold) $tags
+        # The tag: the ref, else the text, in few letters.
+        set text [expr {[dict get $h repo] ne "" ? "[dict get $h repo] [dict get $h n]" : [fshort [plain [dict get $h t]] 14]}]
+        set ty [expr {$fy - 30 * $u - $k * ($lh + 3)}]
+        set id [$c create text $hx $ty -anchor s -text $text -font FX -fill $FI(paperink) -tags $tags]
+        lassign [$c bbox $id] a b r d
+        set paper [fmix $FI(paper) $P(mach) 0.08]
+        fr $c [expr {$a - 3}] [expr {$b - 1}] [expr {$r + 3}] [expr {$d + 1}] $paper $tags
+        $c raise $id
+        fhoverbind $c helper$who-$k helper $who-$k
+        incr k
     }
 }
 
@@ -3319,6 +3400,7 @@ proc fpressat {c phase x0 w r f g list k main n} {
         }
         if {$main} {
             if {[fstatus L] eq "work"} { fworker $c L $lx $fy $u -1 }
+            fhelpers $c L $lx $fy $u
             set ::fdesk(L) [list [expr {$px + 30 * $m}] [expr {$fy - 7 * $m}]]
         }
     } else {
@@ -4783,6 +4865,10 @@ proc fbubbleof {who kind text {meta ""} {fade 1.0}} {
             append meta "  ·  [dict get $est short]"
         }
         if {$text ne ""} { set text "now: $text" }
+        # Old data says its age first, so that a reader sees that the
+        # text may not be current.
+        set age [floor::model::age $::FLOOR]
+        if {$age ne ""} { set meta "$age  ·  $meta" }
     }
     # A talk bubble may be wider than the station, inside the canvas.
 
@@ -4892,6 +4978,15 @@ proc fcardlines {kind key} {
                 if {[dict size $est]} { lappend L [list [dict get $est text] FS] }
             }
             lappend L [list "click to open" hint]
+        }
+        helper {
+            lassign [split $key -] who k
+            set h [lindex [floor::model::helpers $f $who] $k]
+            if {$h eq ""} { return {} }
+            lappend L [list "A helper of [fwho $who]" FBB]
+            if {[dict get $h t] ne ""} { lappend L [list "now: [plain [dict get $h t]]" FB] }
+            if {[dict get $h repo] ne ""} { lappend L [list "[dict get $h repo] [dict get $h n]" FS] }
+            lappend L [list "a build agent of the session; it reports to [fwho $who]" FS]
         }
         worker {
             lappend L [list "[fwho $key] session[expr {$key eq "L" ? ", the coordinator" : ""}]" FBB]
@@ -5417,6 +5512,8 @@ proc floorpaint {c} {
     set ::fqopen $q
     set ::fready 1
     # The large burn-down chart, when it is open, over all of the scene.
+    # The helpers stand in front of the next station.
+    $c raise helper
     fburnbig draw
     $c configure -scrollregion [list 0 0 $W $H]
     floorgo

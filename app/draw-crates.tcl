@@ -13,19 +13,10 @@ proc fwho {who} {
 }
 # The text of the item in work of a session: the entry with state "now".
 proc fnow {who} {
-    # The item in work: from ::QUEUE on the full page, from the key work of
-    # ::FLOOR on the shared floor (and when the queue has none).
-    set work [plain [fget [fget $::FLOOR work] $who]]
-    if {$::SHARE} { return $work }
-    set name [fwho $who]
-    if {$name eq "" || [catch {dict size $::QUEUE}]} { return $work }
-    dict for {sess items} $::QUEUE {
-        if {[string first [string tolower $name] [string tolower $sess]] != 0} continue
-        foreach item $items {
-            if {[lindex $item 0] eq "now"} { return [plain [lindex $item 1]] }
-        }
-    }
-    return $work
+    # The item in work: the key work of ::FLOOR first, which the
+    # coordinator writes at each update; the queue of the plan only when
+    # the floor has none (the shared floor has no queue).
+    plain [floor::model::nowText $::FLOOR [expr {$::SHARE ? {} : $::QUEUE}] $who [fwho $who]]
 }
 proc fshort {s n} {
     if {[string length $s] <= $n} { return $s }

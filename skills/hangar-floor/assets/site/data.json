@@ -350,7 +350,12 @@
       "W": "work"
     },
     "work": {
-      "L": "Gate of three PRs, then merge",
+      "L": {
+        "t": "Gate of three PRs, then merge",
+        "helpers": [
+          { "t": "An install script for PowerShell", "repo": "lumen", "n": 47 }
+        ]
+      },
       "M": "QA pass of the CLI on macOS",
       "W": {
         "t": "Long paths in the CLI on Windows, with a test for each kind of path",

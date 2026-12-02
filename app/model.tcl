@@ -7,7 +7,7 @@
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
+    namespace export nowText age helpers clock mins workEst prEst get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -179,6 +179,55 @@ proc floor::model::mins {m} {
     set r [expr {$m % 60}]
     if {!$h} { return "$r min" }
     expr {$r ? "$h h $r min" : "$h h"}
+}
+
+# The text of the work of now of a seat: the key work of the floor
+# first (the coordinator writes it at each update), else the "now" item
+# of the queue of the plan (queue: a dict of session name to a list of
+# {state text}; name: the label of the seat; a session matches when its
+# name starts with the label). "" for none.
+proc floor::model::nowText {floor queue who name} {
+    set w [get [get $floor work] $who]
+    if {$w ne ""} { return $w }
+    if {$name eq "" || [catch {dict size $queue}]} { return "" }
+    dict for {sess items} $queue {
+        if {[string first [string tolower $name] [string tolower $sess]] != 0} continue
+        foreach item $items {
+            if {[lindex $item 0] eq "now"} { return [lindex $item 1] }
+        }
+    }
+    return ""
+}
+
+# The age of the data as words, for a bubble: "" when the data is at
+# most 20 minutes old (or has no time), else "25 min ago", "3 h ago", or
+# "2 days ago".
+proc floor::model::age {floor} {
+    set now [get $floor now 0]
+    set up [get $floor updated_s 0]
+    if {![string is integer -strict $up] || $up <= 0 || ![string is integer -strict $now]} { return "" }
+    set m [expr {($now - $up) / 60}]
+    if {$m <= 20} { return "" }
+    if {$m < 120} { return "$m min ago" }
+    if {$m < 2880} { return "[expr {$m / 60}] h ago" }
+    return "[expr {$m / 1440}] days ago"
+}
+
+# The helpers of a seat (build agents of its session): a list of dicts
+# of t, repo, and n, at most 3, with a text or a ref each.
+proc floor::model::helpers {floor who} {
+    set list [get [get $floor helpers] $who]
+    if {[catch {llength $list}]} { return {} }
+    set out {}
+    foreach h $list {
+        if {[catch {dict size $h}]} continue
+        set e [dict create t [get $h t] repo [get $h repo] n [get $h n]]
+        if {![string is integer -strict [dict get $e n]] || [dict get $e repo] eq ""} { dict set e repo ""; dict set e n "" }
+        if {[dict get $e t] eq "" && [dict get $e repo] eq ""} continue
+        lappend out $e
+        if {[llength $out] == 3} break
+    }
+    return $out
 }
 
 # The clock of the estimates and the forecast: now, or the time of the

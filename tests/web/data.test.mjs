@@ -75,5 +75,9 @@ const bh = burnTcl({ start: "2026-12-02T08:00:00Z", work_end: "2026-12-02T20:00:
 const bx = burnTcl({ start: "2026-12-02T08:00:00Z", work_end: "2026-12-02T20:00:00Z", qa_end: "2026-12-02T22:00:00Z", open_min: -5, factor: 99, seats: 3 });
 check("burn keeps open_min, factor, and seats when they are good", bh.endsWith(" open_min 540 factor 1.4 seats 3]") && !bx.includes("open_min") && !bx.includes("factor"), [bh.slice(-60), bx.slice(-60)]);
 
+const hp = floorTcl({ work: { L: { t: "Gate", helpers: [{ t: "Build <b>x</b>", repo: "lumen", n: 47 }, { t: "Docs", n: -2 }, "bad", { t: "a" }, { t: "b" }] }, W: "text" } }, new Date(), "");
+check("helpers: at most 3 objects of text, repo, and a good number", hp.includes(' helpers [dict create W {} M {} L [list [dict create t "Build x" repo "lumen" n 47] [dict create t "Docs" repo "" n {}] [dict create t "a" repo "" n {}]]] '), hp.slice(hp.indexOf(" helpers "), hp.indexOf(" status ")));
+check("updated_s is the time of the floor data", floorTcl({ updated: "2026-12-02T10:00:00Z" }, new Date(), "").includes(" updated_s " + Date.parse("2026-12-02T10:00:00Z") / 1000 + " "), "");
+
 console.log(`tests/web/data.test.mjs: ${n} checks, ${fail} failed`);
 process.exit(fail ? 1 : 0);

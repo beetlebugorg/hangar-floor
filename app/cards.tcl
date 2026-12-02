@@ -100,6 +100,15 @@ proc fcardlines {kind key} {
             }
             lappend L [list "click to open" hint]
         }
+        helper {
+            lassign [split $key -] who k
+            set h [lindex [floor::model::helpers $f $who] $k]
+            if {$h eq ""} { return {} }
+            lappend L [list "A helper of [fwho $who]" FBB]
+            if {[dict get $h t] ne ""} { lappend L [list "now: [plain [dict get $h t]]" FB] }
+            if {[dict get $h repo] ne ""} { lappend L [list "[dict get $h repo] [dict get $h n]" FS] }
+            lappend L [list "a build agent of the session; it reports to [fwho $who]" FS]
+        }
         worker {
             lappend L [list "[fwho $key] session[expr {$key eq "L" ? ", the coordinator" : ""}]" FBB]
             switch -- [fstatus $key] {

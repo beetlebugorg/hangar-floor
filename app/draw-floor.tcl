@@ -294,6 +294,8 @@ proc floorpaint {c} {
     set ::fqopen $q
     set ::fready 1
     # The large burn-down chart, when it is open, over all of the scene.
+    # The helpers stand in front of the next station.
+    $c raise helper
     fburnbig draw
     $c configure -scrollregion [list 0 0 $W $H]
     floorgo

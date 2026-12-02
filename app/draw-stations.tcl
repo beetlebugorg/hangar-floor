@@ -234,11 +234,17 @@ proc fst_bench {c phase x0 w r f ids} {
             fr $c [expr {$mx0 + 2}] [expr {$my0 + 2}] [expr {$mx1 - 3}] [expr {$my1 - 3}] [fmix $P(shade) $P(mach2) 0.3]
         }
         ftagfrom $c $m0 station$who
-        # The token gauge of the seat, on the wall at the right of the screen.
-        # The gauge and its line stay inside the bench.
-        fgauge $c $f $who [expr {min($mx1 + 3 * $u, $x0 + $w - 78)}] $my1 $u
         if {$st eq "work"} { fworker $c $who $px $fy $u 1 }
-        fstack $c [fget $ids bench-$who] [expr {$tb0 + 3}] [expr {$tb1 - 3}] $top 2
+        # The token gauge of the seat, on the wall at the right of the
+        # screen. The gauge and its line of numbers stay inside the bench of
+        # the seat (floor::layout::gauge). The crates stand at the right of
+        # the numbers when the bench has room for one crate there; else the
+        # gauge is in front of them.
+        set gs [floor::layout::gauge $bx $bw $u]
+        set cx0 [expr {$tb0 + 3}]
+        if {[floor::model::tokens $f $who] ne "" && $tb1 - 3 - ([dict get $gs lx1] + 3) >= $FCW} { set cx0 [expr {max($cx0, [dict get $gs lx1] + 3)}] }
+        fstack $c [fget $ids bench-$who] $cx0 [expr {$tb1 - 3}] $top 2
+        fgauge $c $f $who [dict get $gs x] $my1 $u [dict get $gs lines]
         set ::fdesk($who) [list [expr {$tb1 - 8 * $u}] $top]
         set ::fbenchx($who) [list $tb0 $tb1 $top]
         incr k

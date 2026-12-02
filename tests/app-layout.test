@@ -60,4 +60,37 @@ test app-layout-5 {1 to 4 gates fit on a wide and on a narrow page, and each gat
     list [lsort -unique $out] $w [lindex [dict get [lindex [dict get [floor::layout::rows 420 800 3] rows] 1] edges gate] 1]
 } -result {0 {224.00 322.00 420.00 518.00} 302.4}
 
+test app-layout-6 {the numbers of each bench gauge stay inside the bench of the seat, from 600 px, with 1 to 4 gates} -body {
+    set faults {}
+    foreach size {{600 900} {760 600} {1000 700} {1400 900} {1920 1080}} {
+        foreach ng {1 2 3 4} {
+            set L [floor::layout::rows {*}$size $ng]
+            set u [dict get $L u]
+            foreach r [dict get $L rows] {
+                if {![dict exists $r edges bench]} continue
+                lassign [dict get $r edges bench] x0 w
+                set half [expr {$w / 2.0}]
+                foreach k {0 1} {
+                    set bx [expr {$x0 + $k * $half + 6}]
+                    set bw [expr {$half - 12}]
+                    set g [floor::layout::gauge $bx $bw $u]
+                    set lw [expr {[dict get $g lines] == 1 ? 96 : 40}]
+                    if {[dict get $g lx0] < $bx - 0.01 || [dict get $g lx1] > $bx + $bw + 0.01 || [dict get $g lx1] - [dict get $g lx0] < $lw - 0.01} { lappend faults "$size $ng $k" }
+                }
+            }
+        }
+    }
+    set faults
+} -result {}
+
+test app-layout-7 {at 1000 px the gauge line is one line up to 3 gates, and two lines with 4} -body {
+    set out {}
+    foreach ng {1 2 3 4} {
+        set L [floor::layout::rows 1000 700 $ng]
+        lassign [dict get [lindex [dict get $L rows] 0] edges bench] x0 w
+        lappend out [dict get [floor::layout::gauge [expr {$x0 + 6}] [expr {$w / 2.0 - 12}] [dict get $L u]] lines]
+    }
+    set out
+} -result {1 1 1 2}
+
 cleanupTests

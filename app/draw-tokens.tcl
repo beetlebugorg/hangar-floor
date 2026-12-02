@@ -13,9 +13,10 @@
 
 # The gauge of seat who of the floor f, with the left edge of its plate at
 # x0 and the bottom of the plate at y1. The line of numbers is below the
-# plate. Returns the right edge of the plate, or x0 when the seat has no
+# plate; with lines 2 the percent and the tokens are on two lines, for a
+# narrow space. Returns the right edge of the plate, or x0 when the seat has no
 # gauge.
-proc fgauge {c f who x0 y1 u} {
+proc fgauge {c f who x0 y1 u {lines 1}} {
     global FI P
     set t [floor::model::tokens $f $who]
     if {$t eq ""} { return $x0 }
@@ -46,10 +47,14 @@ proc fgauge {c f who x0 y1 u} {
     fr $c [expr {$cx - 2}] [expr {$cy - 2}] [expr {$cx + 2}] [expr {$cy + 1}] $FI(steelhi) $tags
     # The line under the plate: the percent, and the output of the day.
     set text "[expr {round($frac * 100)}]%"
-    if {[dict get $t out] ne ""} { append text " · [floor::model::short [dict get $t out]]" }
-    $c create text $cx [expr {$y1 + 2}] -anchor n -text $text -font FS -fill [expr {$lev eq "green" ? $FI(dim) : $ncol}] -tags $tags
+    if {[dict get $t out] ne ""} { append text [expr {$lines == 2 ? "\n" : " · "}][floor::model::short [dict get $t out]] }
+    # A dark plate behind the numbers keeps them clear of a crate under them.
+    set bh [expr {$lines == 2 ? 30 : 16}]
+    set bwh [expr {$lines == 2 ? 20 : 4.3 * [string length $text] + 4}]
+    fr $c [expr {$cx - $bwh}] [expr {$y1 + 1}] [expr {$cx + $bwh}] [expr {$y1 + 2 + $bh}] [fmix $P(mach2) $FI(sil) 0.5] $tags
+    $c create text $cx [expr {$y1 + 2}] -anchor n -justify center -text $text -font FS -fill [expr {$lev eq "green" ? $FI(dim) : $ncol}] -tags $tags
     # The box of the gauge and its line, so the plates of the gates keep clear of it.
-    set half [expr {max($w / 2.0, 4.5 * [string length $text] + 8)}]
-    set ::fgaugebox($who) [list [expr {$cx - $half}] [expr {$cx + $half}] $y0 [expr {$y1 + 18}]]
+    set half [expr {max($w / 2.0, $lines == 2 ? 20 : 48)}]
+    set ::fgaugebox($who) [list [expr {$cx - $half}] [expr {$cx + $half}] $y0 [expr {$y1 + 18 * $lines}]]
     return [expr {$x0 + $w}]
 }

@@ -94,6 +94,12 @@ switch [dict get $plan do] {
         set argv [dict get $plan argv]
         source [file join $assets milestones.tcl]
     }
+    data {
+        # git for local work needs no environment of the user; a push that
+        # finds no login says to use a tclsh.
+        set argv [dict get $plan argv]
+        source [file join $assets data.tcl]
+    }
     version { puts [dict get $plan text] }
     help { puts [hangar::cli::usage] }
     error {

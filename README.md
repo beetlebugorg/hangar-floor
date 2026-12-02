@@ -76,6 +76,7 @@ ztcl.project          the project file: the name, the start script, the files, t
 main.tcl              the start of the program; it has no logic
 lib/                  the logic, with no host access
   cli.tcl             the command line of the program
+  data.tcl            the document paths and the trees of the data writer
   dates.tcl           dates with no clock
   milestones.tcl      the options and the plan of the milestone tool
   tokens.tcl          the token numbers of a session from its transcript
@@ -90,7 +91,7 @@ app/                  the status page app
                       the files that draw with Tk and use the pure modules
 web/                  the page: the shells (page.html, share.html) and the JavaScript modules (sun, data, github, music, sound, page)
 tests/                the tests of lib/ and of the pure modules of app/ (app-*.test); they run with no capability
-tests/web/            the tests of the JavaScript modules, for node with no dependency (fake-audio.mjs is a fake Web Audio for them), and a run of assets/tokens.tcl with ztcl
+tests/web/            the tests of the JavaScript modules, for node with no dependency (fake-audio.mjs is a fake Web Audio for them), and runs of assets/tokens.tcl and assets/data.tcl (on local git repositories) with ztcl
 skills/hangar-floor/  the skill as Claude Code reads it: SKILL.md, references/, assets/
   assets/*.tcl        the tools: thin scripts that use lib/ and touch the host
   assets/site/        the status page, built from app/ and web/ by tools/build-app.tcl

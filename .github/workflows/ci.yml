@@ -18,6 +18,7 @@ jobs:
           node tests/web/sun.test.mjs
           node tests/web/data.test.mjs
           node tests/web/github.test.mjs
+          node tests/web/data-writer.test.mjs
           node tests/web/music.test.mjs
           node tests/web/sound.test.mjs
           node tests/web/tokens-tool.test.mjs

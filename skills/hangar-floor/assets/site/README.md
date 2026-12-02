@@ -42,15 +42,20 @@ tclsh make-data.tcl > data.json.new && mv data.json.new data.json
 Put this setting into the element `#home` of `index.html`:
 
 ```json
-{ "github": { "repo": "OWNER/NAME", "branch": "hangar-floor-data", "folder": "", "poll": 60 } }
+{ "github": { "repo": "OWNER/NAME", "branch": "hangar-floor-data", "folder": "", "poll": 60, "write": false } }
 ```
 
 - `repo`: the repository, as `OWNER/NAME`.
 - `branch`: the branch of the documents. The default is `hangar-floor-data`.
 - `folder`: the folder of the documents in the branch. The default is the top of the branch.
 - `poll`: the time between two reads, in seconds, from 15 to 3600. The default is 60.
+- `write`: `true` turns on the full layout below and the answers through GitHub. The default is `false`.
 
-The branch holds one JSON file for each document, in the shapes of the sections below:
+The branch holds public data only: the file `state/floor.json`, with the public keys of the floor. Questions, answers, the river, the plan, main, the inbox, the token numbers, and the talk between the sessions stay in the private store: the artifact store or `data.json`. With this source and no `"write": true`, the page reads only `state/floor.json`, shows the floor only (as the shared floor does), and writes nothing.
+
+The public keys of the floor are `prs`, `issues`, `dock`, `gates`, `lamps`, `lamp_notes`, `milestones`, `release`, `release_state`, `shift`, `status`, `work`, `weather`, and `board`. The list is in one place: `PUBLIC_FLOOR_KEYS` in `lib/data.tcl` of the project.
+
+With `"write": true`, the page reads one JSON file for each document, in the shapes of the sections below. Use it only for a branch that the owner keeps private on purpose; the data writer of the skill writes only the floor.
 
 | File | Document |
 |---|---|
@@ -67,11 +72,10 @@ The page talks only to `https://api.github.com`. Each read is one request for th
 
 A public repository needs no token. GitHub permits about 60 requests each hour from one address with no token (to verify), so the default poll is 60 seconds. GitHub says that an answer 304 to a conditional request does not count against that limit (to verify). When GitHub says that the limit is used up, the page waits until the time of the reset.
 
-The coordinator writes the branch with the data writer of the skill. Each `put` keeps one document, and each `push` sends the kept documents as one commit, on top of the branch of the remote:
+The coordinator writes the branch with the data writer of the skill. The writer accepts only `state/floor`. It refuses `state/main`, `state/plan`, `river/*`, `questions/*`, and `inbox/*`, and it removes the key `tokens` and each other key that is not public, and names them. A `push` also names each old document on the branch that is not public, so that you can remove it. Each `put` keeps one document, and each `push` sends the kept documents as one commit, on top of the branch of the remote:
 
 ```sh
 tclsh data.tcl put state/floor floor.json
-tclsh data.tcl put river/2026-12-02 river.json
 tclsh data.tcl push --branch hangar-floor-data
 ```
 
@@ -87,9 +91,7 @@ A private repository needs a token. With no token, the page says so and opens it
 2. Paste it into the panel and click Save. The browser keeps it on this device only, and the page sends it only to `https://api.github.com`, in the header `Authorization`.
 3. Click Forget to remove it. The page then starts again, so no data of the repository stays in its memory.
 
-With a token that may write (GitHub gives `permissions.push` for the repository), the Questions tab has its answer buttons and its message box again. An answer changes the file `questions/ID.json` of its question (`answer` and `answeredAt`), and a message is a new file `inbox/ID.json`, each as one commit by the user of the token. A refused write turns the page read-only. With no such token the page is read-only, and its note says so.
-
-The coordinator reads the answers from the branch: `git fetch` and `git show origin/hangar-floor-data:questions/ID.json`. A new `put` of a question with no answer keeps the answer that is on the branch.
+With `"write": true` and a token that may write (GitHub gives `permissions.push` for the repository), the Questions tab has its answer buttons and its message box again. An answer changes the file `questions/ID.json` of its question (`answer` and `answeredAt`), and a message is a new file of `inbox/`. Without `"write": true`, the page never writes to GitHub.
 
 With the setting `"signin": { "clientId": "..." }` in `#home`, the panel also has **Sign in with GitHub**: a sign-in with a GitHub App, through the function of `lambda/auth.mjs` under `/auth/` of the site. Its token stays in the memory of the page. The setup is in the page below.
 

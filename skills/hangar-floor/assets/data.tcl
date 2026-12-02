@@ -11,9 +11,13 @@
 #   ztcl --allow file,channels,exec --tclsh data.tcl ...   (the same with ztcl)
 #   hangar-floor data ...                                   (the same in the program)
 #
-# put     keeps FILE (one JSON document) for the document PATH: state/main,
-#         state/plan, state/floor, river/NAME, questions/NAME, or
-#         inbox/NAME. A second put of the same PATH replaces the first.
+# put     keeps FILE (one JSON object) for the document PATH. The branch
+#         holds public data only: PATH is state/floor, and the writer
+#         keeps only the public keys of the floor (lib/data.tcl,
+#         PUBLIC_FLOOR_KEYS), so the token numbers and the talk go. It
+#         refuses questions/*, inbox/*, river/*, state/main, and
+#         state/plan: those stay in the private store. A second put of
+#         the same PATH replaces the first.
 # push    makes one commit with each kept document on the branch, on top of
 #         the branch of the remote (or as the first commit of a new
 #         branch), and pushes it without force. The list is then empty.
@@ -24,10 +28,7 @@
 # The writer uses the git of the machine and holds no token: git pushes
 # with the login that it has. It changes no file of the work tree and not
 # the index. The author of the commit is user.name and user.email of the
-# git config. A question that has an answer of the owner on the branch
-# keeps the file of the branch when the new file has no answer. Read the
-# answers with: git fetch; git show origin/hangar-floor-data:questions/ID.json
-# The logic is in lib/data.tcl.
+# git config. The logic is in lib/data.tcl.
 
 set here [file dirname [info script]]
 set lib [file join $here lib]
@@ -76,15 +77,22 @@ switch -- $cmd {
     put {
         if {[llength $rest] != 2} { fail [usage] }
         lassign $rest path file
-        set doc [hangar::data::docPath $path]
-        if {$doc eq ""} { fail "\"$path\" is no document path: state/main, state/plan, state/floor, river/NAME, questions/NAME, or inbox/NAME" }
+        set doc [hangar::data::publicPath $path]
+        if {$doc eq ""} {
+            if {[hangar::data::docPath $path] ne ""} { fail "\"$path\" is not public data. The branch holds only state/floor; questions, answers, the river, the plan, main, and the inbox stay in the private store." }
+            fail "\"$path\" is no document path; the branch holds only state/floor"
+        }
         if {[catch {open $file r} f]} { fail "cannot read $file" }
         fconfigure $f -encoding utf-8
         set text [read $f]
         close $f
         if {![hangar::data::jsonish $text]} { fail "$file is not one JSON object or list" }
         if {[string length $text] > 1048576} { fail "$file is larger than 1 MB; the page reads no such file" }
-        if {[catch {git hash-object -w -- [file normalize $file]} sha]} { fail "git hash-object: $sha" }
+        # Only the public keys of the floor go to the branch.
+        if {[catch {hangar::data::publicFloor $text} pub]} { fail "$file: $pub" }
+        lassign $pub text gone
+        if {[llength $gone]} { puts "removed the keys that are not public: [join $gone {, }]" }
+        if {[catch {exec git hash-object -w --stdin << $text} sha]} { fail "git hash-object: $sha" }
         set d [kept]
         dict set d $doc $sha
         keep $d
@@ -113,6 +121,10 @@ switch -- $cmd {
         if {![regexp {^[A-Za-z0-9._/-]{1,100}$} $branch] || [string match *..* $branch]} { fail "a bad branch name: $branch" }
         if {$folder ne "" && (![regexp {^[A-Za-z0-9._/-]{1,200}$} $folder] || ".." in [split $folder /])} { fail "a bad folder: $folder" }
         set d [kept]
+        # A list of an older writer can name a document that is not public.
+        dict for {p sha} $d {
+            if {[hangar::data::publicPath $p] eq ""} { fail "the list has $p, which is not public data; remove [file join $gitdir hangar-floor-data.list] and put state/floor again" }
+        }
         if {![dict size $d]} { puts "nothing to push"; exit 0 }
         if {[catch {git config user.name} name] || [catch {git config user.email} email]} {
             fail "git has no user.name and user.email. Set them for this repository: git config user.name NAME; git config user.email ADDRESS"
@@ -127,20 +139,17 @@ switch -- $cmd {
             if {[string trim $heads] ne ""} {
                 if {[catch {git fetch -q $remote +refs/heads/$branch:$ref} out]} { fail "git fetch $remote $branch: $out" }
                 set parent [git rev-parse $ref]
+                set private {}
                 foreach line [split [git ls-tree -r --full-tree $parent] \n] {
                     if {![regexp {^(\d+) blob ([0-9a-f]+)\t(.+)$} $line - mode sha path]} continue
                     dict set files $path [list $mode $sha]
+                    set inFolder [expr {$folder eq "" ? $path : [string range $path [string length $folder/] end]}]
+                    if {($folder eq "" || [string match $folder/* $path]) && [hangar::data::docPath $inFolder] ne "" && [hangar::data::publicPath $inFolder] eq ""} { lappend private $path }
                 }
+                if {$try == 1 && [llength $private]} { puts "note: the branch still has documents that are not public: [join $private {, }]. The page does not read them; remove them from the branch." }
             }
-            set kept {}
             dict for {p sha} $d {
-                set fp [expr {$folder eq "" ? $p : "$folder/$p"}]
-                # An answer of the owner on the branch stays.
-                if {[dict exists $files $fp] && [hangar::data::keepsAnswer $fp [git cat-file blob [lindex [dict get $files $fp] 1]] [git cat-file blob $sha]]} {
-                    puts "kept the answer of the owner in $fp"
-                    continue
-                }
-                dict set files $fp [list 100644 $sha]
+                dict set files [expr {$folder eq "" ? $p : "$folder/$p"}] [list 100644 $sha]
             }
             set made [dict create]
             foreach entry [hangar::data::plan $files] {

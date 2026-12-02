@@ -12,16 +12,25 @@
 #         list give the files of the new tree. plan orders the folders
 #         deepest first, so git mktree can make each tree after the trees
 #         in it. git commit-tree makes one commit with the old head as
-#         its parent, and git push sends it without force. A question
-#         with an answer of the owner on the branch keeps that answer
-#         (keepsAnswer).
+#         its parent, and git push sends it without force.
+#
+# The branch holds public data only (the decision of the owner of
+# 2026-12-02): put takes only the documents of PUBLIC_DOCS, and of the
+# floor only the keys of PUBLIC_FLOOR_KEYS (publicFloor); push refuses
+# each other document.
 #
 # A document path is that of the data source "GitHub branch"
 # (web/github.mjs): state/main, state/plan, state/floor, or
 # river|questions|inbox/NAME, with an optional ".json".
 
 namespace eval hangar::data {
-    namespace export docPath jsonish plan treeText message keepsAnswer
+    namespace export docPath jsonish plan treeText message publicPath topKeys publicFloor
+    # The public data: the one place of the list. The branch on GitHub holds
+    # only these documents, and of the floor only these keys. Questions,
+    # answers, the river, the plan, main, the inbox, the token numbers, and
+    # the talk between the sessions stay in the private store.
+    variable PUBLIC_DOCS {state/floor.json}
+    variable PUBLIC_FLOOR_KEYS {prs issues dock gates lamps lamp_notes milestones release release_state shift status work weather board}
 }
 
 # The file of a document path, such as state/floor.json, or "" for a bad
@@ -98,12 +107,74 @@ proc hangar::data::message {paths} {
     return $head
 }
 
-# 1 when the file of a question on the branch has an answer of the owner
-# and the new file of the writer has none: the push then keeps the file
-# of the branch, so a new write of a question never drops an answer that
-# the owner gave on the page.
-proc hangar::data::keepsAnswer {path branchText newText} {
-    if {![string match */questions/* /$path]} { return 0 }
-    set has {"answer"\s*:\s*"[^"]}
-    expr {[regexp -- $has $branchText] && ![regexp -- $has $newText]}
+# The file of a public document path, or "" for a path that is not a
+# document or not public.
+proc hangar::data::publicPath {path} {
+    variable PUBLIC_DOCS
+    set doc [docPath $path]
+    expr {$doc in $PUBLIC_DOCS ? $doc : ""}
+}
+
+# The keys of the top object of a JSON text, each with the text of its
+# value as it is: a list of key value. An error for a text that is not
+# one object. The scan follows strings (with their escapes) and the depth
+# of [] and {}; it checks no value inside.
+proc hangar::data::topKeys {text} {
+    set t [string trim $text]
+    set n [string length $t]
+    if {$n < 2 || [string index $t 0] ne "\{" || [string index $t end] ne "\}"} { error "not one JSON object" }
+    set out {}
+    set i 1
+    while 1 {
+        while {$i < $n && [string is space [string index $t $i]]} { incr i }
+        if {[string index $t $i] eq "\}" && $i == $n - 1 && ![llength $out]} break
+        if {[string index $t $i] ne "\""} { error "a key is not a string at $i" }
+        set j [expr {$i + 1}]
+        while {$j < $n && [string index $t $j] ne "\""} {
+            if {[string index $t $j] eq "\\"} { incr j }
+            incr j
+        }
+        if {$j >= $n} { error "a key has no end" }
+        set key [string range $t [expr {$i + 1}] [expr {$j - 1}]]
+        set i [expr {$j + 1}]
+        while {$i < $n && [string is space [string index $t $i]]} { incr i }
+        if {[string index $t $i] ne ":"} { error "no colon after the key $key" }
+        incr i
+        set start $i
+        set depth 0
+        set instr 0
+        for {} {$i < $n} {incr i} {
+            set c [string index $t $i]
+            if {$instr} {
+                if {$c eq "\\"} { incr i } elseif {$c eq "\""} { set instr 0 }
+                continue
+            }
+            if {$c eq "\""} { set instr 1 } elseif {$c in {\{ \[}} { incr depth } elseif {$c in {\} \]}} {
+                if {$depth == 0} break
+                incr depth -1
+            } elseif {$c eq "," && $depth == 0} break
+        }
+        if {$i >= $n || $instr || $depth != 0} { error "the value of $key has no end" }
+        set value [string trim [string range $t $start [expr {$i - 1}]]]
+        if {$value eq ""} { error "the key $key has no value" }
+        lappend out $key $value
+        if {[string index $t $i] eq "\}"} {
+            if {$i != $n - 1} { error "text after the end of the object" }
+            break
+        }
+        incr i
+    }
+    return $out
+}
+
+# The floor with only its public keys: a list of the new JSON text and the
+# keys that went. A key with an escape is never public.
+proc hangar::data::publicFloor {text} {
+    variable PUBLIC_FLOOR_KEYS
+    set keep {}
+    set gone {}
+    foreach {k v} [topKeys $text] {
+        if {$k in $PUBLIC_FLOOR_KEYS} { lappend keep "  \"$k\": $v" } else { lappend gone $k }
+    }
+    list "\{\n[join $keep ",\n"]\n\}\n" $gone
 }

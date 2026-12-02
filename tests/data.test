@@ -33,10 +33,26 @@ test data-6 {the command line passes the words of data on} -setup {
     hangar::cli::parse {data put state/floor floor.json}
 } -result {do data argv {put state/floor floor.json}}
 
-test data-7 {a question with an answer on the branch keeps it; other files do not} -body {
-    set a {{"text":"Ship?","answer":"yes"}}
-    set q {{"text":"Ship?"}}
-    list [hangar::data::keepsAnswer questions/q1.json $a $q] [hangar::data::keepsAnswer floor/questions/q1.json $a $q] \
-        [hangar::data::keepsAnswer questions/q1.json $a {{"text":"Ship?","answer":"no"}}] [hangar::data::keepsAnswer questions/q1.json $q $q] \
-        [hangar::data::keepsAnswer state/main.json $a $q] [hangar::data::keepsAnswer questions/q1.json {{"answer":""}} $q]
-} -result {1 1 0 0 0 0}
+test data-7 {only state/floor is public: each other document path is refused} -body {
+    lmap p {state/floor state/floor.json state/main state/plan river/2026-12-02 questions/q1 inbox/m1 state/other} { hangar::data::publicPath $p }
+} -result {state/floor.json state/floor.json {} {} {} {} {} {}}
+
+test data-8 {the public keys of the floor are one list, and the token numbers and the talk are not in it} -body {
+    list [lsort $hangar::data::PUBLIC_FLOOR_KEYS] [expr {"tokens" in $hangar::data::PUBLIC_FLOOR_KEYS}] [expr {"talk" in $hangar::data::PUBLIC_FLOOR_KEYS}] $hangar::data::PUBLIC_DOCS
+} -result {{board dock gates issues lamp_notes lamps milestones prs release release_state shift status weather work} 0 0 state/floor.json}
+
+test data-9 {the keys of the top object, with each value as text} -body {
+    set q "\""
+    set t "\{ ${q}a$q: 1, ${q}b$q: \{${q}x$q: \[1, $q\}$q\]\}, ${q}c$q: ${q}q\\$q\}$q \}"
+    hangar::data::topKeys $t
+} -result [list a 1 b "\{\"x\": \[1, \"\}\"\]\}" c "\"q\\\"\}\""]
+
+test data-10 {a text that is not one object is an error} -body {
+    lmap t [list {[]} "\{\"a\": \[1\}" "\{\"a\" 1\}" "\{\"a\": 1\} x" "\{a: 1\}" "\{\"a\": \}"] { catch {hangar::data::topKeys $t} }
+} -result {1 1 1 1 1 1}
+
+test data-11 {each key of the floor that is not public goes: the token numbers, the talk, and any other} -body {
+    set q "\""
+    set t "\{${q}prs$q: \[\], ${q}tokens$q: \{${q}L$q: \{${q}context$q: 0.4\}\}, ${q}talk$q: \[\], ${q}secret$q: ${q}x$q, ${q}dock$q: 3, ${q}a\\${q}b$q: 1\}"
+    hangar::data::publicFloor $t
+} -result [list "\{\n  \"prs\": \[\],\n  \"dock\": 3\n\}\n" [list tokens talk secret "a\\\"b"]]

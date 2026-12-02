@@ -9,8 +9,9 @@ Each price and each fact about AWS or GitHub on this page that was not checked a
 - A static page: `index.html` and the folder `a/`. No server runs.
 - The data comes from a branch of your repository, through `api.github.com` (see "Data from a GitHub branch" in [the status page](../skills/hangar-floor/assets/site/README.md)).
 - The coordinator writes the data with `hangar-floor data put` and `hangar-floor data push`.
+- The branch holds public data only: the floor (`state/floor.json`) with its public keys. Questions, answers, the river, and the token numbers stay in the private store. The writer refuses each other document and removes each key that is not public.
 - A public repository needs no token. A private repository needs a token of the reader, which the browser keeps (see the last section).
-- With a token that may write, the owner answers on the page, and each answer is a commit. Else the page is read-only, and the owner answers in chat.
+- The page with this source shows the floor only, and the owner answers in chat. The setting `"write": true` turns on answers on the page, as a commit for each answer, with a token that may write. Use it only for a branch with no public reader.
 
 ## 1. Build the folder
 

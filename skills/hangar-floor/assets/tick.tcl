@@ -9,7 +9,7 @@
 #   hangar-floor tick ...                     (the same in the program)
 #
 # --file  the file of the coordinator (default: tick.json in the current
-#         folder). The format is in references/data-shapes.md, "tick.json".
+#         folder). The format is in references/data-shapes.md, "The tick settings".
 # --check prints the faults of the data and writes nothing: a seat with no
 #         work, a gate with PRs and no start, a crate of a merged PR that
 #         is not shipped, and a plan older than the floor. The exit code

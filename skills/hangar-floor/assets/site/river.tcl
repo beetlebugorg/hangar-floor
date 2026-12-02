@@ -1,7 +1,12 @@
-# Hangar Floor, version 3: a ztk app that fills the page. The page gives the
+# The status page, version 3: a ztk app that fills the page. The page gives the
 # data as a Tcl script that sets the variables below and then calls
 # `refresh`. It sends that script again each time the data changes.
 #   ::DARK       1 for the dark theme (set one time, before this script)
+#   ::TITLE      the heading text ("" gives "Hangar Floor")
+#   ::REPOS      the short names of the repos, in order (crate colors, links)
+#   ::TZLABEL    the short name of the time zone of the times, such as "ET"
+#   ::SEATS      a dict: a seat of the floor (L M W) -> its label
+#   ::READONLY   1 when the page cannot save answers and messages
 #   ::UPDATED    the text of the time stamp
 #   ::NOW        a dict: test (a list of texts)
 #   ::QUEUE      a dict: the name of a session -> a list of {state text}
@@ -10,21 +15,25 @@
 #   ::RIVER      a list of dicts: time, day, hour, kind, refs, head, body
 #   ::QUESTIONS  a list of dicts: id, from, time, text, options, answer
 #   ::INBOX      a list of dicts: time, from, text, reply
+#   ::SHARE      1 for the read-only floor to share (set before this
+#                script): only the floor shows, the owner's side is gone,
+#                and the app sends no answer and no message. Default 0.
 #   ::FLOOR      a dict: prs (a list of dicts: repo n who stage t since_s
 #                note), issues (repo n t), dock, lamps (gate ci), lamp_notes
 #                (gate ci), milestones (repo -> number), release, shift
 #                (work_end qa_end work_end_s qa_end_s work_end_et qa_end_et),
-#                talk (from to text at_et kind), now, now_et
-# HANGAR-FLOOR-GENERIC: the settings of the project. The page checks each one.
-#   ::REPOS      the short names of the repos, in order (crate colors, links)
-#   ::TITLE      the heading text ("" gives "Hangar Floor")
-#   ::TZLABEL    the short name of the time zone of the times, such as "CET"
-#   ::SEATS      a dict: a seat of the floor (L M W) -> its label
-#   ::READONLY   1 when the page cannot save answers and messages
+#                talk (from to text at_et kind), work (W M L: the item in
+#                work), status, sky (the sun at the place of the page, and
+#                place: its name), weather, release_state, snapshot (the time
+#                of a snapshot, or ""), now, now_et
 # The app talks to the page with lines that start with "@@": the page reads
 # the JSON after the mark (an answer to a question, or a message).
 package require Tk
-wm title . "Hangar Floor"
+# The settings of the project. An older page sets none of these.
+foreach v {REPOS TITLE TZLABEL SEATS} { if {![info exists ::$v]} { set ::$v {} } }
+if {![info exists ::READONLY] || ![string is boolean -strict $::READONLY]} { set ::READONLY 0 }
+proc ftitle {} { expr {$::TITLE eq "" ? "Hangar Floor" : $::TITLE} }
+wm title . [ftitle]
 
 if {$::DARK} {
     array set C {bg #14130f card #211f1a ink #f4f0e6 soft #c4bdaa rule #454034 sel #2b2820
@@ -64,9 +73,9 @@ ttk::style configure Treeview -background $C(card) -fieldbackground $C(card) -fo
 ttk::style configure Treeview.Heading -font FS
 
 foreach v {UPDATED NOW QUEUE THEMES PLAN RIVER QUESTIONS INBOX FLOOR} { if {![info exists ::$v]} { set ::$v {} } }
-# HANGAR-FLOOR-GENERIC: an older page sets none of these.
-foreach v {REPOS TITLE TZLABEL SEATS} { if {![info exists ::$v]} { set ::$v {} } }
-if {![info exists ::READONLY]} { set ::READONLY 0 }
+if {![info exists ::SHARE] || ![string is boolean -strict $::SHARE]} { set ::SHARE 0 }
+# True when the floor is on the screen: always on the shared floor.
+proc floorshown {} { expr {$::SHARE || [.nb select] eq ".nb.floor"} }
 set ::filter all
 set ::query ""
 set ::sel 0
@@ -87,6 +96,7 @@ proc tojs {op args} {
 }
 proc clear {w} { foreach ch [winfo children $w] { destroy $ch } }
 proc openq {} {
+    if {$::SHARE} { return 0 }
     set n 0
     foreach q $::QUESTIONS { if {[dict get $q answer] eq ""} { incr n } }
     return $n
@@ -94,12 +104,12 @@ proc openq {} {
 
 # ---- the frame of the app ----
 ttk::frame .top
-ttk::label .top.title -text "Hangar Floor" -style Title.TLabel
+ttk::label .top.title -text [ftitle] -style Title.TLabel
 ttk::label .top.sub -text "" -style Soft.TLabel
 ttk::label .top.keys -text "h l tabs   j k move   gg G   ^d ^u   za fold   / search" -style Soft.TLabel
 pack .top.title -side left
 pack .top.sub -side left -padx 14 -pady {8 0}
-pack .top.keys -side right -pady {8 0}
+if {!$::SHARE} { pack .top.keys -side right -pady {8 0} }
 pack .top -fill x -padx 16 -pady {12 6}
 ttk::frame .body
 pack .body -fill both -expand 1 -padx 12 -pady {0 12}
@@ -108,7 +118,14 @@ pack .body -fill both -expand 1 -padx 12 -pady {0 12}
 # `side` still has a place to draw.
 ttk::frame .body.side -width 350
 ttk::notebook .nb
-pack .nb -in .body -side left -fill both -expand 1
+# The shared floor has no tabs: the notebook stays unseen, and the floor
+# has a frame of its own.
+if {$::SHARE} {
+    ttk::frame .shf
+    pack .shf -in .body -side left -fill both -expand 1
+} else {
+    pack .nb -in .body -side left -fill both -expand 1
+}
 
 proc scrolled {f} {
     global C
@@ -133,10 +150,10 @@ set PC [scrolled .nb.plan]
 # window is too short for the floor.
 ttk::frame .nb.floor
 .nb add .nb.floor -text "Floor"
-canvas .nb.floor.c -background $C(bg) -highlightthickness 0 -yscrollincrement 1 -takefocus 1
-pack .nb.floor.c -fill both -expand 1 -padx 4
-bind .nb.floor.c <MouseWheel> { %W yview scroll [expr {-(%D)}] units; break }
-set FC .nb.floor.c
+set FC [expr {$::SHARE ? ".shf.c" : ".nb.floor.c"}]
+canvas $FC -background $C(bg) -highlightthickness 0 -yscrollincrement 1 -takefocus 1
+pack $FC -fill both -expand 1 -padx 4
+bind $FC <MouseWheel> { %W yview scroll [expr {-(%D)}] units; break }
 ttk::frame .nb.ask
 .nb add .nb.ask -text "Questions"
 ttk::frame .nb.done
@@ -286,7 +303,7 @@ proc plandraw {} {
     }
     incr y 14
     set x [expr {$x0 + 8}]
-    foreach {who text} {L {Linux, coordinator} W {Windows session} M {macOS session}} {
+    foreach {who text} [list L "[fwho L], coordinator" W "[fwho W] session" M "[fwho M] session"] {
         $c create rectangle $x [expr {$y + 3}] [expr {$x + 4}] [expr {$y + 13}] -fill [whocolor $who] -outline ""
         set id [$c create text [expr {$x + 10}] $y -anchor nw -text $text -font FM -fill $C(soft)]
         set x [expr {[lindex [$c bbox $id] 2] + 20}]
@@ -501,6 +518,7 @@ proc tabstep {d} {
 }
 # The canvas of the current tab, or "" for a tab with no canvas.
 proc curcanvas {} {
+    if {$::SHARE} { return $::FC }
     switch -- [.nb select] { .nb.plan { return $::PC } .nb.floor { return $::FC } .nb.done { return $::DC } .nb.r { return $::RC } }
     return ""
 }
@@ -533,6 +551,7 @@ proc ends {where} {
 }
 proc vim {w key} {
     if {[winfo class $w] in {TEntry Entry}} return
+    if {$::SHARE} { sharekey $key; return }
     set tab [.nb select]
     set p $::pend
     set ::pend ""
@@ -559,6 +578,22 @@ proc vim {w key} {
         slash { .nb select .nb.r; after 30 { focus .nb.r.bar.q } }
     }
 }
+# The keys of the shared floor: m (sound), j k and the arrows (move), gg G
+# Home End, and Enter (open the selected crate). No key changes a tab.
+proc sharekey {key} {
+    set p $::pend
+    set ::pend ""
+    if {$p eq "g"} { if {$key eq "g"} { $::FC yview moveto 0 }; return }
+    switch -- $key {
+        g { set ::pend g }
+        m { floorsound }
+        j - Down { $::FC yview scroll 60 units }
+        k - Up { $::FC yview scroll -60 units }
+        G - End { $::FC yview moveto 1 }
+        Home { $::FC yview moveto 0 }
+        Return - space { if {$::fsel ne ""} { flooropen $::fsel } }
+    }
+}
 bind all <KeyPress> { vim %W %K }
 bind all <Control-d> { page 0.5 }
 bind all <Control-u> { page -0.5 }
@@ -567,11 +602,13 @@ bind all <Control-b> { page -0.9 }
 
 # ---- questions and messages: the way back to the coordinator ----
 proc answer {id text} {
+    if {$::SHARE || $::READONLY} return
     set text [string trim $text]
     if {$text eq ""} return
     tojs answer id $id text $text
 }
 proc send {} {
+    if {$::SHARE || $::READONLY} return
     set text [string trim $::say]
     if {$text eq ""} return
     tojs say text $text
@@ -592,7 +629,7 @@ proc questions {} {
         ttk::label $w.t -text [plain [dict get $q text]] -style CardBold.TLabel -wraplength 760 -justify left
         pack $w.h -anchor w
         pack $w.t -anchor w -pady {4 8}
-        # HANGAR-FLOOR-GENERIC: a read-only page shows the options with no controls.
+        # A read-only page shows the options as text, with no controls.
         if {$::READONLY} {
             ttk::label $w.ro -text "Options: [join [dict get $q options] {  ·  }]\nAnswers work in the Claude artifact. This page only shows the question." -style CardSoft.TLabel -wraplength 760 -justify left
             pack $w.ro -anchor w
@@ -628,7 +665,7 @@ proc questions {} {
     ttk::label $w.h -text "MESSAGE TO THE COORDINATOR" -style CardHead.TLabel
     pack $w.h -anchor w
     if {$::READONLY} {
-        # HANGAR-FLOOR-GENERIC: no entry on a read-only page.
+        # No entry on a read-only page.
         ttk::label $w.note -text "Answers and messages work in the Claude artifact. This copy of the page is read-only." -style CardSoft.TLabel
         pack $w.note -anchor w -pady {6 0}
     } else {
@@ -736,14 +773,14 @@ proc openref {ref} {
 bind .nb.p.tv <Double-Button-1> { set r [prrow]; if {$r ne ""} { fopenreq pr [lindex $r 1] [lindex $r 2] } }
 
 # ---- the floor: the work as a factory line, from left to right ----
-# The floor is a scene in a flat pixel-art style: a sky
+# The floor is a scene in a flat, hand-made style: a sky
 # in twenty bands behind the windows of the hall, flat shapes with a light
 # from the upper left, and lamps whose glow is a stack of rings mixed into
 # the color behind them. The palette mixes day, dusk, and night by the
 # phase of the shift; the dark theme is the night shift. The stations
 # stand on one floor line (two lines on a narrow canvas): the dock with
 # the office above it, the two benches, the gate (the test press), the CI
-# tunnel, and shipping with the truck at the bay door. A crate is a pull
+# tunnel, and shipping by the hangar door, with the plane on the tarmac. A crate is a pull
 # request. A drawing makes the items one time; the motion (10 frames a
 # second, only while the tab shows) changes them with coords. Each string of ::FLOOR is plain text: the code only
 # shows it, and never runs it or uses it as a name.
@@ -759,7 +796,14 @@ set ::fparts {}
 set ::fci {}
 set ::fqopen -1
 set ::ftalkseen {}
-set ::ftk [dict create i -1 t 0 rest 0 fresh 0]
+set ::fx ""
+set ::fair ""
+set ::fplanestate ""
+set ::fxq {}
+set ::fxgap 0
+set ::fxmanual 0
+set ::fsub 0
+if {![info exists ::REDUCED] || ![string is boolean -strict $::REDUCED]} { set ::REDUCED 0 }
 set ::fnowlast 0
 set ::fstampwant 0
 array set ::fcrate {}
@@ -769,6 +813,9 @@ array set ::fslide {}
 array set ::fcarry {}
 array set ::fhoming {}
 set ::fidle 0
+set ::fquiet 0
+set ::fcalm 0
+set ::fu 1
 array set ::fcix {}
 array set ::fwk {}
 
@@ -815,13 +862,13 @@ proc fshadow {c x0 x1 y {tags {}}} {
     $c create oval [expr {round($x0 - 3)}] [expr {round($y - 3)}] [expr {round($x1 + 5)}] [expr {round($y + 4)}] -width 0 -fill [fmix $::P(ground) $::P(shade) 0.7] -tags $tags
 }
 # A glow: six rings, each one mixed more toward the light.
-proc fglow {c x y r col base tags {n 6}} {
+proc fglow {c x y r col base tags {n 6} {m 1.0}} {
     # A glow: rings, each one mixed more toward the light.
     # With n = 10 the steps are small, so the glow is soft.
     for {set k 0} {$k < $n} {incr k} {
         set t [expr {$k / double($n - 1)}]
         set rr [expr {$r * (1 - 0.8 * $t)}]
-        set f [expr {0.015 + 0.55 * pow($t, 2.2)}]
+        set f [expr {(0.015 + 0.55 * pow($t, 2.2)) * $m}]
         $c create oval [expr {round($x - $rr)}] [expr {round($y - $rr)}] [expr {round($x + $rr)}] [expr {round($y + $rr)}] -width 0 \
             -fill [fmix $base $col $f] -tags [list glow $tags $tags-$k]
     }
@@ -842,6 +889,20 @@ proc fpanel {x0 y0 x1 y1 {k 3}} {
 
 # The phase of the shift as the dark of the scene: 0 day, 1 dusk, 2 night.
 proc fdark {f} {
+    # The dark of the scene from the real sun at the place of the page (the key
+    # sky of ::FLOOR): night below -12 degrees, a deep blue twilight to -6,
+    # the dusk bands to 0, a warm low sun to 8, then day.
+    # Old data with no sky follows the shift as before. The theme of the
+    # page does not change the sky.
+    set e [fget [fget $f sky] elev]
+    if {[string is double -strict $e]} {
+        if {$e <= -12} { return 2.0 }
+        if {$e <= -6} { return [expr {2.0 - 0.6 * ($e + 12) / 6.0}] }
+        if {$e <= 0} { return [expr {1.4 - 0.4 * ($e + 6) / 6.0}] }
+        if {$e <= 8} { return [expr {1.0 - 0.75 * $e / 8.0}] }
+        if {$e <= 20} { return [expr {0.25 - 0.25 * ($e - 8) / 12.0}] }
+        return 0.0
+    }
     set p 0.0
     set sh [fget $f shift]
     set we [fget $sh work_end_s 0]
@@ -854,7 +915,6 @@ proc fdark {f} {
         elseif {$now < $qe} { set p [expr {1 + 0.75 * ($now - $we) / double($qe - $we)}] } \
         else { set p 2.0 }
     }
-    if {$::DARK} { set p [expr {max($p, 1.85)}] }
     return $p
 }
 proc fpalette {p} {
@@ -864,9 +924,20 @@ proc fpalette {p} {
         if {$p <= 1} { set ::P($k) [fmix $FPD($k) $FPU($k) [fease $p]] } else { set ::P($k) [fmix $FPU($k) $FPN($k) [fease [expr {$p - 1}]]] }
     }
     set ::P(dark) $p
-    set ::P(lit) [expr {$p >= 1.3}]
+    # The lamps of the hall and the town: on below about -1 degrees, with a
+    # short ease so nothing snaps. Without a sun, by the dark as before.
+    set e [fget [fget $::FLOOR sky] elev]
+    if {[string is double -strict $e]} {
+        set ::P(lampk) [expr {max(0.0, min(1.0, (1.0 - $e) / 4.0))}]
+    } else {
+        set ::P(lampk) [expr {$p >= 1.3 ? 1.0 : 0.0}]
+    }
+    set ::P(lit) [expr {$::P(lampk) > 0}]
 }
 proc fsky {k} {
+    # The color of band k (0 at the top) of the sky: the palette of the hour,
+    # then the weather: a grey layer for the cloud cover, a cool tone for
+    # rain, and a pale layer of fog low down.
     global P FPD FPU FPN
     set u [expr {$k / 19.0 * 3}]
     set a [expr {min(2, int($u))}]
@@ -874,32 +945,190 @@ proc fsky {k} {
     set b [expr {$a + 1}]
     set p $P(dark)
     if {$p <= 1} {
-        return [fmix [fmix $FPD(sky$a) $FPD(sky$b) $t] [fmix $FPU(sky$a) $FPU(sky$b) $t] [fease $p]]
+        set col [fmix [fmix $FPD(sky$a) $FPD(sky$b) $t] [fmix $FPU(sky$a) $FPU(sky$b) $t] [fease $p]]
+    } else {
+        set col [fmix [fmix $FPU(sky$a) $FPU(sky$b) $t] [fmix $FPN(sky$a) $FPN(sky$b) $t] [fease [expr {$p - 1}]]]
     }
-    return [fmix [fmix $FPU(sky$a) $FPU(sky$b) $t] [fmix $FPN(sky$a) $FPN(sky$b) $t] [fease [expr {$p - 1}]]]
+    if {![info exists ::WX]} { return $col }
+    set day [dict get $::WX day]
+    set cl [dict get $::WX cloud]
+    if {$cl > 0.3} {
+        set grey [fmix #262534 #b8b4c6 $day]
+        set col [fmix $col $grey [expr {0.8 * ($cl - 0.3) / 0.7}]]
+    }
+    if {[dict get $::WX kind] in {rain storm}} { set col [fmix $col [fmix #1c2236 #8c96b4 $day] 0.18] }
+    if {[dict get $::WX kind] eq "fog" && $k > 8} { set col [fmix $col [fmix #383650 #d4d0dc $day] [expr {0.06 * ($k - 8)}]] }
+    return $col
 }
-
 # The hall of one row: the sky and the town through the windows, the roof
 # truss, the piers, the wall with its pipes, and the floor.
+proc fweather {f} {
+    # The weather of the data, made safe: a known kind, a cover from 0 to
+    # 1 (a default for each kind), the wind, and the light of the day.
+    set w [fget $f weather]
+    set kind [fget $w kind clear]
+    if {$kind ni {clear clouds rain snow fog storm}} { set kind clear }
+    set cl [fget $w cloud]
+    if {![string is double -strict $cl]} { set cl [dict get {clear 0.1 clouds 0.6 rain 0.9 snow 0.85 fog 0.5 storm 1.0} $kind] }
+    set cl [expr {max(0.0, min(1.0, double($cl)))}]
+    if {$kind eq "clear"} { set cl [expr {min($cl, 0.35)}] }
+    if {$kind in {rain storm}} { set cl [expr {max($cl, 0.85)}] }
+    set mph [fget $w wind_mph]
+    if {![string is double -strict $mph]} { set mph 3 }
+    set dir [fget $w wind_dir]
+    if {![string is double -strict $dir]} { set dir 270 }
+    set e [fget [fget $f sky] elev]
+    set day [expr {[string is double -strict $e] ? max(0.0, min(1.0, ($e + 6) / 12.0)) : max(0.0, min(1.0, 1 - $::P(dark) / 1.4))}]
+    # The wind blows toward dir + 180; east is at the left of the windows.
+    set toward [expr {($dir + 180) * 3.14159265 / 180}]
+    set vx [expr {-sin($toward) * min(40, $mph)}]
+    set ::WX [dict create kind $kind cloud $cl mph $mph vx $vx day $day present [expr {[dict size $w] > 0}]]
+}
+proc fskyfar {c x0 x1 top sill R seed} {
+    # The far layer of a window band: the sun on its real arc or the moon
+    # with its phase, the clouds, the hills and the town, and the rain or
+    # the snow. All of it stays behind the frames of the windows.
+    global P FI
+    set w [expr {$x1 - $x0}]
+    set sky [fget $::FLOOR sky]
+    set e [fget $sky elev]
+    set az [fget $sky az]
+    set cl [dict get $::WX cloud]
+    set day [dict get $::WX day]
+    set kind [dict get $::WX kind]
+    set yh [expr {$sill - 0.36 * $R}]
+    set yt [expr {$top + 0.12 * $R}]
+    if {$seed == 1 && [string is double -strict $e] && [string is double -strict $az]} {
+        if {$e > -1} {
+            # The sun: x from the azimuth (east at the left, south in the
+            # middle, west at the right), y from the elevation over the hills.
+            set sx [expr {$x0 + 0.04 * $w + 0.92 * $w * max(0.0, min(1.0, ($az - 60) / 240.0))}]
+            set sy [expr {$yh - max(-0.5, $e) / 75.0 * ($yh - $yt)}]
+            set col [fmix #fff4d0 $FI(flame) [expr {max(0.0, min(1.0, 1 - $e / 10.0))}]]
+            set k [expr {int(max(0, min(19, 20 * ($sy - $top) / $R)))}]
+            if {$cl < 0.8} {
+                fglow $c $sx $sy [expr {0.2 * $R + 26}] $col [fsky $k] sun 10 [expr {1 - 0.6 * $cl}]
+                $c create oval [expr {$sx - 15}] [expr {$sy - 15}] [expr {$sx + 15}] [expr {$sy + 15}] -width 0 -fill $col -tags sun
+            } else {
+                fglow $c $sx $sy [expr {0.25 * $R + 30}] $col [fsky $k] sun 10 0.35
+            }
+            set ::fsunat [list $sx $sy]
+        } elseif {[fget $sky moon_up 1] && $e < -6} {
+            # The moon, every night, with its phase: a light disk and a disk
+            # of the sky over it, to the left as it grows, to the right as it wanes.
+            set ph [fget $sky moon_phase 0.5]
+            if {![string is double -strict $ph]} { set ph 0.5 }
+            set mx [expr {$x0 + 0.62 * $w}]
+            set my [expr {$top + 0.3 * $R}]
+            set r 11
+            set k [expr {int(max(0, min(19, 20 * ($my - $top) / $R)))}]
+            set illum [expr {1 - abs(1 - 2 * $ph)}]
+            if {$cl < 0.8} {
+                fglow $c $mx $my [expr {0.12 * $R + 20}] #dcd6ff [fsky $k] moon 10 [expr {0.4 + 0.6 * $illum}]
+                $c create oval [expr {$mx - $r}] [expr {$my - $r}] [expr {$mx + $r}] [expr {$my + $r}] -width 0 -fill #eee8f8 -tags sun
+                set o [expr {($ph < 0.5 ? -1 : 1) * 2.0 * $r * $illum}]
+                if {$illum < 0.97} {
+                    $c create oval [expr {$mx - $r + $o}] [expr {$my - $r - 1}] [expr {$mx + $r + $o}] [expr {$my + $r + 1}] -width 0 -fill [fsky $k] -tags sun
+                }
+            } else {
+                fglow $c $mx $my [expr {0.14 * $R + 22}] #dcd6ff [fsky $k] moon 10 0.3
+            }
+            set ::fsunat [list $mx $my]
+        }
+    }
+    # The clouds: their count and size follow the cover; they drift with the wind.
+    set n [expr {round($cl * 8)}]
+    set ccol [fmix [fmix #3a3850 #f2eef6 $day] [fmix #2c2a3c #b4b0c2 $day] $cl]
+    for {set k 0} {$k < $n} {incr k} {
+        set cw [expr {60 + 110 * $cl + ($k * 37 + $seed * 13) % 50}]
+        set cx [expr {$x0 + (($k * 0.618 + $seed * 0.31) - floor($k * 0.618 + $seed * 0.31)) * ($w + $cw) - $cw / 2}]
+        set cy [expr {$top + 14 + (($k * 0.38 + 0.1) - floor($k * 0.38 + 0.1)) * 0.5 * $R}]
+        set ch [expr {7 + 8 * $cl}]
+        set tg [list wxcloud wxc$seed-$k]
+        set shade [fmix $ccol [fsky 10] 0.35]
+        fr $c [expr {$cx + 0.05 * $cw}] [expr {$cy + $ch - 2}] [expr {$cx + 0.95 * $cw}] [expr {$cy + $ch + 2}] $shade $tg
+        fr $c $cx $cy [expr {$cx + $cw}] [expr {$cy + $ch}] $ccol $tg
+        fr $c [expr {$cx + 0.18 * $cw}] [expr {$cy - 0.8 * $ch}] [expr {$cx + 0.62 * $cw}] $cy $ccol $tg
+        fr $c [expr {$cx + 0.4 * $cw}] [expr {$cy - 1.4 * $ch}] [expr {$cx + 0.58 * $cw}] [expr {$cy - 0.8 * $ch}] $ccol $tg
+    }
+    # The hills and the town; fog pales them, and snow puts a white line on them.
+    set fogc [fmix #3a3852 #d6d2de $day]
+    set fogk [expr {$kind eq "fog" ? 0.55 : 0.0}]
+    set hill [fmix $P(hill) $fogc $fogk]
+    set hill2 [fmix $P(hill2) $fogc [expr {$fogk * 0.8}]]
+    set pts {}
+    for {set x $x0} {$x <= $x1 + 40} {incr x 40} { lappend pts $x [expr {$sill - 0.36 * $R + 0.07 * $R * sin(($x + $seed * 90) / 90.0)}] }
+    $c create polygon $x0 $sill {*}$pts $x1 $sill -width 0 -fill $hill
+    if {$kind eq "snow"} { $c create line {*}$pts -fill [fmix #f4f2fa $hill 0.25] -width 2 }
+    set pts {}
+    for {set x $x0} {$x <= $x1 + 30} {incr x 30} { lappend pts $x [expr {$sill - 0.22 * $R + 0.05 * $R * sin(($x * 1.7 + $seed * 40) / 60.0)}] }
+    $c create polygon $x0 $sill {*}$pts $x1 $sill -width 0 -fill $hill2
+    if {$kind eq "snow"} { $c create line {*}$pts -fill [fmix #f4f2fa $hill2 0.3] -width 2 }
+    set lk $P(lampk)
+    set wcol [fmix [fmix $hill2 $FI(window) 0.3] $FI(window) $lk]
+    if {$kind eq "fog"} { set wcol [fmix $wcol $fogc 0.35] }
+    for {set x [expr {$x0 + 14}]} {$x < $x1} {incr x 78} {
+        set hw [expr {30 + ($x * 7 + $seed) % 22}]
+        set rt [expr {$sill - 0.17 * $R - ($x * 3 + $seed * 5) % 14}]
+        $c create polygon $x $sill $x $rt [expr {$x + $hw / 2}] [expr {$rt - 14}] [expr {$x + $hw}] $rt [expr {$x + $hw}] $sill -width 0 -fill $hill2
+        if {$kind eq "fog" && $lk > 0.3} { fr $c [expr {$x + 6}] [expr {$rt + 6}] [expr {$x + 16}] [expr {$rt + 17}] [fmix $wcol $hill2 0.5] }
+        fr $c [expr {$x + 8}] [expr {$rt + 8}] [expr {$x + 14}] [expr {$rt + 15}] $wcol
+    }
+    if {$seed == 1} { fairitems $c $x0 $x1 $top $sill $R }
+    # Rain: thin slanted streaks; snow: slow flakes. floorstep moves them.
+    if {$kind in {rain storm snow}} {
+        set vx [dict get $::WX vx]
+        if {$kind eq "snow"} {
+            set colw [fmix #f4f2fa [fsky 12] 0.15]
+            set gx 34
+            set gy 30
+            for {set y [expr {$top - $gy}]} {$y < $sill} {set y [expr {$y + $gy}]} {
+                for {set x [expr {$x0 - $gx}]} {$x < $x1 + $gx} {set x [expr {$x + $gx}]} {
+                    set j [expr {(int($x * 7 + $y * 3) % 17)}]
+                    set s [expr {$j % 3 ? 2 : 3}]
+                    fr $c [expr {$x + $j}] [expr {$y + $j}] [expr {$x + $j + $s}] [expr {$y + $j + $s}] $colw [list wxsnow wxprecip]
+                }
+            }
+        } else {
+            set colr [fmix [fsky 12] [fmix #9aa4c4 #e8ecf8 $day] 0.55]
+            set gx 44
+            set gy 40
+            set sl [expr {max(-6, min(6, $vx * 0.25))}]
+            for {set y [expr {$top - $gy}]} {$y < $sill} {set y [expr {$y + $gy}]} {
+                for {set x [expr {$x0 - $gx}]} {$x < $x1 + $gx} {set x [expr {$x + $gx}]} {
+                    set j [expr {(int($x * 5 + $y * 11) % 29)}]
+                    $c create line [expr {$x + $j}] [expr {$y + $j}] [expr {$x + $j + $sl}] [expr {$y + $j + 12}] -fill $colr -width 1 -tags [list wxrain wxprecip]
+                }
+            }
+        }
+    }
+}
 proc fhall {c x0 x1 top sill fy bot u seed} {
     # The hall of one row: the sky and the town through the windows (from
     # top to sill), the roof truss, the piers, the back wall of the floor
     # with its details, and the floor.
     global P FI
     set R [expr {max(20, $sill - $top)}]
+    # The sky in twenty bands (kept for the storm flash and the hover card).
     for {set k 0} {$k < 20} {incr k} {
-        fr $c $x0 [expr {$top + $k * $R / 20.0}] $x1 [expr {$top + ($k + 1) * $R / 20.0 + 1}] [fsky $k]
+        set col [fsky $k]
+        set id [fr $c $x0 [expr {$top + $k * $R / 20.0}] $x1 [expr {$top + ($k + 1) * $R / 20.0 + 1}] $col [list skyband]]
+        lappend ::fskyids $id $col
     }
-    if {$P(dark) > 1.05} {
-        set col [fmix $P(sky0) #dcd6ff [expr {($P(dark) - 1.1) * 1.4}]]
+    # The stars fade out from -12 to -4 degrees, and hide behind a cloudy sky.
+    set e [fget [fget $::FLOOR sky] elev]
+    set sa [expr {[string is double -strict $e] ? max(0.0, min(1.0, (-4 - $e) / 8.0)) : max(0.0, min(1.0, ($P(dark) - 1.1) * 1.4))}]
+    set sa [expr {$sa * max(0.0, 1 - 1.6 * [dict get $::WX cloud])}]
+    if {$sa > 0.05} {
+        set col [fmix $P(sky0) #dcd6ff $sa]
         for {set k 0} {$k < 34} {incr k} {
             set x [expr {$x0 + ($k * 131 + $seed * 57) % int(max(1, $x1 - $x0))}]
             set y [expr {$top + 12 + ($k * 37 + $seed * 11) % int(max(1, $R * 0.5))}]
             fr $c $x $y [expr {$x + 2}] [expr {$y + 2}] $col
         }
     }
-    # The sun at the upper left (the light of the scene), low at dusk; the moon at night.
-    if {$seed == 1} {
+    if {![string is double -strict $e] && $seed == 1} {
+        # Old data with no sky: the sun and the moon of the shift, as before.
         set p $P(dark)
         set sx [expr {$x0 + 0.16 * ($x1 - $x0)}]
         if {$p < 1.35} {
@@ -915,29 +1144,17 @@ proc fhall {c x0 x1 top sill fy bot u seed} {
             $c create oval [expr {$mx - 5}] [expr {$my - 13}] [expr {$mx + 15}] [expr {$my + 7}] -width 0 -fill [fsky 4]
         }
     }
-    if {$P(dark) < 1.5} {
-        set cc [fmix [fsky 6] $FI(paper) [expr {0.35 * (1.5 - $P(dark))}]]
-        foreach {fx fy0 cw} {0.34 0.2 120 0.58 0.34 90 0.86 0.16 140} {
-            set cx [expr {$x0 + $fx * ($x1 - $x0) + $seed * 40}]
-            set cy [expr {$top + $fy0 * $R + 16}]
-            fr $c $cx $cy [expr {$cx + $cw}] [expr {$cy + 8}] $cc
-            fr $c [expr {$cx + 0.2 * $cw}] [expr {$cy - 7}] [expr {$cx + 0.62 * $cw}] $cy $cc
-            fr $c [expr {$cx + 0.42 * $cw}] [expr {$cy - 12}] [expr {$cx + 0.58 * $cw}] [expr {$cy - 7}] $cc
-        }
-    }
+    fskyfar $c $x0 $x1 $top $sill $R $seed
     set w [expr {$x1 - $x0}]
-    set pts {}
-    for {set x $x0} {$x <= $x1 + 40} {incr x 40} { lappend pts $x [expr {$sill - 0.36 * $R + 0.07 * $R * sin(($x + $seed * 90) / 90.0)}] }
-    $c create polygon $x0 $sill {*}$pts $x1 $sill -width 0 -fill $P(hill)
-    set pts {}
-    for {set x $x0} {$x <= $x1 + 30} {incr x 30} { lappend pts $x [expr {$sill - 0.22 * $R + 0.05 * $R * sin(($x * 1.7 + $seed * 40) / 60.0)}] }
-    $c create polygon $x0 $sill {*}$pts $x1 $sill -width 0 -fill $P(hill2)
-    set wcol [fmix [fmix $P(hill2) $FI(window) 0.3] $FI(window) [expr {($P(dark) - 0.6)}]]
-    for {set x [expr {$x0 + 14}]} {$x < $x1} {incr x 78} {
-        set hw [expr {30 + ($x * 7 + $seed) % 22}]
-        set rt [expr {$sill - 0.17 * $R - ($x * 3 + $seed * 5) % 14}]
-        $c create polygon $x $sill $x $rt [expr {$x + $hw / 2}] [expr {$rt - 14}] [expr {$x + $hw}] $rt [expr {$x + $hw}] $sill -width 0 -fill $P(hill2)
-        fr $c [expr {$x + 8}] [expr {$rt + 8}] [expr {$x + 14}] [expr {$rt + 15}] $wcol
+    # A few drops run down the panes on a rainy day.
+    if {[dict get $::WX kind] in {rain storm}} {
+        set dc [fmix [fsky 14] #e8ecf8 0.45]
+        for {set k 0} {$k < 7} {incr k} {
+            set dx [expr {$x0 + 30 + ($k * 197 + $seed * 61) % int(max(1, $w - 60))}]
+            set dy [expr {$top + 30 + ($k * 53) % int(max(1, $R - 60))}]
+            fr $c $dx $dy [expr {$dx + 2}] [expr {$dy + 5}] $dc [list wxdrop]
+        }
+        set ::fdroprange [list $top $sill]
     }
     set chord [expr {$top + max(14, min(26, 0.1 * $R))}]
     fr $c $x0 $top $x1 [expr {$top + 5}] $P(pier)
@@ -960,12 +1177,22 @@ proc fhall {c x0 x1 top sill fy bot u seed} {
     # The back wall of the floor: the light of the day falls on it in shafts.
     fr $c $x0 [expr {$sill - 3}] $x1 [expr {$sill + 5}] [fmix $P(pier) $P(edge) 0.3]
     fr $c $x0 [expr {$sill - 3}] $x1 [expr {$sill - 2}] [fmix $P(pier) $P(edge) 0.8]
+    if {[dict get $::WX kind] eq "snow"} { fr $c $x0 [expr {$sill - 5}] $x1 [expr {$sill - 2}] [fmix #f4f2fa $P(pier) 0.15] }
     fr $c $x0 [expr {$sill + 5}] $x1 $fy $P(wall)
-    set shafts [expr {$P(dark) < 1.2}]
-    set a 0
+    # The light of the sun through the windows: shafts away from the sun,
+    # faint when the sun is low or the sky is grey.
+    set e [fget [fget $::FLOOR sky] elev]
+    set az [fget [fget $::FLOOR sky] az]
+    if {[string is double -strict $e] && [string is double -strict $az]} {
+        set a [expr {$e > 0 ? 0.09 * min(1.0, $e / 15.0) * (1 - 0.9 * [dict get $::WX cloud]) : 0}]
+        set sdir [expr {$az < 180 ? 1 : -1}]
+    } else {
+        set a [expr {$P(dark) < 1.2 ? 0.09 * (1 - $P(dark) / 1.2) : 0}]
+        set sdir 1
+    }
+    set shafts [expr {$a > 0.004}]
     if {$shafts} {
-        set a [expr {0.09 * (1 - $P(dark) / 1.2)}]
-        set d [expr {0.4 * ($fy - $sill)}]
+        set d [expr {$sdir * 0.4 * ($fy - $sill)}]
         set col [fmix $P(wall) $FI(paper) $a]
         for {set k 0} {$k < $n} {incr k} {
             set a0 [expr {$x0 + $k * $pw + 8}]
@@ -1007,7 +1234,7 @@ proc fhall {c x0 x1 top sill fy bot u seed} {
         for {set k 0} {$k < $n} {incr k} {
             set a0 [expr {$x0 + $k * $pw + 8 + $d}]
             set a1 [expr {$a0 + $pw - 16}]
-            $c create polygon $a0 [expr {$fy + 3}] $a1 [expr {$fy + 3}] [expr {$a1 + 16}] [expr {$fy + 20}] [expr {$a0 + 16}] [expr {$fy + 20}] -width 0 -fill $colf
+            $c create polygon $a0 [expr {$fy + 3}] $a1 [expr {$fy + 3}] [expr {$a1 + 16 * $sdir}] [expr {$fy + 20}] [expr {$a0 + 16 * $sdir}] [expr {$fy + 20}] -width 0 -fill $colf
         }
     }
     for {set x [expr {$x0 + 50 + $seed * 13}]} {$x < $x1} {incr x 190} {
@@ -1017,32 +1244,40 @@ proc fhall {c x0 x1 top sill fy bot u seed} {
     return [list $sill $chord $pw $n]
 }
 # A lamp that hangs from the truss. Lit lamps glow and light a pool on the floor.
-proc flamp {c x sill y fy u key} {
+proc flamp {c x sill y fy u key {level 1}} {
     # A lamp that hangs from the sill beam. A lit lamp has a soft glow, a
-    # warm pool of light on the wall below it and on the floor.
+    # warm cone and a pool of light on the floor. level: 1 lit, below 1 a
+    # low lamp of the quiet night, 0 dark. The lamps come on as the sun goes
+    # down (P(lampk), eased from 1 to -3 degrees).
     global P FI
     $c create line $x [expr {$sill - 2}] $x [expr {$y - 5}] -fill $P(pier) -width 1
-    if {$P(lit)} {
-        set base [fmix $P(wall) [fsky 12] 0.5]
-        # A soft cone of light from the lamp to the floor, in three steps.
-        foreach k {0 1 2} f {0.035 0.06 0.085} {
+    set k $P(lampk)
+    set lit [expr {$P(lit) && $level > 0}]
+    # The glow stays on the wall under the sill, so it mixes into the wall.
+    set base $P(wall)
+    set gr [expr {min(38, $y - $sill - 4)}]
+    if {$lit && $level < 1} {
+        fglow $c $x [expr {$y + 4}] [expr {0.6 * $gr}] $FI(gold) $base lamp$key 10 [expr {$level * $k}]
+    } elseif {$lit} {
+        foreach j {0 1 2} f {0.035 0.06 0.085} {
             set top [expr {$y + 6}]
-            set wt [expr {6 + 2 * $k}]
-            set wb [expr {(46 + 16 * $u) * (1 - 0.28 * $k)}]
-            $c create polygon [expr {$x - $wt}] $top [expr {$x + $wt}] $top [expr {$x + $wb}] $fy [expr {$x - $wb}] $fy -width 0 -fill [fmix $P(wall) $FI(gold) $f]
+            set wt [expr {6 + 2 * $j}]
+            set wb [expr {(46 + 16 * $u) * (1 - 0.28 * $j)}]
+            $c create polygon [expr {$x - $wt}] $top [expr {$x + $wt}] $top [expr {$x + $wb}] $fy [expr {$x - $wb}] $fy -width 0 -fill [fmix $P(wall) $FI(gold) [expr {$f * $k}]]
         }
-        fglow $c $x [expr {$y + 4}] [expr {26 + 6 * $u}] $FI(gold) $base lamp$key 10
+        fglow $c $x [expr {$y + 4}] $gr $FI(gold) $base lamp$key 10 $k
         lappend ::flamps [list lamp$key $base]
         set pw [expr {60 + 22 * $u}]
-        foreach k {0 1 2 3} f {0.05 0.08 0.11 0.14} {
-            set rx [expr {$pw * (1 - 0.2 * $k)}]
-            $c create oval [expr {$x - $rx}] [expr {$fy + 1 + 2 * $k}] [expr {$x + $rx}] [expr {$fy + 24 - 3 * $k}] -width 0 -fill [fmix $P(ground) $FI(gold) $f] -tags pool
+        foreach j {0 1 2 3} f {0.05 0.08 0.11 0.14} {
+            set rx [expr {$pw * (1 - 0.2 * $j)}]
+            $c create oval [expr {$x - $rx}] [expr {$fy + 1 + 2 * $j}] [expr {$x + $rx}] [expr {$fy + 24 - 3 * $j}] -width 0 -fill [fmix $P(ground) $FI(gold) [expr {$f * $k}]] -tags pool
         }
     }
     set s 9
     $c create polygon [expr {$x - 3}] [expr {$y - 5}] [expr {$x + 3}] [expr {$y - 5}] [expr {$x + $s}] [expr {$y + 2}] [expr {$x - $s}] [expr {$y + 2}] -width 0 -fill $P(mach)
     $c create polygon [expr {$x - 3}] [expr {$y - 5}] [expr {$x - 1}] [expr {$y - 5}] [expr {$x - $s + 3}] [expr {$y + 2}] [expr {$x - $s}] [expr {$y + 2}] -width 0 -fill [fmix $P(mach) $FI(steel) 0.4]
-    $c create oval [expr {$x - 3}] [expr {$y + 1}] [expr {$x + 3}] [expr {$y + 6}] -width 0 -fill [expr {$P(lit) ? $FI(gold) : $FI(lampoff)}]
+    set bulb [expr {$lit ? [fmix $FI(lampoff) $FI(gold) [expr {$k * ($level < 1 ? 0.6 : 1)}]] : $FI(lampoff)}]
+    $c create oval [expr {$x - 3}] [expr {$y + 1}] [expr {$x + 3}] [expr {$y + 6}] -width 0 -fill $bulb
 }
 # A sign that hangs from the truss: a plate with the name of a station.
 proc fsign {c x y text} {
@@ -1061,21 +1296,25 @@ proc fget {d k {def ""}} {
     return [dict get $d $k]
 }
 proc fwho {who} {
-    # HANGAR-FLOOR-GENERIC: the page can give a label for each seat.
+    # The page can give a label for each seat.
     if {$who in {W M L} && ![catch {dict exists $::SEATS $who} has] && $has} { return [dict get $::SEATS $who] }
     switch -- $who { W { return Windows } M { return macOS } L { return Linux } default { return "" } }
 }
 # The text of the item in work of a session: the entry with state "now".
 proc fnow {who} {
+    # The item in work: from ::QUEUE on the full page, from the key work of
+    # ::FLOOR on the shared floor (and when the queue has none).
+    set work [plain [fget [fget $::FLOOR work] $who]]
+    if {$::SHARE} { return $work }
     set name [fwho $who]
-    if {$name eq "" || [catch {dict size $::QUEUE}]} { return "" }
+    if {$name eq "" || [catch {dict size $::QUEUE}]} { return $work }
     dict for {sess items} $::QUEUE {
         if {[string first [string tolower $name] [string tolower $sess]] != 0} continue
         foreach item $items {
             if {[lindex $item 0] eq "now"} { return [plain [lindex $item 1]] }
         }
     }
-    return ""
+    return $work
 }
 proc fshort {s n} {
     if {[string length $s] <= $n} { return $s }
@@ -1086,7 +1325,7 @@ proc fcolors {p} {
     global FI
     if {[fget $p stage] eq "back"} { return [list $FI(red) $FI(redhi) $FI(redsh)] }
     if {[fget $p kind] eq "issue"} { return [list $FI(box) $FI(boxhi) $FI(boxsh)] }
-    # HANGAR-FLOOR-GENERIC: the color of a crate follows the place of its repo in ::REPOS.
+    # The color of a crate follows the place of its repo in ::REPOS.
     switch -- [lsearch -exact $::REPOS [fget $p repo]] {
         0 { return [list $FI(blue) $FI(bluehi) $FI(bluesh)] }
         1 { return [list $FI(wood) $FI(woodhi) $FI(woodsh)] }
@@ -1096,7 +1335,7 @@ proc fcolors {p} {
     return [list $FI(steel) $FI(steelhi) $FI(lampoff)]
 }
 proc fsfx {name} {
-    if {$::fsound && $::fready && [.nb select] eq ".nb.floor"} { tojs sfx name $name }
+    if {$::fsound && $::fready && [floorshown]} { tojs sfx name $name }
 }
 
 # A crate with its top left corner at x y: a wooden box with a lid, a
@@ -1143,7 +1382,7 @@ proc fcrate {c x y i} {
     $c bind c$i <Double-Button-1> [list flooropen $i]
     set key "[fget $p kind][fget $p repo]#[fget $p n]"
     set st [fget $p stage]
-    if {[info exists ::fstage($key)] && $::fstage($key) ne $st && [info exists ::fpos($key)] && [.nb select] eq ".nb.floor" && $::fready} {
+    if {[info exists ::fstage($key)] && $::fstage($key) ne $st && [info exists ::fpos($key)] && [floorshown] && $::fready} {
         fslidestart $key $::fstage($key) $st $::fpos($key) [list $x $y] [fget $p who]
     }
     if {[info exists ::fslide($key)]} {
@@ -1258,7 +1497,7 @@ proc fpose {who} {
     set ph $::fphase
     set seed [string first $who WML]
     set b [expr {sin($ph * 0.16 + $seed * 2.1) > 0.35 ? -1 : 0}]
-    set hb [expr {$b + ($nod > 0 ? 1 : 0)}]
+    set hb [expr {$b + ($nod > 0 ? 1 : 0) - ([info exists look] && $look ? 1 : 0)}]
     set sw [expr {$walk ? round(2.4 * sin($ph * 0.9) * 2) / 2.0 : 0}]
     set blink [expr {($ph + $seed * 13) % 43 < 2}]
     set talking [expr {$mode eq "talk" && $ph % 4 < 2}]
@@ -1273,6 +1512,11 @@ proc fpose {who} {
         listen { set f [list 7 [expr {-30 + round(sin($ph * 0.3))}]]; set k {-3 -22} }
         give - take { set f {14 -33}; set k {-3 -22} }
         carry { set f {9 -33}; set k {7 -33} }
+        qa {
+            set q [expr {($ph + $seed * 11) % 40}]
+            set f [list [expr {8 + ($q < 6 ? round(sin($q * 1.0) * 1.5) : 0)}] [expr {-33 + ($q < 6 ? 1 : 0)}]]
+            set k {5 -30}
+        }
         push { set f {13 -27}; set k {11 -27} }
         lever { set f {0 0}; set k {-4 -21} }
         default { set f [list 4 [expr {-20 + $b}]]; set k [list -4 [expr {-20 + $b}]] }
@@ -1346,7 +1590,14 @@ proc fpose {who} {
     $c coords $t-handf [expr {round($fx - $hs)}] [expr {round($fyy - $hs)}] [expr {round($fx + $hs)}] [expr {round($fyy + $hs)}]
     dict set ::fwk($who) handx $fx
     dict set ::fwk($who) handy $fyy
-    if {$who eq "W" && $mode in {work idle}} {
+    if {$mode eq "qa"} {
+        # The clipboard in the back hand, the pen in the front hand.
+        lassign [{*}$P {*}$k] kx ky
+        set cx0 [expr {min($kx, $kx + $d * 7 * $u)}]
+        set cx1 [expr {max($kx, $kx + $d * 7 * $u)}]
+        $c coords $t-prop2 [expr {round($cx0)}] [expr {round($ky - 8 * $u)}] [expr {round($cx1)}] [expr {round($ky + 1 * $u)}]
+        $c coords $t-prop1 $fx $fyy [expr {$fx + $d * 1.5 * $u}] [expr {$fyy - 3 * $u}]
+    } elseif {$who eq "W" && $mode in {work idle}} {
         $c coords $t-prop1 $fx $fyy [expr {$fx + $d * 3 * $u}] [expr {$fyy - 9 * $u}]
         $c coords $t-prop2 [expr {round($fx + $d * 3 * $u - 2 * $u)}] [expr {round($fyy - 12 * $u)}] [expr {round($fx + $d * 3 * $u + 2 * $u)}] [expr {round($fyy - 9 * $u)}]
     } elseif {$who eq "M" && $mode in {work idle}} {
@@ -1360,10 +1611,66 @@ proc fpose {who} {
         $c coords $t-prop2 [expr {round($fx)}] [expr {round($fyy)}] [expr {round($fx)}] [expr {round($fyy)}]
     }
 }
+proc fstatus {who} {
+    # The status of a session: work (at its station), qa (it runs the QA
+    # pass at the shipping bay), or off (stopped for the day). A missing
+    # value means work, so old data draws as before.
+    set v [fget [fget $::FLOOR status] $who]
+    if {$v in {work qa off}} { return $v }
+    return work
+}
+proc freach {who} { expr {[info exists ::fwk($who)] || [info exists ::fspot($who)]} }
+proc fat {who} {
+    # Where a message reaches a worker: the body, or the note card at its station.
+    if {[info exists ::fwk($who)]} {
+        set u [dict get $::fwk($who) u]
+        return [list [dict get $::fwk($who) x] [expr {[dict get $::fwk($who) fy] - 34 * $u}]]
+    }
+    if {[info exists ::fspot($who)]} { return $::fspot($who) }
+    return {0 0}
+}
+proc fu {who} { expr {[info exists ::fwk($who)] ? [dict get $::fwk($who) u] : $::fu} }
+# The note card of a worker that is off, pinned where its bubble would be:
+# a paper with a pin and a folded corner. Its text is the item in work of
+# the session, or "off".
+proc fnote {c who x0 x1 bottom minTop} {
+    global FI P
+    set text [fnow $who]
+    if {$text eq ""} { set text "off" }
+    set tags [list note note$who]
+    set w [expr {min($x1 - $x0, 220)}]
+    set pad 9
+    set h1 [$c create text [expr {$x0 + $pad}] 0 -anchor nw -width [expr {$w - 2 * $pad}] -text "[fwho $who]  ·  stopped for the day" -font FS -fill [fmix $FI(paperink) $FI(paper) 0.45] -tags $tags]
+    set h2 [$c create text [expr {$x0 + $pad}] 0 -anchor nw -width [expr {$w - 2 * $pad}] -text [fshort $text 60] -font FS -fill $FI(paperink) -tags $tags]
+    lassign [$c bbox $h1] a b cc d
+    set th1 [expr {$d - $b}]
+    lassign [$c bbox $h2] a b cc d
+    set th2 [expr {$d - $b}]
+    set top [expr {max($minTop, $bottom - $th1 - $th2 - 2 * $pad - 6)}]
+    set bottom [expr {$top + $th1 + $th2 + 2 * $pad + 6}]
+    set x1 [expr {$x0 + $w}]
+    set paper [fmix $FI(paper) $FI(boxhi) 0.25]
+    $c create polygon {*}[fpanel [expr {$x0 + 3}] [expr {$top + 4}] [expr {$x1 + 3}] [expr {$bottom + 4}] 1] -width 0 -fill [fmix $P(shade) $P(wall) 0.4] -tags $tags
+    $c create polygon $x0 $top [expr {$x1 - 12}] $top $x1 [expr {$top + 12}] $x1 $bottom $x0 $bottom -fill $paper -outline [fmix $paper $FI(paperink) 0.3] -width 1 -tags $tags
+    $c create polygon [expr {$x1 - 12}] $top $x1 [expr {$top + 12}] [expr {$x1 - 12}] [expr {$top + 12}] -width 0 -fill [fmix $paper $FI(paperink) 0.18] -tags $tags
+    set mx [expr {($x0 + $x1) / 2.0}]
+    $c create oval [expr {$mx - 4}] [expr {$top - 3}] [expr {$mx + 4}] [expr {$top + 5}] -width 0 -fill $FI(red) -tags $tags
+    $c create oval [expr {$mx - 2}] [expr {$top - 2}] [expr {$mx}] [expr {$top}] -width 0 -fill $FI(redhi) -tags $tags
+    $c raise $h1
+    $c raise $h2
+    $c move $h1 0 [expr {$top + $pad + 2}]
+    $c move $h2 0 [expr {$top + $pad + 4 + $th1}]
+    # A message reaches the card at its pin, so the light never covers the text.
+    set ::fspot($who) [list $mx [expr {$top + 1}]]
+    fhoverbind $c note$who worker $who
+}
 # A speech bubble with its bottom at y and a tail that points at px. kind
 # is "work" (the item in work) or "talk" (a message, with a line of time).
-proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0}} {
+proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0} {fade 1.0}} {
     global FI P
+    # fade below 1 mixes the bubble into the wall: a bubble that fades in.
+    set paper [fmix $P(wall) $FI(paper) $fade]
+    set ink [fmix $P(wall) $FI(paperink) $fade]
     $c delete bub$who
     if {$text eq ""} return
     set tags [list bub bub$who]
@@ -1373,12 +1680,12 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0}} {
     # The line of the time (or the name) first: its height counts.
     set mh 0
     if {$meta ne ""} {
-        set mid [$c create text [expr {$x0 + $pad}] 0 -anchor nw -width [expr {$w - 2 * $pad}] -text $meta -font FS -fill [fmix $FI(paperink) $FI(paper) 0.45] -tags $tags]
+        set mid [$c create text [expr {$x0 + $pad}] 0 -anchor nw -width [expr {$w - 2 * $pad}] -text $meta -font FS -fill [fmix $ink $paper 0.45] -tags $tags]
         lassign [$c bbox $mid] ma mb mc md
         set mh [expr {$md - $mb + 1}]
     }
     while 1 {
-        set id [$c create text [expr {$x0 + $pad}] 0 -anchor nw -width [expr {$w - 2 * $pad}] -text [fshort $text $chars] -font FS -fill $FI(paperink) -tags $tags]
+        set id [$c create text [expr {$x0 + $pad}] 0 -anchor nw -width [expr {$w - 2 * $pad}] -text [fshort $text $chars] -font FS -fill $ink -tags $tags]
         lassign [$c bbox $id] a b cc d
         set th [expr {$d - $b}]
         set top [expr {$bottom - $th - $mh - 2 * $pad + 2}]
@@ -1389,14 +1696,25 @@ proc fbubble {c who x0 x1 bottom px text kind {meta ""} {minTop 0}} {
     # Shrink the bubble to the text when the text is short.
     set x1 [expr {min($x1, $cc + $pad + 1)}]
     if {$meta ne ""} { set x1 [expr {min($x0 + $w, max($x1, $mc + $pad + 1))}] }
-    set border [expr {$kind eq "talk" ? $FI(gold) : [lindex [fwcolors $who] 0]}]
+    # A short bubble slides toward its speaker, inside its own room.
+    set rx1 [expr {$x0 + $w}]
+    if {$px > $x1 - 14} {
+        set sh [expr {min($rx1 - $x1, $px + 30 - $x1)}]
+        if {$sh > 0} {
+            set x0 [expr {$x0 + $sh}]
+            set x1 [expr {$x1 + $sh}]
+            $c move $id $sh 0
+            if {$meta ne ""} { $c move $mid $sh 0 }
+        }
+    }
+    set border [fmix $P(wall) [expr {$kind eq "talk" ? $FI(gold) : [lindex [fwcolors $who] 0]}] $fade]
     set px [expr {max($x0 + 12, min($x1 - 12, $px))}]
     $c create polygon {*}[fpanel [expr {$x0 + 3}] [expr {$top + 3}] [expr {$x1 + 3}] [expr {$bottom + 3}]] -width 0 -fill [fmix $P(shade) $P(wall) 0.35] -tags $tags
-    $c create polygon {*}[fpanel $x0 $top $x1 $bottom] -fill $FI(paper) -outline $border -width 2 -tags $tags
+    $c create polygon {*}[fpanel $x0 $top $x1 $bottom] -fill $paper -outline $border -width 2 -tags $tags
     if {$kind eq "talk"} {
-        $c create polygon {*}[fpanel [expr {$x0 + 4}] [expr {$top + 4}] [expr {$x1 - 4}] [expr {$bottom - 4}] 2] -fill "" -outline [fmix $FI(gold) $FI(paper) 0.5] -width 1 -tags $tags
+        $c create polygon {*}[fpanel [expr {$x0 + 4}] [expr {$top + 4}] [expr {$x1 - 4}] [expr {$bottom - 4}] 2] -fill "" -outline [fmix $FI(gold) $paper 0.5] -width 1 -tags $tags
     }
-    $c create polygon [expr {$px - 6}] [expr {$bottom - 1}] [expr {$px + 6}] [expr {$bottom - 1}] $px [expr {$bottom + 9}] -width 0 -fill $FI(paper) -tags $tags
+    $c create polygon [expr {$px - 6}] [expr {$bottom - 1}] [expr {$px + 6}] [expr {$bottom - 1}] $px [expr {$bottom + 9}] -width 0 -fill $paper -tags $tags
     $c create line [expr {$px - 6}] $bottom $px [expr {$bottom + 9}] [expr {$px + 6}] $bottom -fill $border -width 2 -tags $tags
     $c raise $id
     $c move $id 0 [expr {$top + $pad - 1}]
@@ -1441,7 +1759,7 @@ proc fst_dock {c phase x0 w r f ids} {
     set oy1 [expr {$sill - 4}]
     set oh [expr {min(0.72 * ($sill - $chord), 66)}]
     set oy0 [expr {$oy1 - $oh}]
-    set lit [expr {$P(dark) > 0.9}]
+    set lit [expr {$P(lampk) > 0.3}]
     set win [expr {$lit ? $FI(window) : [fmix $FI(window) $P(wall) 0.45]}]
     if {$lit} { fglow $c [expr {($bx0 + $bx1) / 2.0}] [expr {($oy0 + $oy1) / 2.0 + 4}] [expr {0.45 * ($bx1 - $bx0) + 10}] $FI(gold) [fsky 14] office 10 }
     fbox $c $bx0 $oy0 $bx1 $oy1 $P(wall2) [fmix $P(wall2) $P(edge) 0.5] [fmix $P(wall2) $P(shade) 0.4] office
@@ -1470,9 +1788,18 @@ proc fst_dock {c phase x0 w r f ids} {
         $c create oval $bxx [expr {$ey - 10}] [expr {$bxx + 14}] [expr {$ey + 4}] -width 0 -fill $FI(red) -tags office
         $c create text [expr {$bxx + 7}] [expr {$ey - 3}] -anchor center -text $n -font FS -fill $FI(paper) -tags office
     }
+    # The night light by the office door: the one sign of life of a quiet night.
+    catch {unset ::fnight}
+    if {$::fquiet} {
+        set nx [expr {$bx1 - 8}]
+        set ny [expr {$oy1 - 16}]
+        set ::fnight [fmix $P(wall2) [fsky 14] 0.3]
+        fglow $c $nx $ny 18 $FI(gold) $::fnight nightlight 10
+        $c create oval [expr {$nx - 3}] [expr {$ny - 3}] [expr {$nx + 3}] [expr {$ny + 3}] -width 0 -fill $FI(gold)
+    }
     fr $c [expr {$x0 + 2}] $oy1 [expr {$x0 + $w - 2}] [expr {$oy1 + 6}] $P(mach)
     fr $c [expr {$x0 + 2}] $oy1 [expr {$x0 + $w - 2}] [expr {$oy1 + 1}] [fmix $P(mach) $P(edge) 0.6]
-    $c bind office <Button-1> { .nb select .nb.ask }
+    if {!$::SHARE} { $c bind office <Button-1> { .nb select .nb.ask } }
     # The plate of the day: the count of open issues.
     set cnt [fget $f dock 0]
     if {![string is integer -strict $cnt] || $cnt < 0} { set cnt 0 }
@@ -1602,7 +1929,30 @@ proc fst_bench {c phase x0 w r f ids} {
         }
         fbox $c [expr {$fx1 - 4 * $u}] [expr {$top + 4 * $u}] $fx1 $fy $P(mach) [fmix $P(mach) $P(edge) 0.45] $P(mach2) {} 1
         fbox $c $tb0 $top $tb1 [expr {$top + 4 * $u}] $FI(wood) $FI(woodhi) $FI(woodsh) {} 2
-        fworker $c $who $px $fy $u 1
+        # The stool of the worker, and a screen on the wall over the bench:
+        # lit while the session works, dark when it is off.
+        set st [fstatus $who]
+        set sy [expr {$fy - 21 * $u}]
+        set m0 [fmark $c]
+        fr $c [expr {$px - 2 * $u}] $sy [expr {$px - 1.2 * $u}] $fy [fmix $P(mach2) $FI(steel) 0.3]
+        fr $c [expr {$px + 1.2 * $u}] $sy [expr {$px + 2 * $u}] $fy [fmix $P(mach2) $FI(steel) 0.3]
+        fr $c [expr {$px - 4 * $u}] [expr {$fy - 7 * $u}] [expr {$px + 4 * $u}] [expr {$fy - 6.4 * $u}] [fmix $P(mach2) $FI(steel) 0.3]
+        fbox $c [expr {$px - 6 * $u}] [expr {$sy - 2 * $u}] [expr {$px + 6 * $u}] $sy $FI(wood) $FI(woodhi) $FI(woodsh) {} 1
+        set mx0 [expr {$tb0 + 2 * $u}]
+        set my0 [expr {$top - 30 * $u}]
+        set mx1 [expr {$mx0 + max(26, 12 * $u)}]
+        set my1 [expr {$my0 + max(18, 8 * $u)}]
+        fr $c [expr {($mx0 + $mx1) / 2 - 1}] $my1 [expr {($mx0 + $mx1) / 2 + 1}] [expr {$my1 + 3 * $u}] $P(mach2)
+        fbox $c $mx0 $my0 $mx1 $my1 $P(mach2) [fmix $P(mach2) $P(edge) 0.4] $P(shade) {} 1
+        if {$st ne "off"} {
+            set scr [expr {$P(dark) > 1 ? $FI(bluehi) : [fmix $FI(navy) $FI(bluehi) 0.55]}]
+            fr $c [expr {$mx0 + 2}] [expr {$my0 + 2}] [expr {$mx1 - 3}] [expr {$my1 - 3}] $scr
+            foreach sk {0 1 2} lw {0.6 0.4 0.7} { set yy [expr {$my0 + 4 + $sk * 3}]; if {$yy < $my1 - 4} { fr $c [expr {$mx0 + 4}] $yy [expr {$mx0 + 4 + $lw * ($mx1 - $mx0 - 9)}] [expr {$yy + 1}] [fmix $scr $FI(paper) 0.6] } }
+        } else {
+            fr $c [expr {$mx0 + 2}] [expr {$my0 + 2}] [expr {$mx1 - 3}] [expr {$my1 - 3}] [fmix $P(shade) $P(mach2) 0.3]
+        }
+        ftagfrom $c $m0 station$who
+        if {$st eq "work"} { fworker $c $who $px $fy $u 1 }
         fstack $c [fget $ids bench-$who] [expr {$tb0 + 3}] [expr {$tb1 - 3}] $top 2
         set ::fdesk($who) [list [expr {$tb1 - 8 * $u}] $top]
         set ::fbenchx($who) [list $tb0 $tb1 $top]
@@ -1661,7 +2011,7 @@ proc fst_gate {c phase x0 w r f ids} {
         dict set ::fpress pvy $pvy
         dict set ::fpress len $len
         ftagfrom $c $m0 pressbody
-        fworker $c L $lx $fy $u -1
+        if {[fstatus L] eq "work"} { fworker $c L $lx $fy $u -1 }
         set ::fdesk(L) [list [expr {$px + 30 * $m}] [expr {$fy - 7 * $m}]]
     } else {
         # Three crates under the press, then a short queue on the belt to its left.
@@ -1675,7 +2025,7 @@ proc fst_gate {c phase x0 w r f ids} {
         }
         dict set ::fpress hit [expr {$n ? $stop - 1 : $by - 2}]
         dict set ::fpress rest [expr {$fy - 104 * $m}]
-        dict set ::fpress busy [expr {$n > 0}]
+        dict set ::fpress busy [expr {$n > 0 && [fstatus L] eq "work"}]
         $c create rectangle 0 0 1 1 -width 0 -fill $FI(steelhi) -tags ram
         $c create rectangle 0 0 1 1 -width 0 -fill $P(mach) -tags ramhead
         $c create rectangle 0 0 1 1 -width 0 -fill [fmix $P(mach) $P(edge) 0.6] -tags ramhi
@@ -1729,8 +2079,13 @@ proc fst_ci {c phase x0 w r f ids} {
     global FI P
     dict with r {}
     set m [expr {0.42 * $u}]
-    set mid [expr {$x0 + $w / 2.0}]
-    set tw [expr {min(52 * $m, $w / 2.0 - $::FCW - 10)}]
+    # The workers of the QA pass stand at the right end, beside the release crate.
+    set qa {}
+    foreach who {W M L} { if {[fstatus $who] eq "qa"} { lappend qa $who } }
+    set qw [expr {[llength $qa] ? (21 + 15 * ([llength $qa] - 1)) * $u : 0}]
+    set cw [expr {$w - $qw}]
+    set mid [expr {$x0 + $cw / 2.0}]
+    set tw [expr {max(30 * $m, min(52 * $m, $cw / 2.0 - $::FCW - 10))}]
     set ht [expr {$fy - 120 * $m}]
     set lamp [fget [fget $f lamps] ci]
     switch -- $lamp { green { set lc $FI(green) } amber { set lc $FI(flame) } red { set lc $FI(redhi) } default { set lc $FI(lampoff) } }
@@ -1774,8 +2129,29 @@ proc fst_ci {c phase x0 w r f ids} {
             $c create oval [expr {$lx - 3}] [expr {$ht + 9 * $m - 3}] [expr {$lx + 3}] [expr {$ht + 9 * $m + 3}] -width 0 -fill $FI(lampoff) -tags [list tunnel cil$k]
         }
         set ::fcilights [list $nl $lc]
-        set ::fciscan [dict create mid $mid y0 [expr {$oy + 3}] y1 $by r [expr {$tw - 16 * $m}] col $lc]
+        set ::fciscan [dict create mid $mid y0 [expr {$oy + 3}] y1 $by r [expr {max(2, $tw - 16 * $m)}] col $lc]
         ftagfrom $c $m0 tunnel
+        set k 0
+        set n [llength $qa]
+        set W [winfo width $c]
+        if {$W < 200} { set W 780 }
+        foreach who $qa {
+            set qx [expr {$x0 + $cw + 8 * $u + $k * 15 * $u}]
+            fworker $c $who $qx $fy $u 1
+            $c itemconfigure wk$who-prop2 -fill $FI(paper)
+            $c itemconfigure wk$who-prop1 -fill $FI(sil)
+            # The bubble of the worker: a share of the free room of the row,
+            # from the end of the gate (or its start when the gate is free).
+            set fs [expr {$x0 + 8}]
+            if {[dict exists $edges gate]} {
+                lassign [dict get $edges gate] gx gw
+                set fs [expr {[fstatus L] eq "qa" ? $gx + 8 : $gx + $gw + 8}]
+            }
+            set b0 [expr {$fs + $k * ($W - 8 - $fs) / double($n)}]
+            set b1 [expr {$fs + ($k + 1) * ($W - 8 - $fs) / double($n) - 10}]
+            set ::fqa($who) [list $b0 [expr {min($b1, $b0 + 230)}] $r]
+            incr k
+        }
     } else {
         # The flaps of the entry and the exit (the crates ride in front of them), then the scan beam.
         set oy [expr {$ht + 24 * $m}]
@@ -1788,7 +2164,9 @@ proc fst_ci {c phase x0 w r f ids} {
         # The crates ride the belt in a queue. floortick moves them.
         set list [fget $ids ci]
         set ::fcix0 [expr {$x0 + 6}]
-        set ::fcispan [expr {max($::FCW + 4, $w - $::FCW - 12)}]
+        set qn 0
+        foreach who {W M L} { if {[fstatus $who] eq "qa"} { incr qn } }
+        set ::fcispan [expr {max($::FCW + 4, $w - ($qn ? (21 + 15 * ($qn - 1)) * $u : 0) - $::FCW - 12)}]
         set n [llength $list]
         set slots [expr {max(1, min($n, int(($::fcispan + 4) / ($::FCW + 10))))}]
         set k 0
@@ -1821,10 +2199,347 @@ proc fscan {} {
     set on [expr {($::fphase / 3) % $nl}]
     for {set k 0} {$k < $nl} {incr k} { $::FC itemconfigure cil$k -fill [expr {$k == $on ? [fmix $lc $::FI(paper) 0.4] : [fmix $lc $::FI(lampoff) 0.6]}] }
 }
+proc frelstate {f} {
+    # The state of the release: idle, building, publishing, or released.
+    # Without the key, the plane follows the shift as the truck did: it
+    # leaves at the end of QA.
+    set st [fget $f release_state]
+    if {$st in {idle building publishing released}} { return $st }
+    set qe [fget [fget $f shift] qa_end_s 0]
+    set now [fget $f now 0]
+    if {[string is integer -strict $qe] && [string is integer -strict $now] && $qe > 0 && $now > $qe} { return released }
+    return idle
+}
+proc fplane {c ox oy s state lit tags} {
+    # The cargo plane of the release: a friendly twin-prop, side view, nose
+    # to the right, with a high wing, a rear ramp toward the hangar, and its
+    # lights. ox oy is the point under the wheels at the middle; s the scale.
+    global FI P
+    set P1 [list apply {{ox oy s pts} { set r {}; foreach {x y} $pts { lappend r [expr {$ox + $x * $s}] [expr {$oy + ($y - 6) * $s}] }; return $r }} $ox $oy $s]
+    set body [fmix $FI(paper) $P(wall) [expr {0.12 + 0.28 * min(1.0, $P(dark))}]]
+    set bodyhi [fmix $body $FI(paper) 0.5]
+    set bodysh [fmix $body $P(shade) 0.3]
+    set open [expr {$state in {idle building}}]
+    set ink $FI(sil)
+    # The gear and the wheels.
+    foreach wx {-20 34} {
+        $c create line {*}[{*}$P1 [list $wx -6 $wx 2]] -fill $FI(steel) -width [expr {max(1, round(1.5 * $s))}] -tags $tags
+        $c create oval {*}[{*}$P1 [list [expr {$wx - 3.5}] -1 [expr {$wx + 3.5}] 6]] -width 0 -fill $ink -tags $tags
+        $c create oval {*}[{*}$P1 [list [expr {$wx - 1.4}] 1.1 [expr {$wx + 1.4}] 3.9]] -width 0 -fill $FI(steel) -tags $tags
+    }
+    # The rear ramp: down to the apron when it loads, up when it flies.
+    if {$open} {
+        $c create polygon {*}[{*}$P1 {-42 -12 -36 -7 -50 6 -60 6}] -width 0 -fill $bodysh -tags $tags
+        $c create polygon {*}[{*}$P1 {-41 -11 -38 -8 -51 5 -56 5}] -width 0 -fill [fmix $bodysh $P(shade) 0.4] -tags $tags
+    }
+    # The body, the fin, and the tailplane.
+    $c create polygon {*}[{*}$P1 {-51 -28 -48 -46 -42 -46 -34 -22}] -width 0 -fill $body -tags $tags
+    $c create polygon {*}[{*}$P1 {-50 -27 -48 -44 -46 -44 -46 -28}] -width 0 -fill $bodyhi -tags $tags
+    $c create polygon {*}[{*}$P1 {-40 -6 40 -6 47 -9 50 -14 48 -19 42 -22 -30 -22 -44 -27 -52 -28 -52 -24 -43 -12}] -width 0 -fill $body -tags $tags
+    $c create polygon {*}[{*}$P1 {-30 -22 42 -22 46 -20 -32 -20}] -width 0 -fill $bodyhi -tags $tags
+    $c create polygon {*}[{*}$P1 {-40 -6 40 -6 44 -8 -41 -8}] -width 0 -fill $bodysh -tags $tags
+    $c create polygon {*}[{*}$P1 {-57 -28 -40 -28 -40 -25 -55 -25}] -width 0 -fill $bodysh -tags $tags
+    # A stripe in the color of the floor, the cockpit, and the windows.
+    $c create polygon {*}[{*}$P1 {-40 -12 46 -12 47 -10 -40 -10}] -width 0 -fill $FI(warm) -tags $tags
+    set glass [expr {$lit ? $FI(window) : [fmix [fsky 6] $FI(paper) 0.3]}]
+    $c create polygon {*}[{*}$P1 {39 -19 45 -19 48 -15 39 -15}] -width 0 -fill $glass -tags $tags
+    for {set wx -24} {$wx <= 30} {incr wx 8} {
+        $c create rectangle {*}[{*}$P1 [list $wx -18 [expr {$wx + 3}] -15]] -width 0 -fill [expr {$lit ? [fmix $FI(window) $body 0.3] : [fmix $glass $body 0.3]}] -tags $tags
+    }
+    if {!$open} { $c create line {*}[{*}$P1 {-44 -22 -38 -8}] -fill $bodysh -width 1 -tags $tags }
+    # The high wing, its strut, the engine, and the prop.
+    $c create polygon {*}[{*}$P1 {-10 -25 24 -25 25 -22 -10 -22}] -width 0 -fill $bodysh -tags $tags
+    $c create polygon {*}[{*}$P1 {-10 -25 24 -25 24 -24 -10 -24}] -width 0 -fill $bodyhi -tags $tags
+    $c create line {*}[{*}$P1 {6 -22 11 -8}] -fill $bodysh -width [expr {max(1, round($s))}] -tags $tags
+    $c create polygon {*}[{*}$P1 {6 -22 23 -22 26 -19 23 -16 6 -16}] -width 0 -fill [fmix $body $FI(steel) 0.4] -tags $tags
+    $c create oval {*}[{*}$P1 {25.5 -28 27 -10}] -width 0 -fill [fmix $FI(steel) $P(wall) 0.5] -tags [concat $tags planeprop]
+    $c create line {*}[{*}$P1 {26.2 -28 26.2 -10}] -fill $ink -width [expr {max(1, round(1.2 * $s))}] -tags [concat $tags planeblade]
+    # The lights: red on the near wing tip, white on the tail, the beacon on top.
+    if {$lit} {
+        foreach {lx ly col tg} [list 24 -24 $FI(redhi) planenav -51 -28 $FI(paper) planenav 10 -26 $FI(redhi) planebeacon 50 -13 $FI(paper) planenav] {
+            $c create oval {*}[{*}$P1 [list [expr {$lx - 1.2}] [expr {$ly - 1.2}] [expr {$lx + 1.2}] [expr {$ly + 1.2}]]] -width 0 -fill $col -tags [concat $tags $tg]
+        }
+    }
+    return [{*}$P1 {-60 -46 50 6}]
+}
+proc fwindsock {c x fy h vx mph} {
+    # A windsock on a pole: it points where the wind blows, and hangs limp
+    # when the air is calm.
+    global FI P
+    fr $c [expr {$x - 1}] [expr {$fy - $h}] [expr {$x + 1}] $fy [fmix $FI(steel) $P(wall) 0.3]
+    set dir [expr {$vx >= 0 ? 1 : -1}]
+    set k [expr {max(0.0, min(1.0, $mph / 15.0))}]
+    set a [expr {(1 - $k) * 1.3}]
+    set len [expr {0.55 * $h}]
+    set y0 [expr {$fy - $h + 2}]
+    set prev [list $x $y0 6]
+    for {set i 1} {$i <= 4} {incr i} {
+        set d [expr {$len * $i / 4.0}]
+        set px [expr {$x + $dir * $d * cos($a)}]
+        set py [expr {$y0 + $d * sin($a)}]
+        set w [expr {6 - $i}]
+        lassign $prev qx qy qw
+        set col [expr {$i % 2 ? $FI(flame) : $FI(paper)}]
+        $c create polygon $qx [expr {$qy - $qw / 2.0}] $px [expr {$py - $w / 2.0}] $px [expr {$py + $w / 2.0}] $qx [expr {$qy + $qw / 2.0}] -width 0 -fill [fmix $col $P(wall) [expr {0.15 + 0.3 * min(1.0, $P(dark) / 2)}]] -tags windsock
+        set prev [list $px $py $w]
+    }
+}
+
+proc fplanespin {} {
+    # The props spin (a blade that turns, a disc that shimmers) and the
+    # beacon blinks slowly.
+    set c $::FC
+    if {![info exists ::fplaneat]} return
+    lassign $::fplaneat ox oy s
+    set ph $::fphase
+    set w [expr {[lindex {1.6 0.6 1.6 0.2} [expr {$ph % 4}]] * $s}]
+    foreach id [$c find withtag planeblade] {
+        lassign [$c coords $id] x0 y0 x1 y1
+        set cx [expr {($x0 + $x1) / 2.0}]
+        $c coords $id [expr {$cx - $w}] $y0 [expr {$cx + $w}] $y1
+    }
+    set on [expr {$ph % 12 < 2}]
+    foreach id [$c find withtag planebeacon] { $c itemconfigure $id -fill [expr {$on ? $::FI(redhi) : [fmix $::FI(redsh) $::P(wall) 0.4]}] }
+}
+proc fherostart {} {
+    # The release is out: the plane closes its ramp, spins up, taxis out to
+    # the right, and climbs away into the sky band. Only while the floor shows.
+    if {$::REDUCED} return
+    set ::fhero [dict create t 0 dx 0]
+    if {$::fair ne ""} { fairend }
+    fsfx truck
+}
+proc fherostep {} {
+    # One frame of the departure, at thirty frames a second.
+    if {![info exists ::fhero]} return
+    set c $::FC
+    dict incr ::fhero t
+    set t [dict get $::fhero t]
+    if {![info exists ::fplaneat]} { unset ::fhero; return }
+    lassign $::fplaneat ox oy s
+    set ph $::fphase
+    # The props: faster and faster.
+    set w [expr {[lindex {1.6 0.4 1.6 0.1} [expr {$t % 4}]] * $s}]
+    foreach id [$c find withtag planeblade] {
+        lassign [$c coords $id] x0 y0 x1 y1
+        set cx [expr {($x0 + $x1) / 2.0}]
+        $c coords $id [expr {$cx - $w}] $y0 [expr {$cx + $w}] $y1
+    }
+    # The taxi: a slow start (anticipation), then faster to the right.
+    if {$t >= 12} {
+        set W [winfo width $c]
+        set dist [expr {$W - $ox + 70 * $s}]
+        set q [expr {min(1.0, ($t - 12) / 40.0)}]
+        set target [expr {$dist * $q * $q}]
+        $c move plane [expr {$target - [dict get $::fhero dx]}] [expr {$t > 40 ? -0.6 * $s : 0}]
+        dict set ::fhero dx $target
+    }
+    if {$t == 44} { fairstart cargo hero 1 }
+    if {$t >= 54} {
+        $c delete plane
+        catch {unset ::fplaneat}
+        unset ::fhero
+    }
+}
+
+# ---- the air traffic of the windows: now and then a plane takes off,
+# lands, or crosses high over the far airport. Each kind has its own shape
+# (polygons for the body, the wing, the tail, and one more part), its size
+# on the screen, and its frames for one pass. Big planes are far and slow,
+# small ones nearer and quicker.
+array set ::FAIRS {
+    wide   {size 46 n 330 jet 1 body {-50 -3 -45 -9 36 -9 46 -6 50 -2 45 2 -44 2} wing {-8 -1 10 -1 -14 7 -20 7} tail {-50 -3 -50 -20 -42 -20 -30 -8} extra {-14 3 -2 3 -2 6 -14 6} tip {-17 7} nose {50 -2}}
+    narrow {size 36 n 270 jet 1 body {-50 -2 -46 -6 38 -6 46 -4 50 -1 46 1 -44 1} wing {-6 -1 8 -1 -10 5 -15 5} tail {-50 -2 -50 -16 -44 -16 -34 -6} extra {-4 1 6 1 6 4 -4 4} tip {-13 5} nose {50 -1}}
+    biz    {size 22 n 190 jet 1 body {-50 -2 -40 -7 30 -7 48 -3 50 0 44 2 -42 2} wing {0 0 12 0 -2 5 -6 5} tail {-50 -2 -48 -18 -38 -18 -36 -16 -44 -16 -38 -6} extra {-34 -9 -18 -9 -18 -5 -34 -5} tip {-4 5} nose {50 0}}
+    twin   {size 26 n 210 jet 0 body {-50 -3 -40 -7 36 -7 48 -4 50 -1 44 2 -42 2} wing {-6 -2 10 -2 10 1 -6 1} tail {-50 -3 -48 -18 -42 -18 -34 -7} extra {12 -7 13 -7 13 3 12 3} tip {10 -1} nose {50 -1}}
+    cargo  {size 32 n 250 jet 0 body {-50 -6 -44 -10 34 -10 46 -7 50 -2 44 3 -40 3 -46 -1} wing {-12 -12 18 -12 18 -9 -12 -9} tail {-50 -6 -52 -22 -44 -22 -34 -10} extra {4 -9 18 -9 18 -5 4 -5} tip {18 -10} nose {50 -2}}
+    single {size 16 n 150 jet 0 body {-50 -2 -30 -6 20 -8 40 -6 50 -2 40 2 -40 1} wing {-10 -11 20 -11 20 -8 -10 -8} tail {-50 -2 -50 -14 -42 -14 -34 -4} extra {20 2 24 2 24 6 20 6} tip {20 -9} nose {50 -2}}
+    heli   {size 15 n 230 jet 0 body {-10 -8 20 -10 34 -4 30 4 -6 4} wing {-40 -14 60 -14 60 -12 -40 -12} tail {-50 -6 -10 -4 -10 -1 -50 -4} extra {-8 7 30 7 30 8 -8 8} tip {30 -4} nose {34 -2}}
+    biplane {size 16 n 210 jet 0 body {-50 -2 -30 -5 40 -5 50 -2 40 2 -40 1} wing {-4 -12 22 -12 22 -10 -4 -10} tail {-50 -2 -50 -12 -42 -12 -34 -4} extra {-2 2 24 2 24 4 -2 4} tip {22 -11} nose {50 -2}}
+}
+proc fairitems {c x0 x1 top sill R} {
+    # The items of the air traffic for one window band, made one time for
+    # each drawing and moved with coords. The far runway sits on the hills.
+    global P FI
+    set yr [expr {$sill - 0.27 * $R}]
+    set ::fairband [list $x0 $x1 $top $sill $R $yr]
+    set rc [fmix $P(hill2) $P(shade) 0.35]
+    $c create line [expr {$x0 + 0.08 * ($x1 - $x0)}] $yr [expr {$x0 + 0.92 * ($x1 - $x0)}] $yr -fill $rc -width 2 -tags airrw
+    if {$P(lampk) > 0.3} {
+        for {set x [expr {$x0 + 0.08 * ($x1 - $x0)}]} {$x < $x0 + 0.92 * ($x1 - $x0)} {set x [expr {$x + 26}]} {
+            fr $c $x [expr {$yr - 1}] [expr {$x + 2}] [expr {$yr + 1}] [fmix $FI(gold) $rc [expr {1 - $P(lampk)}]] airrw
+        }
+    }
+    $c create line -20 -20 -21 -21 -fill $FI(paper) -width 2 -tags [list airx airc]
+    foreach part {extra wing body tail} { $c create polygon -20 -20 -21 -20 -20 -21 -width 0 -fill $P(pier) -tags [list airx air$part] }
+    foreach l {airll airn airtl airbc} { $c create oval -20 -20 -21 -21 -width 0 -fill $FI(paper) -tags [list airx $l] }
+    fairrender
+}
+proc fairstart {type kind dir} {
+    # A pass of one plane: takeoff, landing, cruise, or the hero (the plane
+    # of the release, climbing away from the tarmac).
+    if {![info exists ::fairband]} return
+    lassign $::fairband x0 x1 top sill R yr
+    set sp $::FAIRS($type)
+    set n [dict get $sp n]
+    if {$kind eq "hero"} { set n 120 }
+    set yc [expr {$top + (0.1 + 0.12 * rand()) * $R}]
+    set ::fair [dict create type $type kind $kind dir $dir t 0 n $n yc $yc]
+    fairrender
+}
+proc fairend {} {
+    set ::fair ""
+    if {[winfo exists $::FC]} { foreach t {airc airextra airwing airbody airtail airll airn airtl airbc} { fairhide $t } }
+}
+proc fairhide {t} {
+    set c $::FC
+    foreach id [$c find withtag $t] {
+        if {[$c type $id] eq "polygon"} { $c coords $id -20 -20 -21 -20 -20 -21 } else { $c coords $id -20 -20 -21 -21 }
+    }
+}
+proc fairpos {p} {
+    # The place, the pitch (degrees), and the scale of the plane at p of its pass.
+    lassign $::fairband x0 x1 top sill R yr
+    dict with ::fair {}
+    set w [expr {$x1 - $x0}]
+    set xs [expr {$dir > 0 ? $x0 + 0.12 * $w : $x1 - 0.12 * $w}]
+    set roll [expr {0.33 * $w}]
+    set yx [expr {$top + 0.06 * $R}]
+    switch -- $kind {
+        takeoff - landing {
+            set h $dir
+            set q $p
+            if {$kind eq "landing"} { set h [expr {-$dir}]; set q [expr {1 - $p}]; set xs [expr {$h > 0 ? $x0 + 0.12 * $w : $x1 - 0.12 * $w}] }
+            if {$q < 0.4} {
+                set x [expr {$xs + $h * $roll * pow($q / 0.4, 2)}]
+                set y $yr
+                set pitch [expr {$q > 0.32 ? 7 * ($q - 0.32) / 0.08 : 0}]
+            } else {
+                set k [expr {($q - 0.4) / 0.6}]
+                set x [expr {$xs + $h * ($roll + $k * (0.75 * $w))}]
+                set y [expr {$yr - ($yr - $yx) * pow($k, 1.4)}]
+                set pitch 7
+            }
+            if {$kind eq "landing"} { set pitch [expr {$q < 0.4 ? 0 : 3}] }
+            return [list $x $y $pitch 1.0 [expr {$kind eq "landing" ? -$dir : $dir}]]
+        }
+        cruise {
+            set x [expr {$dir > 0 ? $x0 - 60 + $p * ($w + 120) : $x1 + 60 - $p * ($w + 120)}]
+            set y [expr {$type eq "heli" ? $yr - 0.16 * $R : $yc}]
+            return [list $x $y 0 1.0 $dir]
+        }
+        hero {
+            set xd [expr {$x0 + 0.68 * $w}]
+            set x [expr {$xd + $p * (0.4 * $w)}]
+            set y [expr {$yr - 0.05 * $R - ($yr - $yx) * pow($p, 1.2)}]
+            return [list $x $y [expr {8 - 3 * $p}] [expr {1.1 - 0.75 * $p}] 1]
+        }
+    }
+}
+proc fairrender {} {
+    # The plane at its frame: shapes turned by the pitch, colors by the light
+    # and the weather, the lights at night, and a contrail by day.
+    if {![info exists ::fair] || $::fair eq "" || ![info exists ::fairband]} return
+    global P FI
+    set c $::FC
+    lassign $::fairband x0 x1 top sill R yr
+    dict with ::fair {}
+    set p [expr {$t / double($n)}]
+    lassign [fairpos $p] x y pitch sc h
+    set sp $::FAIRS($type)
+    set s [expr {[dict get $sp size] / 100.0 * $sc}]
+    set a [expr {-$pitch * 0.0174533}]
+    set ca [expr {cos($a)}]
+    set sa [expr {sin($a)}]
+    set T [list apply {{x y s h ca sa pts} {
+        set r {}
+        foreach {px py} $pts {
+            set px [expr {$h * $px}]
+            set rx [expr {$px * $ca - $py * $sa * $h}]
+            set ry [expr {$px * $sa * $h + $py * $ca}]
+            lappend r [expr {$x + $rx * $s}] [expr {$y + $ry * $s}]
+        }
+        return $r
+    }} $x $y $s $h $ca $sa]
+    # The colors: a silhouette of the palette by day, dark at dusk, almost
+    # nothing but its lights at night; fog and low cloud swallow it as it climbs.
+    set k [expr {int(max(0, min(19, 20 * ($y - $top) / max(1.0, $R))))}]
+    set bg [fsky $k]
+    set vis 1.0
+    if {[dict get $::WX cloud] > 0.8 || [dict get $::WX kind] eq "fog"} { set vis [expr {max(0.0, min(1.0, 1 - ($yr - $y) / (0.16 * $R)))}] }
+    if {$p > 0.94 && $kind eq "landing"} { set vis [expr {$vis * (1 - ($p - 0.94) / 0.06)}] }
+    set lk $P(lampk)
+    set body [fmix $bg [fmix $P(pier) $P(hill) [expr {0.35 * (1 - min(1.0, $P(dark)))}]] [expr {$vis * (0.92 - 0.65 * $lk)}]]
+    set dark [fmix $body $P(shade) 0.25]
+    foreach part {body wing tail extra} col [list $body $dark $body $dark] {
+        $c coords air$part {*}[{*}$T [dict get $sp $part]]
+        $c itemconfigure air$part -fill $col
+    }
+    # The lights: the near wing tip, the tail, the beacon, and a landing light low down.
+    set lights [expr {$lk > 0.2 && $vis > 0.2}]
+    if {$lights} {
+        lassign [{*}$T [dict get $sp tip]] tx ty
+        $c coords airn [expr {$tx - 1.3}] [expr {$ty - 1.3}] [expr {$tx + 1.3}] [expr {$ty + 1.3}]
+        $c itemconfigure airn -fill [expr {$h > 0 ? $FI(redhi) : $FI(greenhi)}]
+        lassign [{*}$T [lrange [dict get $sp tail] 2 3]] lx ly
+        $c coords airtl [expr {$lx - 1}] [expr {$ly - 1}] [expr {$lx + 1}] [expr {$ly + 1}]
+        $c itemconfigure airtl -fill $FI(paper)
+        lassign [{*}$T [list 0 [lindex [dict get $sp body] 3]]] bx by
+        if {$::fphase % 10 < 2} { $c coords airbc [expr {$bx - 1.3}] [expr {$by - 1.3}] [expr {$bx + 1.3}] [expr {$by + 1.3}]; $c itemconfigure airbc -fill $FI(redhi) } else { fairhide airbc }
+        if {$y > $yr - 0.12 * $R} {
+            lassign [{*}$T [dict get $sp nose]] nx ny
+            $c coords airll [expr {$nx - 2.4}] [expr {$ny - 2.4}] [expr {$nx + 2.4}] [expr {$ny + 2.4}]
+            $c itemconfigure airll -fill [fmix $FI(paper) $bg 0.15]
+        } else { fairhide airll }
+    } else {
+        foreach l {airn airtl airbc airll} { fairhide $l }
+    }
+    # A thin contrail behind a high jet by day.
+    if {$kind eq "cruise" && [dict get $sp jet] && $lk < 0.3 && [dict get $::WX cloud] < 0.6} {
+        lassign [{*}$T {-50 -2}] ex ey
+        set len [expr {min(0.3 * ($x1 - $x0), $p * ($x1 - $x0 + 120))}]
+        $c coords airc $ex $ey [expr {$ex - $h * $len}] $ey
+        $c itemconfigure airc -fill [fmix $bg $FI(paper) 0.55]
+    } else { fairhide airc }
+}
+proc fairstep {} {
+    # One world frame of the air traffic: the pass in play, or the next one
+    # after a pause of 40 to 120 seconds (longer in rain or snow, or when the
+    # floor is quiet; none in a storm, with reduced motion, or while the plane
+    # of the release departs).
+    if {$::REDUCED || ![info exists ::fairband]} return
+    if {$::fair ne ""} {
+        dict incr ::fair t
+        if {[dict get $::fair t] >= [dict get $::fair n]} { fairend; return }
+        fairrender
+        return
+    }
+    if {[info exists ::fhero]} return
+    set kind [dict get $::WX kind]
+    if {$kind eq "storm"} return
+    if {![info exists ::fairnext]} { set ::fairnext [expr {$::fphase + 200 + int(rand() * 400)}] }
+    if {$::fphase < $::fairnext} return
+    if {$::fidle > 200 && !$::fquiet} return
+    set mul [expr {($kind in {rain snow} ? 2.0 : 1.0) * ($::fquiet ? 2.5 : 1.0)}]
+    set ::fairnext [expr {$::fphase + int((400 + rand() * 800) * $mul)}]
+    set r [expr {rand()}]
+    set types {wide narrow biz twin cargo single}
+    set type [lindex $types [expr {int(rand() * [llength $types])}]]
+    if {$r > 0.92} { set type heli } elseif {$r > 0.86} { set type biplane }
+    set kr [expr {rand()}]
+    set k [expr {$kr < 0.55 ? "takeoff" : ($kr < 0.8 ? "landing" : "cruise")}]
+    if {$type in {heli biplane}} { set k cruise }
+    if {$k eq "cruise" && ([dict get $::WX cloud] > 0.8 || $kind eq "fog") && $type ne "heli"} { set k takeoff }
+    # Into the wind: a wind from the west (the right) sends them to the right.
+    set wd [fget [fget $::FLOOR weather] wind_dir]
+    set dir [expr {[string is double -strict $wd] ? ($wd >= 180 ? 1 : -1) : (rand() < 0.5 ? 1 : -1)}]
+    fairstart $type $k $dir
+}
+
 proc fst_ship {c phase x0 w r f ids} {
-    # Shipping: the release crate fills up, and the truck waits at the bay
-    # door (a cab, a trailer with the release name and a rear door, wheels
-    # with hubs). After the end of QA the truck is gone.
+    # Shipping: the release crate fills up by the hangar door. Outside on
+    # the tarmac the cargo plane of the release waits; it leaves when the
+    # release is out.
     global FI P
     dict with r {}
     if {$phase ne "back"} return
@@ -1832,67 +2547,41 @@ proc fst_ship {c phase x0 w r f ids} {
     if {$W < 200} { set W 780 }
     set bw [expr {min(max(40 * $u, 2 * $::FCW + 24), max(70, $w * 0.38))}]
     set bx [expr {$x0 + 12}]
+    # The tall hangar door to the tarmac outside: the sky, the far ground,
+    # the apron with its markings and edge lights, a windsock, and the plane.
     set dx0 [expr {$bx + $bw + 16}]
     set dx1 [expr {min($W, $x0 + $w + 10)}]
-    set tl [expr {$dx1 - $dx0 - 14}]
-    set th [expr {min(0.5 * $tl, 42 * $u, $fy - $sill - 40)}]
-    set dt [expr {$fy - $th - 22}]
+    set dw [expr {$dx1 - $dx0}]
+    set ps [expr {max(0.5, min(($dw - 34) / 118.0, ($fy - $sill - 70) / 56.0))}]
+    set dt [expr {max($sill + 40, $fy - 56 * $ps - 34)}]
     for {set k 0} {$k < 8} {incr k} {
-        fr $c $dx0 [expr {$dt + $k * ($fy - $dt) / 8.0}] $dx1 [expr {$dt + ($k + 1) * ($fy - $dt) / 8.0 + 1}] [fsky [expr {11 + $k}]]
+        fr $c $dx0 [expr {$dt + $k * ($fy - $dt) / 8.0}] $dx1 [expr {$dt + ($k + 1) * ($fy - $dt) / 8.0 + 1}] [fsky [expr {11 + $k}]] tarmac
     }
-    set hz [expr {$fy - 0.3 * ($fy - $dt)}]
-    $c create polygon $dx0 $fy $dx0 $hz [expr {$dx0 + 40}] [expr {$hz - 8}] [expr {$dx0 + 90}] [expr {$hz - 2}] [expr {$dx0 + 160}] [expr {$hz - 10}] $dx1 [expr {$hz - 4}] $dx1 $fy -width 0 -fill $P(hill2)
-    fr $c $dx0 [expr {$fy - 6}] $dx1 $fy [fmix $P(hill2) $P(ground) 0.5]
-    set sh [fget $f shift]
-    set qe [fget $sh qa_end_s 0]
-    set now [fget $f now 0]
-    set gone [expr {[string is integer -strict $qe] && [string is integer -strict $now] && $qe > 0 && $now > $qe}]
-    catch {unset ::ftruck}
-    if {!$gone && $tl > 60} {
-        set tx [expr {$dx0 + 6}]
-        set ty [expr {$fy - 4}]
-        set wr [expr {0.11 * $th}]
-        set cabw [expr {0.27 * $tl}]
-        set trw [expr {$tl - $cabw - 4}]
-        set trl [fmix $FI(paper) $P(wall) [expr {0.12 + 0.3 * $P(dark)}]]
-        set ttop [expr {$ty - $th}]
-        set tbot [expr {$ty - 2.2 * $wr}]
-        # The trailer, its rear door, and the name of the release on its side.
-        fbox $c $tx $ttop [expr {$tx + $trw}] $tbot $trl [fmix $trl $FI(paper) 0.5] [fmix $trl $P(shade) 0.3] truck 2
-        fr $c [expr {$tx + 3}] [expr {$ttop + 4}] [expr {$tx + 0.16 * $trw}] [expr {$tbot - 3}] [fmix $trl $P(shade) 0.12] truck
-        fr $c [expr {$tx + 0.16 * $trw - 1}] [expr {$ttop + 4}] [expr {$tx + 0.16 * $trw}] [expr {$tbot - 3}] [fmix $trl $P(shade) 0.4] truck
-        fr $c [expr {$tx + 0.16 * $trw - 5}] [expr {($ttop + $tbot) / 2 - 1}] [expr {$tx + 0.16 * $trw - 2}] [expr {($ttop + $tbot) / 2 + 2}] $FI(steel) truck
-        foreach hy [list [expr {$ttop + 8}] [expr {$tbot - 10}]] { fr $c [expr {$tx + 2}] $hy [expr {$tx + 5}] [expr {$hy + 3}] $FI(steel) truck }
-        set sy0 [expr {$ttop + 0.38 * ($tbot - $ttop)}]
-        fr $c [expr {$tx + 0.2 * $trw}] $sy0 [expr {$tx + $trw - 6}] [expr {$sy0 + 0.3 * ($tbot - $ttop)}] [fmix $FI(warm) $trl 0.15] truck
-        set rel [fget $f release]
-        if {$rel ne ""} {
-            set id [$c create text [expr {$tx + 0.6 * $trw}] [expr {$sy0 + 0.15 * ($tbot - $ttop)}] -anchor center -text [fshort $rel 24] -font FS -fill $FI(paper) -tags truck]
-            lassign [$c bbox $id] a b cc d
-            if {$cc - $a > 0.78 * $trw} { $c itemconfigure $id -text [fshort [string map {v1.0.0- ""} $rel] 14] }
-        }
-        # The chassis and the cab, with a window, a door, a grille, and a lamp.
-        fr $c $tx $tbot [expr {$tx + $tl}] [expr {$tbot + 0.6 * $wr}] $FI(sil) truck
-        set cx [expr {$tx + $trw + 4}]
-        set ctop [expr {$ttop + 0.22 * $th}]
-        $c create polygon $cx $tbot $cx $ctop [expr {$cx + 0.62 * $cabw}] $ctop [expr {$cx + $cabw}] [expr {$ctop + 0.4 * ($tbot - $ctop)}] [expr {$cx + $cabw}] $tbot -width 0 -fill $FI(red) -tags truck
-        fr $c $cx $ctop [expr {$cx + 0.62 * $cabw}] [expr {$ctop + 2}] $FI(redhi) truck
-        fr $c [expr {$cx + $cabw - 4}] [expr {$ctop + 0.42 * ($tbot - $ctop)}] [expr {$cx + $cabw}] $tbot $FI(redsh) truck
-        set glass [expr {$P(lit) ? $FI(window) : [fmix [fsky 6] $FI(paper) 0.3]}]
-        $c create polygon [expr {$cx + 0.4 * $cabw}] [expr {$ctop + 4}] [expr {$cx + 0.6 * $cabw}] [expr {$ctop + 4}] [expr {$cx + 0.9 * $cabw}] [expr {$ctop + 0.38 * ($tbot - $ctop)}] [expr {$cx + 0.4 * $cabw}] [expr {$ctop + 0.38 * ($tbot - $ctop)}] -width 0 -fill $glass -tags truck
-        fr $c [expr {$cx + 0.35 * $cabw}] [expr {$ctop + 4}] [expr {$cx + 0.35 * $cabw + 1}] [expr {$tbot - 3}] $FI(redsh) truck
-        fr $c [expr {$cx + 0.45 * $cabw}] [expr {$ctop + 0.5 * ($tbot - $ctop)}] [expr {$cx + 0.55 * $cabw}] [expr {$ctop + 0.5 * ($tbot - $ctop) + 2}] $FI(sil) truck
-        fr $c [expr {$cx + $cabw - 3}] [expr {$tbot - 0.3 * ($tbot - $ctop)}] [expr {$cx + $cabw + 1}] [expr {$tbot - 0.18 * ($tbot - $ctop)}] [expr {$P(lit) ? $FI(gold) : $FI(paper)}] truck
-        fr $c [expr {$cx - 2}] [expr {$ttop - 0.08 * $th}] [expr {$cx + 1}] [expr {$ctop + 6}] $FI(steel) truck
-        foreach wx [list [expr {$tx + 0.18 * $trw}] [expr {$tx + 0.36 * $trw}] [expr {$cx + 0.62 * $cabw}]] {
-            $c create oval [expr {$wx - $wr}] [expr {$ty - 2 * $wr}] [expr {$wx + $wr}] $ty -width 0 -fill [fmix $FI(sil) $FI(steel) 0.3] -tags truck
-            $c create oval [expr {$wx - 0.8 * $wr}] [expr {$ty - 1.8 * $wr}] [expr {$wx + 0.8 * $wr}] [expr {$ty - 0.2 * $wr}] -width 0 -fill $FI(sil) -tags truck
-            $c create oval [expr {$wx - 0.5 * $wr}] [expr {$ty - 1.5 * $wr}] [expr {$wx + 0.5 * $wr}] [expr {$ty - 0.5 * $wr}] -width 0 -fill $FI(steel) -tags truck
-            $c create oval [expr {$wx - 0.18 * $wr}] [expr {$ty - 1.18 * $wr}] [expr {$wx + 0.18 * $wr}] [expr {$ty - 0.82 * $wr}] -width 0 -fill $FI(steelhi) -tags truck
-        }
-        set ::ftruck [list [expr {$cx - 0.5}] [expr {$ttop - 0.08 * $th}]]
+    set hz [expr {$fy - 0.36 * ($fy - $dt)}]
+    $c create polygon $dx0 $fy $dx0 $hz [expr {$dx0 + 40}] [expr {$hz - 8}] [expr {$dx0 + 90}] [expr {$hz - 2}] [expr {$dx0 + 160}] [expr {$hz - 10}] $dx1 [expr {$hz - 4}] $dx1 $fy -width 0 -fill $P(hill2) -tags tarmac
+    set apron [fmix $P(hill2) $P(ground) 0.55]
+    fr $c $dx0 [expr {$fy - 14}] $dx1 $fy $apron tarmac
+    fr $c $dx0 [expr {$fy - 14}] $dx1 [expr {$fy - 13}] [fmix $apron $P(edge) 0.5] tarmac
+    for {set x [expr {$dx0 + 6}]} {$x < $dx1 - 8} {set x [expr {$x + 22}]} { fr $c $x [expr {$fy - 6}] [expr {$x + 12}] [expr {$fy - 4}] [fmix $FI(gold) $apron 0.35] tarmac }
+    set lk $P(lampk)
+    for {set x [expr {$dx0 + 12}]} {$x < $dx1 - 4} {set x [expr {$x + 34}]} {
+        set col [expr {$lk > 0.2 ? [fmix $FI(steel) #8fb4ff $lk] : [fmix $FI(steel) $apron 0.3]}]
+        $c create oval [expr {$x - 1.5}] [expr {$fy - 16}] [expr {$x + 1.5}] [expr {$fy - 13}] -width 0 -fill $col -tags [list tarmac apronlight]
     }
-    # The door frame with a rolled shutter and stripes on the jamb.
+    fwindsock $c [expr {min($W - 8, $dx1) - 16}] [expr {$fy - 12}] [expr {min(44, 0.45 * ($fy - $dt))}] [dict get $::WX vx] [dict get $::WX mph]
+    # The plane of the release: parked with its ramp down while the release
+    # builds, closed with spinning props while it publishes, gone when it is out.
+    set st [frelstate $f]
+    catch {unset ::fplaneat}
+    set show [expr {$st ne "released" || [info exists ::fhero]}]
+    if {$show && $dw > 80} {
+        set lit [expr {$lk > 0.2 && !$::fquiet}]
+        set ox [expr {$dx0 + 8 + 60 * $ps}]
+        set ost [expr {[info exists ::fhero] ? "publishing" : $st}]
+        fplane $c $ox [expr {$fy - 6}] $ps $ost $lit plane
+        set ::fplaneat [list $ox [expr {$fy - 6}] $ps $ost]
+    }
+    # The door frame with the rolled door and stripes on the jamb.
     fr $c [expr {$dx0 - 8}] [expr {$dt - 8}] $dx1 $dt $P(pier)
     fr $c $dx0 $dt $dx1 [expr {$dt + 10}] $P(mach2)
     for {set y [expr {$dt + 3}]} {$y < $dt + 10} {set y [expr {$y + 3}]} { fr $c $dx0 $y $dx1 [expr {$y + 1}] [fmix $P(mach2) $P(edge) 0.35] }
@@ -1900,7 +2589,8 @@ proc fst_ship {c phase x0 w r f ids} {
     for {set y $dt} {$y < $fy - 6} {set y [expr {$y + 12}]} {
         fr $c [expr {$dx0 - 7}] $y [expr {$dx0 - 2}] [expr {$y + 6}] [fmix $FI(gold) $P(pier) 0.3]
     }
-    set gl [$c create text [expr {($dx0 + $dx1) / 2.0}] [expr {$dt - 14}] -anchor s -text "HANGAR FLOOR" -font FS -fill $FI(gold)]
+    # The sign on the wall by the door: the name of the place outside.
+    set gl [$c create text [expr {($dx0 + $dx1) / 2.0}] [expr {$dt - 14}] -anchor s -text "THE TARMAC" -font FS -fill $FI(gold)]
     lassign [$c bbox $gl] a b cc d
     if {$cc > $W - 10} { $c move $gl [expr {$W - 10 - $cc}] 0 }
     if {$a < $dx0 - 8} { $c move $gl [expr {$dx0 - 8 - $a}] 0 }
@@ -1925,7 +2615,7 @@ proc fst_ship {c phase x0 w r f ids} {
     $c create text [expr {$bx + $bw / 2.0}] [expr {$fy - $rim / 2.0}] -anchor center -text [expr {$bw >= 96 ? "[llength $list] SHIPPED" : [llength $list]}] -font FS -fill $FI(paper)
     ftagfrom $c $m0 shipbox
     set ::fshipbox [list [expr {$bx + $bw / 2.0}] [expr {$fy - $ch / 2.0}]]
-    if {![info exists ::ftruck] && [fget $f release] ne ""} {
+    if {[fget $f release] ne ""} {
         $c create text [expr {$bx + $bw / 2.0}] [expr {$fy + 8}] -anchor n -width [expr {$bw + 10}] -justify center -text [fshort [fget $f release] 40] -font FS -fill $FI(text)
     }
 }
@@ -1979,9 +2669,13 @@ proc fhud {c W f hud} {
     set x1 [expr {$W - 52}]
     set what "SHIFT"
     if {$ok && [string is integer -strict $now] && $now > 0} {
-        set phase [expr {$now < $we ? "work" : ($now < $qe ? "QA" : "the truck left")}]
+        set phase [expr {$now < $we ? "work" : ($now < $qe ? "QA" : "the plane left")}]
+        if {[frelstate $f] eq "released"} { set phase "the plane left" } elseif {[frelstate $f] eq "publishing"} { set phase "the plane is ready to go" }
+        # A release that still builds after the end of QA: the plane waits.
+        if {[fget $f release_state] in {idle building} && $phase eq "the plane left"} { set phase "the plane waits" }
         set what "now [string trim "[fget $f now_et] $::TZLABEL"]  ·  $phase"
     }
+    if {[fget $f snapshot] ne ""} { set what "snapshot of [fget $f snapshot]" }
     $c create text $x0 7 -anchor nw -text $what -font FS -fill $FI(text) -tags shift
     if {!$ok} {
         fsoundbtn $c $W $hud
@@ -2081,7 +2775,7 @@ proc fslidestart {key from to old new {who ""}} {
     if {$to eq "back" || $from eq "back"} { set lane [expr {[dict get $r ret] - $::FCH}] }
     set sA -1
     set sB -1
-    set carrier [expr {$who in {W M} && [info exists ::fwk($who)] && [info exists ::fbenchx($who)]}]
+    set carrier [expr {$who in {W M} && [fstatus $who] eq "work" && [info exists ::fwk($who)] && [info exists ::fbenchx($who)]}]
     if {$carrier && $from eq "bench" && abs($oy - $ny) < 260} {
         lassign $::fbenchx($who) tb0 tb1 top
         set hy [expr {[dict get $::fwk($who) fy] - 40 * $u}]
@@ -2109,7 +2803,10 @@ proc fslidestart {key from to old new {who ""}} {
     }
     set n [expr {max(14, min(40, int($len / 12)))}]
     set ::fslide($key) [list $pts $len 0 $n $from $to [expr {$carrier ? $who : ""}] $sA $sB]
-    switch -- $to { gate - ci { fsfx belt } back { fsfx reject } bench { fsfx belt } }
+    # A crate of a worker that is off moves with no sound.
+    if {$who eq "" || [fstatus $who] ne "off"} {
+        switch -- $to { gate - ci { fsfx belt } back { fsfx reject } bench { fsfx belt } }
+    }
 }
 proc fcarrystep {tag key nx ny} {
     # The author walks with the crate in the hands, then goes back home.
@@ -2153,8 +2850,14 @@ proc floordrag {y} {
     set ::fdrag [list $y 1]
 }
 proc fslideat {key} {
+    # Two frames of anticipation (the crate waits while the hands take it),
+    # the eased path, and a settle of two frames when it lands.
     lassign $::fslide($key) pts len k n
-    set s [expr {[fease [expr {$k / double($n)}]] * $len}]
+    if {$k > $n} {
+        lassign [lrange $pts end-1 end] ex ey
+        return [list $ex [expr {$ey + ($k == $n + 1 ? 2 : 0)}]]
+    }
+    set s [expr {[fease [expr {max(0, $k - 2) / double(max(1, $n - 2))}]] * $len}]
     set prev [lrange $pts 0 1]
     foreach {a b} [lrange $pts 2 end] {
         lassign $prev pa pb
@@ -2167,241 +2870,296 @@ proc fslideat {key} {
 }
 # ---- the talk: the sessions send each other messages and files. The
 # player shows them one by one, oldest to newest, then rests and loops.
-proc ftalkkey {m} { return "[fget $m at_et]|[fget $m from]|[fget $m to]|[fget $m text]" }
-proc ftalkcur {} {
-    set i [dict get $::ftk i]
-    if {$i < 0 || $i >= [llength $::ftalk]} { return "" }
-    return [lindex $::ftalk $i]
+proc ftalkkey {m} { return "[fget $m at_s]|[fget $m from]|[fget $m to]|[fget $m text]" }
+proc fxpresent {who} {
+    # A worker that can take part in an exchange: on the floor and not off.
+    expr {[info exists ::fwk($who)] && [fstatus $who] ne "off"}
 }
-proc ftalkstep {} {
-    if {![llength $::ftalk]} return
+proc fxqueue {m fresh} {
+    # A new talk entry waits its turn. Each entry plays one time.
+    lappend ::fxq [list $m $fresh]
+}
+proc fxnext {} {
+    # The next entry that can play: its sender and at least one receiver are
+    # on the floor. An entry with a worker that is off plays nothing.
+    while {[llength $::fxq]} {
+        lassign [lindex $::fxq 0] m fresh
+        set ::fxq [lrange $::fxq 1 end]
+        set from [fget $m from]
+        set to [fget $m to]
+        if {![fxpresent $from]} continue
+        set rs {}
+        foreach o [expr {$to eq "all" ? {W M L} : [list $to]}] { if {$o ne $from && [fxpresent $o]} { lappend rs $o } }
+        if {![llength $rs]} continue
+        if {$to ne "all" && ![fxpresent $to]} continue
+        set kind [expr {[fget $m kind] eq "file" ? "file" : "msg"}]
+        set ::fx [dict create m $m from $from rs $rs kind $kind fresh $fresh t 0]
+        fxcreate
+        if {$fresh} { fsfx [expr {$kind eq "file" ? "file" : "msg"}] }
+        return 1
+    }
+    set ::fx ""
+    return 0
+}
+# The frames of an exchange, at 30 frames a second.
+#   msg:  turn 0-4, mark 3-10, flight 8-32, look 26-33, nod 33, bubble 32,
+#         arm down 36-44, motion ends 48, the bubble holds to 138.
+#   file: turn 0-4, reach 3-10, pick 10, lift 10-14, flight 14-38, catch
+#         36-40, tick 42-48, motion ends 54, the bubble holds to 144.
+array set ::FXT {msg,fly0 8 msg,fly1 32 msg,end 48 msg,hold 138 file,fly0 14 file,fly1 38 file,end 54 file,hold 144}
+proc fxcreate {} {
+    # The items of the exchange in play: they move with fxrender.
+    global FI P
     set c $::FC
-    set rest [dict get $::ftk rest]
-    if {$rest > 0} {
-        dict set ::ftk rest [expr {$rest - 1}]
-        if {$rest == 1} { dict set ::ftk i 0; dict set ::ftk t 0 }
-        return
-    }
-    if {[dict get $::ftk i] < 0} { dict set ::ftk i 0; dict set ::ftk t 0 }
-    set m [ftalkcur]
-    set t [dict get $::ftk t]
-    set from [fget $m from]
-    set to [fget $m to]
-    if {![info exists ::fwk($from)]} { fnexttalk; return }
-    set others [expr {$to eq "all" ? [lsearch -all -inline -not -exact {W M L} $from] : [list $to]}]
-    set others [lmap o $others { expr {[info exists ::fwk($o)] && $o ne $from ? $o : [continue]} }]
-    if {![llength $others]} { fnexttalk; return }
-    set lis [lindex $others 0]
-    set sx [dict get $::fwk($from) home]
-    set lx [dict get $::fwk($lis) home]
-    set same [expr {[dict get $::fwk($from) fy] == [dict get $::fwk($lis) fy]}]
-    set u [dict get $::fwk($from) u]
-    set dir [expr {$lx >= $sx ? 1 : -1}]
-    set step [expr {$same ? $dir * min(7 * $u, abs($lx - $sx) / 3.0) : 0}]
-    if {$t == 0} {
-        # A new message: each worker back home, with its own bubble.
-        $c delete tok
-        set ::ftoks {}
-        foreach w {W M L} {
-            if {![info exists ::fwk($w)]} continue
-            dict set ::fwk($w) x [dict get $::fwk($w) home]
-            dict set ::fwk($w) d [dict get $::fwk($w) d0]
-            dict set ::fwk($w) mode [fwmode $w]
-            dict set ::fwk($w) walk 0
-            fbubbleof $w work [fnow $w]
+    $c delete fx
+    if {$::fx eq ""} return
+    dict with ::fx {}
+    if {$::REDUCED} { fxrender 1; return }
+    if {$kind eq "msg"} {
+        # A speech mark: a small paper chip with three dots, over the sender.
+        $c create polygon 0 0 1 1 2 2 -width 0 -fill [fmix $P(shade) $P(wall) 0.4] -tags [list fx fxmarks]
+        $c create polygon 0 0 1 1 2 2 -fill $FI(paper) -outline $FI(gold) -width 1 -tags [list fx fxmark]
+        foreach k {0 1 2} { $c create oval 0 0 1 1 -width 0 -fill $FI(paperink) -tags [list fx fxmd$k] }
+        # A dotted arc of light to each receiver.
+        foreach r $rs {
+            for {set k 0} {$k < 6} {incr k} {
+                set f [expr {1 - $k / 6.0}]
+                $c create oval 0 0 1 1 -width 0 -fill [fmix $P(wall) $FI(gold) [expr {0.35 + 0.65 * $f}]] -tags [list fx fxd$r-$k]
+            }
+            $c create oval 0 0 1 1 -width 0 -fill $FI(paper) -tags [list fx fxc$r]
         }
-        dict set ::fwk($from) mode talk
-        dict set ::fwk($from) d $dir
-        foreach o $others {
-            set od [expr {$sx >= [dict get $::fwk($o) home] ? 1 : -1}]
-            dict set ::fwk($o) d $od
-        }
-    }
-    if {$t <= 8} {
-        dict set ::fwk($from) x [expr {$sx + $step * [fease [expr {$t / 8.0}]]}]
-        dict set ::fwk($from) walk [expr {$t < 8 && $step != 0}]
-    }
-    if {$t == 8} {
-        foreach o $others { if {![info exists ::fcarry($o)]} { dict set ::fwk($o) mode listen } }
-        set meta "to [expr {$to eq "all" ? "everyone" : [fwho $to]}] · [fget $m at_et]"
-        if {[fget $m kind] eq "file"} { set meta "file $meta" }
-        fbubbleof $from talk [fget $m text] $meta
-    }
-    if {$t == 10} {
-        if {[fget $m kind] eq "file"} { dict set ::fwk($from) mode give }
-        foreach o $others { ftokstart $from $o [fget $m kind] }
-        if {[dict get $::ftk fresh]} { fsfx [expr {[fget $m kind] eq "file" ? "file" : "msg"}] }
-    }
-    if {$t > 10 && $t <= 28} { ftokmove [expr {($t - 10) / 18.0}] }
-    if {$t == 14} { dict set ::fwk($from) mode talk }
-    if {$t == 28} {
-        ftokland
-        foreach o $others { dict set ::fwk($o) nod 4 }
-    }
-    # The receiver puts the file away when it steps back.
-    if {$t == 36} { $c delete tok }
-    # The receiver of a file steps toward it and takes it.
-    if {[fget $m kind] eq "file" && $t >= 22 && $t <= 36} {
-        foreach o $others {
-            if {[info exists ::fcarry($o)]} continue
-            set oh [dict get $::fwk($o) home]
-            set od [expr {$sx >= $oh ? 1 : -1}]
-            set ou [dict get $::fwk($o) u]
-            set k [expr {$t <= 29 ? [fease [expr {($t - 22) / 7.0}]] : 1 - [fease [expr {($t - 29) / 7.0}]]}]
-            dict set ::fwk($o) x [expr {$oh + $od * 5 * $ou * $k}]
-            dict set ::fwk($o) walk [expr {$t != 29 && $t < 36}]
-            dict set ::fwk($o) mode [expr {$t < 33 ? "take" : "listen"}]
-        }
-    }
-    if {$t >= 48 && $t <= 56} {
-        dict set ::fwk($from) x [expr {$sx + $step * (1 - [fease [expr {($t - 48) / 8.0}]])}]
-        dict set ::fwk($from) walk [expr {$t < 56 && $step != 0}]
-    }
-    if {$t == 56} {
-        foreach w [list $from {*}$others] { dict set ::fwk($w) d [dict get $::fwk($w) d0]; dict set ::fwk($w) mode [fwmode $w] }
-        fbubbleof $from work [fnow $from]
-    }
-    if {$t >= 60} {
-        $c delete tok tokdoc
-        dict set ::ftk fresh 0
-        fnexttalk
-        return
-    }
-    dict set ::ftk t [expr {$t + 1}]
-}
-# A new drawing keeps the message in play: the speaker, the bubble, and the token.
-proc ftalkrestore {} {
-    set m [ftalkcur]
-    set t [dict get $::ftk t]
-    if {$m eq "" || $t <= 0 || [dict get $::ftk rest] > 0} return
-    set from [fget $m from]
-    set to [fget $m to]
-    if {![info exists ::fwk($from)]} return
-    set others {}
-    foreach o [expr {$to eq "all" ? {W M L} : [list $to]}] { if {$o ne $from && [info exists ::fwk($o)]} { lappend others $o } }
-    if {![llength $others]} return
-    set lis [lindex $others 0]
-    set sx [dict get $::fwk($from) home]
-    set lx [dict get $::fwk($lis) home]
-    set u [dict get $::fwk($from) u]
-    set dir [expr {$lx >= $sx ? 1 : -1}]
-    set same [expr {[dict get $::fwk($from) fy] == [dict get $::fwk($lis) fy]}]
-    set step [expr {$same ? $dir * min(7 * $u, abs($lx - $sx) / 3.0) : 0}]
-    if {$t >= 56} return
-    dict set ::fwk($from) mode talk
-    dict set ::fwk($from) d $dir
-    foreach o $others { dict set ::fwk($o) d [expr {$sx >= [dict get $::fwk($o) home] ? 1 : -1}] }
-    set k [expr {$t <= 8 ? [fease [expr {$t / 8.0}]] : ($t < 48 ? 1.0 : 1 - [fease [expr {($t - 48) / 8.0}]])}]
-    dict set ::fwk($from) x [expr {$sx + $step * $k}]
-    foreach w [list $from {*}$others] { fpose $w }
-    if {$t >= 8} {
-        set meta "to [expr {$to eq "all" ? "everyone" : [fwho $to]}] · [fget $m at_et]"
-        if {[fget $m kind] eq "file"} { set meta "file $meta" }
-        fbubbleof $from talk [fget $m text] $meta
-    }
-    if {$t > 10} {
-        foreach o $others { ftokstart $from $o [fget $m kind] }
-        if {$t < 28} { ftokmove [expr {($t - 10) / 18.0}] } else { ftokmove 1.0; if {[fget $m kind] ne "file"} { $::FC delete tok; set ::ftoks {} } else { set ::ftoks {} } }
-    }
-}
-proc fnexttalk {} {
-    set i [dict get $::ftk i]
-    if {$i + 1 < [llength $::ftalk]} {
-        dict set ::ftk i [expr {$i + 1}]
-        dict set ::ftk t 0
     } else {
-        dict set ::ftk rest 150
+        foreach r $rs {
+            $c create oval 0 0 1 1 -width 0 -fill [fmix $P(ground) $P(shade) 0.6] -tags [list fx fxs$r]
+            $c create polygon 0 0 1 1 2 2 -fill $FI(paper) -outline [fmix $FI(paperink) $FI(paper) 0.45] -width 1 -tags [list fx fxp$r]
+            foreach k {0 1 2} { $c create line 0 0 1 1 -fill [fmix $FI(paperink) $FI(paper) 0.55] -width 1 -tags [list fx fxl$r-$k] }
+            $c create line 0 0 1 1 -fill $FI(green) -width 3 -capstyle round -tags [list fx fxt$r]
+        }
+    }
+    fxrender 1
+}
+proc fxhide {c tags} {
+    # Moves items out of sight: four coordinates, or six for a polygon.
+    foreach tg $tags {
+        foreach id [$c find withtag $tg] {
+            if {[$c type $id] eq "polygon"} { $c coords $id -20 -20 -21 -20 -20 -21 } else { $c coords $id -20 -20 -21 -21 }
+        }
     }
 }
-proc fwmode {who} { expr {[fnow $who] ne "" ? "work" : "idle"} }
-proc fbubbleof {who kind text {meta ""}} {
+proc fxpt {w lx ly} {
+    # A point in the local units of a worker (x to the front, y up).
+    set u [dict get $::fwk($w) u]
+    list [expr {[dict get $::fwk($w) x] + [dict get $::fwk($w) d] * $lx * $u}] [expr {[dict get $::fwk($w) fy] + $ly * $u}]
+}
+proc fxarc {a b h p} {
+    # A point at p (0 to 1) of an arc from a to b that rises by h.
+    lassign $a ax ay
+    lassign $b bx by
+    list [expr {$ax + ($bx - $ax) * $p}] [expr {$ay + ($by - $ay) * $p - 4 * $h * $p * (1 - $p)}]
+}
+proc fxpaper {c tag x y w h a} {
+    # A paper of w by h at x y, turned by a degrees.
+    set ca [expr {cos($a * 0.0174533)}]
+    set sa [expr {sin($a * 0.0174533)}]
+    set pts {}
+    foreach {px py} [list [expr {-$w / 2}] [expr {-$h / 2}] [expr {$w / 2}] [expr {-$h / 2}] [expr {$w / 2}] [expr {$h / 2}] [expr {-$w / 2}] [expr {$h / 2}]] {
+        lappend pts [expr {$x + $px * $ca - $py * $sa}] [expr {$y + $px * $sa + $py * $ca}]
+    }
+    $c coords fxp$tag {*}$pts
+    foreach k {0 1 2} {
+        set ly [expr {-$h / 2 + $h * (0.28 + 0.2 * $k)}]
+        set lx0 [expr {-$w / 2 + 2}]
+        set lx1 [expr {$w / 2 - 2 - ($k == 2 ? $w * 0.3 : 0)}]
+        $c coords fxl$tag-$k [expr {$x + $lx0 * $ca - $ly * $sa}] [expr {$y + $lx0 * $sa + $ly * $ca}] [expr {$x + $lx1 * $ca - $ly * $sa}] [expr {$y + $lx1 * $sa + $ly * $ca}]
+    }
+}
+proc fxrender {{force 0}} {
+    # The exchange at its frame t: the poses of the workers, the bubbles,
+    # and the positions of its items. A new drawing calls it again.
+    if {$::fx eq ""} return
+    set c $::FC
+    dict with ::fx {}
+    set from_ok [info exists ::fwk($from)]
+    if {!$from_ok} return
+    set sx [dict get $::fwk($from) home]
+    set r0 [lindex $rs 0]
+    set dS [expr {[dict get $::fwk($r0) home] >= $sx ? 1 : -1}]
+    set hold $::FXT($kind,hold)
+    set fly0 $::FXT($kind,fly0)
+    set fly1 $::FXT($kind,fly1)
+    set meta "from [fwho $from] · [fget $m at_et]"
+    if {$kind eq "file"} { set meta "a file $meta" }
+    if {$::REDUCED} {
+        # Reduced motion: no flight; the bubble of each receiver fades in.
+        if {$t <= 6 || $force} { foreach r $rs { fbubbleof $r talk [fget $m text] $meta [expr {min(1.0, $t / 6.0)}] } }
+        return
+    }
+    # The turn: a short dip first (anticipation), then both face each other.
+    if {$t == 0} { dict set ::fwk($from) nod 1 }
+    if {$t >= 2 && $t < $hold} {
+        dict set ::fwk($from) d $dS
+        foreach r $rs { dict set ::fwk($r) d [expr {$sx >= [dict get $::fwk($r) home] ? 1 : -1}] }
+    }
+    if {$kind eq "msg"} {
+        dict set ::fwk($from) mode [expr {$t >= 3 && $t < 36 ? "talk" : ($t >= 36 && $t < 44 ? "listen" : [fwmode $from])}]
+        # The speech mark pops with a squash, then shrinks away at the start of the flight.
+        if {$t >= 3 && $t < 14} {
+            set q [expr {($t - 3) / 6.0}]
+            set s [expr {$t < 9 ? min(1.2, $q * 1.25) : ($t < 11 ? 1.2 - 0.1 * ($t - 9) : 1.0 - 0.33 * ($t - 11))}]
+            set sq [expr {$t == 9 ? 0.82 : 1.0}]
+            set u [dict get $::fwk($from) u]
+            lassign [fxpt $from 9 -60] mx my
+            set hw [expr {6 * $u * $s / $sq}]
+            set hh [expr {4 * $u * $s * $sq}]
+            $c coords fxmark {*}[fpanel [expr {$mx - $hw}] [expr {$my - $hh}] [expr {$mx + $hw}] [expr {$my + $hh}] 2]
+            $c coords fxmarks {*}[fpanel [expr {$mx - $hw + 2}] [expr {$my - $hh + 2}] [expr {$mx + $hw + 2}] [expr {$my + $hh + 2}] 2]
+            foreach k {0 1 2} {
+                set dx [expr {($k - 1) * 3 * $u * $s}]
+                set rr [expr {max(1, 0.8 * $u * $s)}]
+                $c coords fxmd$k [expr {$mx + $dx - $rr}] [expr {$my - $rr}] [expr {$mx + $dx + $rr}] [expr {$my + $rr}]
+            }
+        } else {
+            fxhide $c {fxmark fxmarks fxmd0 fxmd1 fxmd2}
+        }
+        # The dotted arc: a head of light and a trail, eased in and out.
+        foreach r $rs {
+            set a [fxpt $from 7 -47]
+            set b [fxpt $r 7 -49]
+            set dist [expr {abs([lindex $b 0] - [lindex $a 0])}]
+            set u [dict get $::fwk($from) u]
+            # The arc peaks at the height of the heads, over any stack of crates.
+            set h [expr {max(12 * $u, min(16 * $u, 6 * $u + 0.1 * $dist))}]
+            set p [fease [expr {($t - $fly0) / double($fly1 - $fly0)}]]
+            for {set k 0} {$k < 6} {incr k} {
+                set pk [expr {$p - 0.07 * $k}]
+                if {$t < $fly0 || $t > $fly1 + 4 || $pk < 0 || ($t > $fly1 && $k < $t - $fly1)} { $c coords fxd$r-$k -20 -20 -20 -20; continue }
+                lassign [fxarc $a $b $h [expr {min(1.0, $pk)}]] x y
+                set rr [expr {(2.4 - 0.25 * $k) * max(1.0, $u * 0.6)}]
+                $c coords fxd$r-$k [expr {$x - $rr}] [expr {$y - $rr}] [expr {$x + $rr}] [expr {$y + $rr}]
+            }
+            if {$t >= $fly0 && $t <= $fly1} {
+                lassign [fxarc $a $b $h $p] x y
+                $c coords fxc$r [expr {$x - 1.5}] [expr {$y - 1.5}] [expr {$x + 1.5}] [expr {$y + 1.5}]
+            } else {
+                $c coords fxc$r -20 -20 -20 -20
+            }
+        }
+    } else {
+        # The file: reach to the bench, pick a paper, throw it on an arc.
+        dict set ::fwk($from) mode [expr {$t >= 3 && $t < 10 ? "push" : ($t >= 10 && $t < 18 ? "give" : ($t >= 18 && $t < 26 ? "listen" : [fwmode $from]))}]
+        foreach r $rs {
+            set u [dict get $::fwk($r) u]
+            set a [fxpt $from 14 -33]
+            set b [fxpt $r 8 -31]
+            set pw [expr {9 * $u}]
+            set ph [expr {12 * $u}]
+            set fy [dict get $::fwk($r) fy]
+            if {$t < 10} {
+                fxhide $c [list fxp$r fxs$r fxt$r fxl$r-0 fxl$r-1 fxl$r-2]
+                continue
+            }
+            if {$t < $fly0} {
+                # Lifted from the bench to the hand.
+                lassign [fxpt $from 13 -27] x0 y0
+                set q [fease [expr {($t - 10) / 4.0}]]
+                set x [expr {$x0 + ([lindex $a 0] - $x0) * $q}]
+                set y [expr {$y0 + ([lindex $a 1] - $y0) * $q}]
+                set ang 0
+            } elseif {$t <= $fly1} {
+                set p [fease [expr {($t - $fly0) / double($fly1 - $fly0)}]]
+                set dist [expr {abs([lindex $b 0] - [lindex $a 0])}]
+                set h [expr {max(27 * $u, min(32 * $u, 20 * $u + 0.08 * $dist))}]
+                lassign [fxarc $a $b $h $p] x y
+                set ang [expr {-22 * sin($p * 3.14159) * ($dS)}]
+            } else {
+                # Caught, with a small settle in the hand.
+                lassign [fxpt $r 8 -31] x y
+                set y [expr {$y + ($t == $fly1 + 1 ? 2 : ($t == $fly1 + 2 ? -1 : 0))}]
+                set ang 0
+            }
+            fxpaper $c $r $x $y $pw $ph $ang
+            # The shadow on the floor: small and pale when the paper is high.
+            set hgt [expr {max(0.0, $fy - $y)}]
+            set sw [expr {$pw * max(0.35, 1.0 - $hgt / (90.0 * $u))}]
+            if {$t <= $fly1} {
+                $c coords fxs$r [expr {$x - $sw}] [expr {$fy - 2}] [expr {$x + $sw}] [expr {$fy + 3}]
+            } else {
+                $c coords fxs$r -20 -20 -20 -20
+            }
+            # The tick: a stamp on the paper when it is caught.
+            if {$t >= 42} {
+                set q [expr {min(1.0, ($t - 42) / 4.0)}]
+                set s [expr {$q < 1 ? 1.3 * $q : 1.0}]
+                $c coords fxt$r [expr {$x - 2.5 * $u * $s}] [expr {$y + 0.5 * $u * $s}] [expr {$x - 0.5 * $u * $s}] [expr {$y + 2.5 * $u * $s}] [expr {$x + 3 * $u * $s}] [expr {$y - 2.5 * $u * $s}]
+            } else {
+                $c coords fxt$r -20 -20 -20 -20
+            }
+            if {$t > $::FXT(file,end) + 30} { fxhide $c [list fxp$r fxt$r fxl$r-0 fxl$r-1 fxl$r-2] }
+        }
+    }
+    # The receivers: they look up as the message comes, take it, and nod.
+    set arrive [expr {$fly1 - 4}]
+    foreach r $rs {
+        dict set ::fwk($r) look [expr {$t >= $arrive - 6 && $t < $fly1 + 2}]
+        if {$kind eq "file"} {
+            dict set ::fwk($r) mode [expr {$t >= $fly1 - 8 && $t < $::FXT(file,end) + 30 ? "listen" : [fwmode $r]}]
+        } else {
+            dict set ::fwk($r) mode [expr {$t >= $arrive - 6 && $t < $fly1 + 12 ? "listen" : [fwmode $r]}]
+        }
+        if {$t == $fly1 + 1} { dict set ::fwk($r) nod 1 }
+    }
+    # The bubble of each receiver opens when the message arrives.
+    if {$t < $hold && ($t == $fly1 || ($force && $t > $fly1))} {
+        foreach r $rs { fbubbleof $r talk [fget $m text] $meta }
+    }
+    foreach w [list $from {*}$rs] { fpose $w }
+}
+proc fxstep {} {
+    # One frame of the exchanges: the one in play, or the next in the queue
+    # after a short gap.
+    if {$::fx eq ""} {
+        if {$::fxgap > 0} { incr ::fxgap -1; return }
+        if {[llength $::fxq]} { fxnext }
+        return
+    }
+    dict incr ::fx t
+    set t [dict get $::fx t]
+    set kind [dict get $::fx kind]
+    set end [expr {$::REDUCED ? 90 : $::FXT($kind,hold)}]
+    if {$t >= $end} { fxend; return }
+    fxrender
+}
+proc fxend {} {
+    # The exchange ends: the workers go back to their work, each with its own bubble.
+    if {$::fx eq ""} return
+    dict with ::fx {}
+    $::FC delete fx
+    foreach w [list $from {*}$rs] {
+        if {![info exists ::fwk($w)]} continue
+        dict set ::fwk($w) d [dict get $::fwk($w) d0]
+        dict set ::fwk($w) mode [fwmode $w]
+        dict set ::fwk($w) look 0
+        fbubbleof $w work [fnow $w]
+        fpose $w
+    }
+    set ::fx ""
+    set ::fxgap 15
+}
+
+proc fwmode {who} {
+    if {[fstatus $who] eq "qa"} { return qa }
+    expr {[fnow $who] ne "" ? "work" : "idle"}
+}
+proc fbubbleof {who kind text {meta ""} {fade 1.0}} {
     if {![info exists ::fbub($who)]} return
     lassign $::fbub($who) x0 x1 bottom mintop
     set px [dict get $::fwk($who) x]
-    if {$kind eq "work"} { set meta [expr {$who eq "L" ? "Linux, coordinator" : [fwho $who]}] }
+    if {$kind eq "work"} { set meta [expr {$who eq "L" ? "[fwho L], coordinator" : [fwho $who]}] }
     # A talk bubble may be wider than the station, inside the canvas.
 
-    fbubble $::FC $who $x0 $x1 $bottom $px $text $kind $meta $mintop
+    fbubble $::FC $who $x0 $x1 $bottom $px $text $kind $meta $mintop $fade
 }
 # A token: a small light for a message, a paper for a file.
-proc ftokstart {from to kind} {
-    global FI P
-    set c $::FC
-    set u [dict get $::fwk($from) u]
-    set a [list [dict get $::fwk($from) handx] [dict get $::fwk($from) handy]]
-    if {$kind eq "file"} {
-        # The receiver steps toward the file and takes it in the hand.
-        set th [dict get $::fwk($to) home]
-        set od [expr {[dict get $::fwk($from) home] >= $th ? 1 : -1}]
-        set tu [dict get $::fwk($to) u]
-        set b [list [expr {$th + $od * 19 * $tu}] [expr {[dict get $::fwk($to) fy] - 31 * $tu}]]
-    } else {
-        set b [list [expr {[dict get $::fwk($to) x] + [dict get $::fwk($to) d] * 8 * $u}] [expr {[dict get $::fwk($to) fy] - 34 * $u}]]
-    }
-    set n [llength [$c find withtag tok]]
-    set tg tok$from$to
-    if {$kind eq "file"} {
-        $c create rectangle 0 0 1 1 -width 0 -fill [fmix $P(shade) $P(wall) 0.4] -tags [list tok $tg ${tg}s]
-        $c create rectangle 0 0 1 1 -fill $FI(paper) -outline [fmix $FI(paperink) $FI(paper) 0.4] -width 1 -tags [list tok $tg ${tg}p]
-        $c create polygon 0 0 1 1 2 2 -width 0 -fill [fmix $FI(paper) $FI(dim) 0.5] -tags [list tok $tg ${tg}f]
-        foreach k {1 2 3} { $c create rectangle 0 0 1 1 -width 0 -fill [fmix $FI(paperink) $FI(paper) 0.55] -tags [list tok $tg ${tg}l$k] }
-    } else {
-        foreach r {9 6 4} f {.25 .5 .8} k {1 2 3} {
-            $c create oval 0 0 1 1 -width 0 -fill [fmix $P(wall) $FI(gold) $f] -tags [list tok $tg ${tg}o$k]
-        }
-        $c create oval 0 0 1 1 -width 0 -fill $FI(paper) -tags [list tok $tg ${tg}c]
-    }
-    lappend ::ftoks [list $tg $kind $a $b $u]
-}
-proc ftokmove {t} {
-    set c $::FC
-    $c raise tok
-    set e [fease $t]
-    foreach tk $::ftoks {
-        lassign $tk tg kind a b u
-        lassign $a ax ay
-        lassign $b bx by
-        set h [expr {min(22 * $u, 8 * $u + 0.05 * abs($bx - $ax))}]
-        set x [expr {$ax + ($bx - $ax) * $e}]
-        set y [expr {$ay + ($by - $ay) * $e - $h * 4 * $e * (1 - $e)}]
-        if {$kind eq "file"} {
-            fdoc $c $tg $x $y $u
-        } else {
-            foreach r {5 3.5 2.4} k {1 2 3} { set rr [expr {$r * $u}]; $c coords ${tg}o$k [expr {$x - $rr}] [expr {$y - $rr}] [expr {$x + $rr}] [expr {$y + $rr}] }
-            $c coords ${tg}c [expr {$x - 2}] [expr {$y - 2}] [expr {$x + 2}] [expr {$y + 2}]
-            if {$::fphase % 2} { lappend ::fparts [list $x $y [expr {(rand() - 0.5) * 0.6}] 0.3 10 $::FI(gold) 0.02] }
-        }
-    }
-}
-proc fdoc {c tg x y u} {
-    set w [expr {10 * $u}]
-    set h [expr {13 * $u}]
-    set x0 [expr {round($x - $w / 2)}]
-    set y0 [expr {round($y - $h)}]
-    set x1 [expr {round($x0 + $w)}]
-    set y1 [expr {round($y)}]
-    $c coords ${tg}s [expr {$x0 + 2}] [expr {$y0 + 2}] [expr {$x1 + 2}] [expr {$y1 + 2}]
-    $c coords ${tg}p $x0 $y0 $x1 $y1
-    set k [expr {round(3 * $u)}]
-    $c coords ${tg}f [expr {$x1 - $k}] $y0 $x1 [expr {$y0 + $k}] [expr {$x1 - $k}] [expr {$y0 + $k}]
-    foreach n {1 2 3} { set ly [expr {$y0 + (3 + 2.5 * $n) * $u}]; $c coords ${tg}l$n [expr {$x0 + 2}] [expr {round($ly)}] [expr {$x1 - 2}] [expr {round($ly) + 1}] }
-}
-proc ftokland {} {
-    set c $::FC
-    foreach tk $::ftoks {
-        lassign $tk tg kind a b u
-        lassign $b bx by
-        if {$kind eq "file"} {
-            fdoc $c $tg $bx $by $u
-            fburst $bx [expr {$by - 4}] 5 $::FI(paper) 0.4
-        } else {
-            $c delete $tg
-            fburst $bx $by 8 $::FI(gold) 0.3
-        }
-    }
-    set ::ftoks {}
-}
-
 # ---- the hover cards: a short delay, then a panel next to the pointer.
 proc fhoverbind {c tag kind key} {
     $c bind $tag <Enter> [list floorenter $kind $key %x %y]
@@ -2450,6 +3208,7 @@ proc flampwords {key} {
     return "idle"
 }
 proc fnext {who} {
+    if {$::SHARE} { return "" }
     set name [fwho $who]
     if {[catch {dict size $::QUEUE}]} { return "" }
     dict for {sess items} $::QUEUE {
@@ -2487,6 +3246,10 @@ proc fcardlines {kind key} {
         }
         worker {
             lappend L [list "[fwho $key] session[expr {$key eq "L" ? ", the coordinator" : ""}]" FBB]
+            switch -- [fstatus $key] {
+                off { lappend L [list "stopped for the day" FB] }
+                qa { lappend L [list "runs the QA pass" FB] }
+            }
             set now [fnow $key]
             lappend L [list "now: [expr {$now eq "" ? "nothing in work" : $now}]" FB]
             set nx [fnext $key]
@@ -2507,28 +3270,59 @@ proc fcardlines {kind key} {
             lappend L [list [expr {$rel eq "" ? "The release crate" : $rel}] FBB]
             lappend L [list "[llength [fget $::fids shipped]] shipped today" FB]
             set qe [fget [fget $f shift] qa_end_et]
-            if {$qe ne ""} { lappend L [list [expr {[info exists ::ftruck] ? "the truck leaves at $qe" : "the truck left at $qe"}] FS] }
+            set rs [frelstate $f]
+            lappend L [list [dict get {idle "the plane waits on the tarmac" building "the plane waits on the tarmac" publishing "the plane is ready to go" released "the plane left"} $rs] FS]
+            if {$qe ne "" && $rs in {idle building}} { lappend L [list "it leaves at $qe" FS] }
         }
         shift {
             set sh [fget $f shift]
             lappend L [list "The shift, Eastern time" FBB]
             lappend L [list "work until [fget $sh work_end_et]" FB]
-            lappend L [list "QA until [fget $sh qa_end_et], then the truck leaves" FB]
+            lappend L [list "QA until [fget $sh qa_end_et], then the plane leaves" FB]
             set now [fget $f now 0]
             set we [fget $sh work_end_s 0]
             set qe [fget $sh qa_end_s 0]
             if {[string is integer -strict $now] && [string is integer -strict $we] && [string is integer -strict $qe] && $now > 0 && $we > 0} {
                 if {$now < $we} { lappend L [list "[fdur [expr {$we - $now}]] until QA" FS] } \
-                elseif {$now < $qe} { lappend L [list "[fdur [expr {$qe - $now}]] until the truck" FS] } \
+                elseif {$now < $qe} { lappend L [list "[fdur [expr {$qe - $now}]] until the plane leaves" FS] } \
                 else { lappend L [list "the shift is over" FS] }
             }
         }
         office {
+            if {$::SHARE} {
+                lappend L [list "The office" FBB]
+                lappend L [list "The owner of [ftitle] works here." FB]
+                return $L
+            }
             set n [openq]
             lappend L [list "The office" FBB]
             lappend L [list [expr {$n == 0 ? "no question waits" : ($n == 1 ? "1 question waits" : "$n questions wait")}] FB]
             foreach q $::QUESTIONS { if {[dict get $q answer] eq ""} { lappend L [list [plain [dict get $q text]] FS]; break } }
             if {$n} { lappend L [list "click to answer" hint] }
+        }
+        tarmac {
+            lappend L [list "The tarmac" FBB]
+            lappend L [list [dict get {idle "the cargo plane of the release waits here" building "the cargo plane of the release waits here" publishing "the plane is ready to go" released "the plane left; the tarmac is empty"} [frelstate $f]] FB]
+            set w [fget $f weather]
+            if {[string is double -strict [fget $w wind_mph]]} { lappend L [list "wind [expr {round([fget $w wind_mph])}] mph[expr {[string is double -strict [fget $w wind_dir]] ? " from [expr {round([fget $w wind_dir])}]°" : ""}]" FS] }
+        }
+        sky {
+            set w [fget $f weather]
+            set parts {}
+            if {[dict size $w] > 0} {
+                set first [fget $w text]
+                if {$first eq ""} { set first [string totitle [dict get $::WX kind]] }
+                if {[string is double -strict [fget $w temp_f]]} { append first ", [expr {round([fget $w temp_f])}] °F" }
+                if {[string is double -strict [fget $w wind_mph]]} { append first ", wind [expr {round([fget $w wind_mph])}] mph" }
+                lappend parts $first
+                if {[fget $w place] ne ""} { lappend parts [fget $w place] }
+                if {[fget $w at_et] ne ""} { lappend parts "observed [fget $w at_et]" }
+                lappend L [list [join $parts "  ·  "] FBB]
+            } else {
+                lappend L [list "The sky" FBB]
+            }
+            set sky [fget $f sky]
+            if {[fget $sky rise_et] ne ""} { lappend L [list "sunrise [fget $sky rise_et], sunset [fget $sky set_et][expr {[fget $sky place] ne "" ? ", [fget $sky place]" : ""}]" FB] }
         }
         dock {
             set n [fget $f dock 0]
@@ -2656,6 +3450,7 @@ proc floorhover {i on} {
 
 # Draws the floor again from ::FLOOR.
 proc floordraw {} {
+    if {$::SHARE} { .top.sub configure -text [expr {[winfo width .] < 560 ? "read-only" : "floor  ·  read-only"}] }
     if {[catch {floorpaint $::FC} err]} { puts "floor: $err" }
 }
 proc floorpaint {c} {
@@ -2665,12 +3460,18 @@ proc floorpaint {c} {
     set ::fci {}
     set ::flamps {}
     set ::fpulse {}
-    set ::ftoks {}
     set ::frows {}
     array unset ::fcrate
     array unset ::fwk
     array unset ::fbub
     array unset ::fdesk
+    array unset ::fspot
+    set ::fskyids {}
+    array unset ::fqa
+    set ::fquiet [expr {[fstatus W] eq "off" && [fstatus M] eq "off" && [fstatus L] eq "off"}]
+    set n 0
+    foreach w {W M L} { if {[fstatus $w] ne "off"} { incr n } }
+    set ::fcalm [expr {$n <= 1}]
     array unset ::fcarry
     array unset ::fhoming
     array unset ::fbenchx
@@ -2683,6 +3484,7 @@ proc floorpaint {c} {
     set f $::FLOOR
     if {[catch {dict size $f}]} { set f {} }
     fpalette [fdark $f]
+    fweather $f
     $c configure -background $::P(ground)
     # The crates, in groups by place, and the issue boxes of the dock.
     set ids {}
@@ -2726,21 +3528,29 @@ proc floorpaint {c} {
     if {[catch {llength $talk}]} { set talk {} }
     set ::ftalk {}
     foreach m [lreverse $talk] { if {![catch {dict size $m}]} { lappend ::ftalk $m } }
-    set newest -1
-    set k 0
+    # Each entry plays one time, when it is new. On the first drawing only
+    # the newest one or two entries younger than ten minutes play (with no
+    # sound); older entries are lines of the log only. Nothing loops.
+    set now [fget $f now 0]
+    set young {}
     foreach m $::ftalk {
         set key [ftalkkey $m]
-        if {![dict exists $::ftalkseen $key]} {
-            dict set ::ftalkseen $key 1
-            if {$::fready} { set newest $k }
+        if {[dict exists $::ftalkseen $key]} continue
+        dict set ::ftalkseen $key 1
+        if {$::fready} {
+            fxqueue $m [floorshown]
+        } else {
+            set at [fget $m at_s 0]
+            if {[string is integer -strict $at] && [string is integer -strict $now] && $at > 0 && $now - $at <= 600 && $now - $at >= -60} { lappend young $m }
         }
-        incr k
     }
-    if {$newest >= 0} {
-        set ::ftk [dict create i $newest t 0 rest 0 fresh [expr {[.nb select] eq ".nb.floor"}]]
-    } elseif {[dict get $::ftk i] >= [llength $::ftalk]} {
-        set ::ftk [dict create i -1 t 0 rest 30 fresh 0]
-    }
+    foreach m [lrange $young end-1 end] { fxqueue $m 0 }
+    # The plane of the release takes off one time, when the state turns to
+    # released while the floor shows (not on the first drawing).
+    set rst [frelstate $f]
+    if {$::fready && $::fplanestate ne "" && $::fplanestate ne "released" && $rst eq "released" && [floorshown]} { fherostart }
+    set ::fplanestate $rst
+    if {[info exists ::fhero]} { dict set ::fhero dx 0 }
     # The layout. A row is one street of the hall: the windows (top to
     # sill), a band for the signs and the bubbles, the workers, and the
     # floor. The unit u comes from the width of a bench, so the people are
@@ -2769,6 +3579,7 @@ proc floorpaint {c} {
         }
         set H [expr {$y - 6}]
     }
+    set ::fu $u
     set ::FCW [expr {round(max(42, min(60, 16 * $u)))}]
     set ::FCH [expr {round($::FCW * 0.55)}]
     set ::FCF [expr {$::FCW >= 54 ? "FBB" : "FS"}]
@@ -2800,11 +3611,18 @@ proc floorpaint {c} {
     set li 0
     foreach r $::frows {
         dict with r {}
-        set ly [expr {$sill + 20}]
+        set ly [expr {$sill + 44}]
         dict for {kind e} $edges {
             lassign $e x0 w
             set xs [expr {$kind eq "bench" ? [list [expr {$x0 + $w / 4.0 + 34}] [expr {$x0 + 3 * $w / 4.0 + 20}]] : [list [expr {$x0 + $w * 0.6}]]}]
-            if {$kind ni {dock}} { foreach lx $xs { flamp $c $lx $sill $ly $fy $u [incr li] } }
+            set owners [dict get {bench {W M} gate {L} ci {-} ship {-} dock {-}} $kind]
+            if {$kind ni {dock}} {
+                foreach lx $xs who $owners {
+                    # A lamp over a station whose worker is off is dark; the quiet night has low lamps.
+                    set level [expr {$who ne "-" && [fstatus $who] eq "off" ? 0 : ($::fquiet ? 0.35 : 1)}]
+                    flamp $c $lx $sill $ly $fy $u [incr li] $level
+                }
+            }
         }
     }
     foreach r $::frows {
@@ -2848,12 +3666,16 @@ proc floorpaint {c} {
     }
     # The bubbles: the item in work of each session, over its head.
     foreach who {W M L} {
-        if {![info exists ::fwk($who)]} continue
-        set w $::fwk($who)
-        set u [dict get $w u]
-        set x [dict get $w x]
-        set fyw [dict get $w fy]
-        foreach r $::frows { if {[dict get $r fy] == $fyw} { set rr $r } }
+        set st [fstatus $who]
+        set home [expr {$who eq "L" ? "gate" : "bench"}]
+        foreach r $::frows { if {[dict exists $r edges $home]} { set rr $r } }
+        if {$st eq "qa" && [info exists ::fqa($who)]} {
+            # At the shipping bay: the bubble over the spot of the QA pass.
+            lassign $::fqa($who) bx0 bx1 rq
+            set ::fbub($who) [list $bx0 $bx1 [expr {[dict get $rq head] - 12}] [expr {[dict get $rq sill] + 34}]]
+            fbubbleof $who work [fnow $who]
+            continue
+        }
         if {$who eq "L"} {
             lassign [dict get $rr edges gate] x0 ww
             set bx0 [expr {$x0 + 8}]
@@ -2864,24 +3686,33 @@ proc floorpaint {c} {
             set bx0 [expr {$x0 + ($who eq "M" ? $half : 0) + 8}]
             set bx1 [expr {$bx0 + $half - 16}]
         }
+        if {$st eq "off"} {
+            # Stopped for the day: a note card where the bubble would be.
+            fnote $c $who $bx0 $bx1 [expr {[dict get $rr head] - 12}] [expr {[dict get $rr sill] + 34}]
+            continue
+        }
+        if {![info exists ::fwk($who)]} continue
         set ::fbub($who) [list $bx0 $bx1 [expr {[dict get $rr head] - 12}] [expr {[dict get $rr sill] + 34}]]
         fbubbleof $who work [fnow $who]
     }
-    ftalkrestore
+    if {$::fx ne ""} fxcreate
     foreach who {W M L} { fpose $who }
     foreach t {gauge ram ramhead pressbody} { fhoverbind $c $t press 0 }
     foreach t {scan tunnel} { fhoverbind $c $t ci 0 }
     fhoverbind $c shipbox ship 0
-    fhoverbind $c truck ship 0
+    fhoverbind $c plane ship 0
+    foreach t {tarmac windsock apronlight} { fhoverbind $c $t tarmac 0 }
     fhoverbind $c office office 0
     fhoverbind $c docksign dock 0
     fhoverbind $c shift shift 0
+    fhoverbind $c skyband sky 0
+    fhoverbind $c sun sky 0
     foreach k [array names ::fcrate] { fhoverbind $c c$k crate $k }
     # The top bar, and the lines under the scene: the crate you clicked and the talk.
     fhud $c $W $f $hud
     set fy0 [dict get [lindex $::frows end] fy]
     set ty [expr {$H - $foot + 8}]
-    set ::fhint [expr {$W >= 600 ? "Click a crate for its pull request, or the office for the questions." : "Click a crate for its pull request."}]
+    set ::fhint [expr {$W >= 600 && !$::SHARE ? "Click a crate for its pull request, or the office for the questions." : "Click a crate for its pull request."}]
     set ::finfopos [list 14 $ty [expr {$W - 28}]]
     finfoshow
     set k 0
@@ -2922,27 +3753,43 @@ bind $FC <ButtonRelease-1> { unset -nocomplain ::fdrag }
 
 # The motion: about ten frames a second, only while the tab shows.
 proc floorgo {} {
-    if {$::fticking || [.nb select] ne ".nb.floor"} return
+    if {$::fticking || ![floorshown]} return
     set ::fticking 1
     after 100 floortick
 }
 proc floortick {} {
-    if {[.nb select] ne ".nb.floor"} { set ::fticking 0; $::FC delete card; return }
-    incr ::fphase
-    incr ::fidle
-    if {[catch floorstep err]} { puts "floor: $err" }
+    # The motion of the floor. The world moves at ten frames a second; while
+    # an exchange plays, the tick runs at thirty frames a second for it, and
+    # the world still moves on every third tick.
+    if {![floorshown]} { set ::fticking 0; $::FC delete card; return }
+    set fast [expr {$::fx ne "" || [llength $::fxq] || $::fxgap > 0 || [info exists ::fhero]}]
+    incr ::fsub
+    if {!$fast || $::fsub % 3 == 0} {
+        incr ::fphase
+        incr ::fidle
+        if {[catch floorstep err]} { puts "floor: $err" }
+    }
+    if {$fast && !$::fxmanual} { if {[catch fxstep err]} { puts "floor: $err" } }
+    if {[info exists ::fhero] && !$::fxmanual} { if {[catch fherostep err]} { puts "floor: $err" } }
     # After about twenty quiet seconds the motion drops to one frame a second.
-    set busy [expr {[llength $::fslides] || [llength $::ftoks] || [array size ::fcarry] || [array size ::fhoming] || [dict get $::ftk t] > 0}]
-    after [expr {$::fidle > 200 && !$busy ? 1000 : 100}] floortick
+    set busy [expr {[llength $::fslides] || [array size ::fcarry] || [array size ::fhoming] || $::fair ne ""}]
+    after [expr {$fast ? 33 : (($::fidle > 200 || $::fquiet) && !$busy ? 1000 : 100)}] floortick
 }
 proc floorstep {} {
     set c $::FC
-    if {$::fphase % $::fsp == 0} { $c move roll [expr {1 - $::fsp}] 0; $c move rroll [expr {$::fsp - 1}] 0 } else { $c move roll 1 0; $c move rroll -1 0 }
-    foreach {i base} $::fci {
-        if {![info exists ::fcix($i)]} continue
-        set x [expr {$::fcix0 + fmod($base + $::fphase * 0.6, $::fcispan)}]
-        $c move c$i [expr {$x - $::fcix($i)}] 0
-        set ::fcix($i) $x
+    # When all three are off the floor is quiet: the belts stand still, and
+    # only the night light by the office breathes.
+    if {$::fquiet && [info exists ::fnight]} { fglowset $c nightlight $::FI(gold) $::fnight [expr {0.75 + 0.25 * sin($::fphase * 0.7)}] }
+    # With one worker or none on the floor, the machines rest: only the
+    # work of that worker, the sky, and the weather move.
+    if {!$::fcalm} {
+        if {$::fphase % $::fsp == 0} { $c move roll [expr {1 - $::fsp}] 0; $c move rroll [expr {$::fsp - 1}] 0 } else { $c move roll 1 0; $c move rroll -1 0 }
+        foreach {i base} $::fci {
+            if {![info exists ::fcix($i)]} continue
+            set x [expr {$::fcix0 + fmod($base + $::fphase * 0.6, $::fcispan)}]
+            $c move c$i [expr {$x - $::fcix($i)}] 0
+            set ::fcix($i) $x
+        }
     }
     # The crates on their way to a new stage.
     set next {}
@@ -2961,16 +3808,16 @@ proc floorstep {} {
         set p ""
         foreach {ii pp} [array get ::fcrate] { if {"c$ii" eq $tag} { set p $pp } }
         set who [fget $p who]
-        if {[info exists ::fwk($who)] && $who ne "L" && ($from in {bench back} || $to eq "bench")} {
+        if {[info exists ::fwk($who)] && $who ne "L" && [fstatus $who] eq "work" && ($from in {bench back} || $to eq "bench")} {
             if {[dict get $::fwk($who) mode] in {work idle push}} { dict set ::fwk($who) mode [expr {$k < $n * 0.4 ? "push" : [fwmode $who]}] }
         }
-        if {$k >= $n} {
+        if {$k >= $n + 2} {
             if {$cw ne "" && [info exists ::fcarry($cw)]} { unset ::fcarry($cw); dict set ::fwk($cw) mode [fwmode $cw]; set ::fhoming($cw) 1 }
             unset ::fslide($key)
             if {$to eq "shipped" && [info exists ::fshipbox]} {
                 lassign $::fshipbox bx by
                 fburst $nx [expr {$ny + 4}] 10 $::FI(gold) 0.8
-                fsfx ship
+                if {[fstatus $who] ne "off"} { fsfx ship }
             }
             if {$to eq "gate"} { set ::fstampwant 1 }
             continue
@@ -2978,7 +3825,6 @@ proc floorstep {} {
         lappend next $s
     }
     set ::fslides $next
-    if {$::fidle <= 200 || [dict get $::ftk t] > 0} ftalkstep
     foreach who {W M L} {
         if {[info exists ::fwk($who)]} {
             set nod [dict get $::fwk($who) nod]
@@ -2996,11 +3842,12 @@ proc floorstep {} {
             if {abs($step) <= 0.5} { unset ::fhoming($who); dict set ::fwk($who) walk 0 }
         }
     }
-    fpress
+    if {!$::fquiet} { fpress }
     foreach who {W M L} { fpose $who }
-    fscan
+    if {!$::fcalm} { fscan }
     # The lamps flicker a little, and a red signal pulses.
-    if {[info exists ::fflick]} {
+    if {$::fcalm} {
+    } elseif {[info exists ::fflick]} {
         lassign $::fflick tag base
         fglowset $c $tag $::FI(gold) $base 1.0
         unset ::fflick
@@ -3013,34 +3860,82 @@ proc floorstep {} {
         lassign $s tag col base
         fglowset $c $tag $col $base [expr {0.7 + 0.3 * sin($::fphase * 0.3)}]
     }
-    # The truck idles: a puff from its pipe.
-    if {[info exists ::ftruck] && $::fphase % 7 == 0} {
-        lassign $::ftruck x y
-        lappend ::fparts [list $x $y [expr {0.15 + rand() * 0.2}] -0.45 26 [fmix $::FI(dim) $::P(wall) 0.35] -0.004]
-        set ::fparts [lrange $::fparts end-27 end]
-    }
+    # The plane: while the release publishes, the props spin and the beacon blinks.
+    if {!$::fquiet && [info exists ::fplaneat] && [lindex $::fplaneat 3] eq "publishing"} { fplanespin }
+    fwxstep
+    fairstep
     fparticles
 }
+proc fwxstep {} {
+    # The weather moves: clouds drift with the wind, rain and snow fall, a
+    # drop runs down a pane, and in a storm a rare soft flash lights the sky.
+    if {![info exists ::WX]} return
+    set c $::FC
+    set ph $::fphase
+    set vx [dict get $::WX vx]
+    set W [winfo width $c]
+    if {$W < 200} { set W 780 }
+    $c move wxcloud [expr {$vx * 0.03}] 0
+    if {$ph % 20 == 0} {
+        foreach id [$c find withtag wxcloud] {
+            foreach t [$c gettags $id] { if {[string match wxc* $t] && $t ne "wxcloud"} { set ct($t) 1 } }
+        }
+        foreach t [array names ct] {
+            lassign [$c bbox $t] a b r d
+            if {$a eq ""} continue
+            if {$a > $W + 4} { $c move $t [expr {-($W + ($r - $a) + 8)}] 0 } elseif {$r < -4} { $c move $t [expr {$W + ($r - $a) + 8}] 0 }
+        }
+    }
+    switch -- [dict get $::WX kind] {
+        rain - storm {
+            set sl [expr {max(-6, min(6, $vx * 0.25))}]
+            set dx [expr {$sl * 10 / 12.0}]
+            if {$ph % 4 == 0} { $c move wxrain [expr {-3 * $dx}] -30 } else { $c move wxrain $dx 10 }
+            if {$ph % 60 == 0} { $c move wxdrop 0 -30 } else { $c move wxdrop 0 0.5 }
+        }
+        snow {
+            set dx [expr {max(-0.8, min(0.8, $vx * 0.02))}]
+            if {$ph % 30 == 0} { $c move wxsnow [expr {-29 * $dx}] -29 } else { $c move wxsnow $dx 1 }
+        }
+    }
+    if {[dict get $::WX kind] eq "storm"} {
+        if {![info exists ::wxflash]} { set ::wxflash [expr {$ph + 200 + int(rand() * 200)}] }
+        if {$ph == $::wxflash} {
+            foreach {id col} $::fskyids { $c itemconfigure $id -fill [fmix $col #cfc8e6 0.3] }
+        } elseif {$ph == $::wxflash + 1} {
+            foreach {id col} $::fskyids { $c itemconfigure $id -fill $col }
+            set ::wxflash [expr {$ph + 200 + int(rand() * 200)}]
+        } elseif {$ph > $::wxflash + 1} {
+            set ::wxflash [expr {$ph + 200 + int(rand() * 200)}]
+        }
+    }
+}
 # The page calls this each minute with the time, for the shift bar.
-proc floornow {sec label} {
+proc floornow {sec label {sky ""}} {
+    # The page calls this each minute with the time and the sky, so the sun moves.
     if {![string is integer -strict $sec]} return
     if {[catch {dict size $::FLOOR}]} { set ::FLOOR {} }
+    if {![catch {dict size $sky}] && [string is double -strict [fget $sky elev]]} { dict set ::FLOOR sky $sky }
     set qe [fget [fget $::FLOOR shift] qa_end_s 0]
     set old [fget $::FLOOR now 0]
     dict set ::FLOOR now $sec
     dict set ::FLOOR now_et $label
-    if {[string is integer -strict $qe] && [string is integer -strict $old] && $qe > 0 && $old > 0 && $old < $qe && $sec >= $qe} { fsfx truck }
-    if {[.nb select] eq ".nb.floor"} floordraw
+    if {[floorshown]} floordraw
 }
 
 # Draws each part again from the data. The page calls it after each change.
 proc refresh {} {
-    # HANGAR-FLOOR-GENERIC: the heading and the repos come from the data.
-    set title [expr {$::TITLE eq "" ? "Hangar Floor" : $::TITLE}]
-    .top.title configure -text $title
-    wm title . $title
-    set names [expr {[llength $::REPOS] ? "[join $::REPOS {, }]  ·  " : ""}]
-    .top.sub configure -text "${names}updated $::UPDATED"
+    .top.title configure -text [ftitle]
+    wm title . [ftitle]
+    if {$::SHARE} {
+        .top.sub configure -text "floor  ·  read-only"
+        floordraw
+        return
+    }
+    # The heading and the repos come from the data: "a and b", "a, b, and c".
+    set r $::REPOS
+    set names [expr {[llength $r] < 3 ? [join $r " and "] : "[join [lrange $r 0 end-1] {, }], and [lindex $r end]"}]
+    .top.sub configure -text "[expr {$names ne "" ? "$names  ·  " : ""}]updated $::UPDATED"
     side
     plandraw
     donedraw
@@ -3052,5 +3947,4 @@ proc refresh {} {
 }
 refresh
 # The floor is the first view that a person sees.
-.nb select .nb.floor
-focus $FC
+if {$::SHARE} { focus $FC; floorgo } else { .nb select .nb.floor; focus $FC }

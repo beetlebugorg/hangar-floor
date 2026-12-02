@@ -1,5 +1,6 @@
 <title>Hangar Floor</title>
-<link rel="icon" href="data:,"><!-- HANGAR-FLOOR-GENERIC: no request for a favicon -->
+<script type="application/json" id="home">{}</script>
+<link rel="icon" href="data:,">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: the ztk app fills the page. The page itself has only a short note while the app loads. */
@@ -15,27 +16,33 @@ body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple
 #note[hidden] { display: none; }
 </style>
 <div id="frame"><div id="stage"></div></div>
-<div id="note">Loading Hangar Floor.</div>
+<div id="note">Loading.</div>
 <script type="module">
 // The page holds no content of its own. It reads the data of the artifact's
-// store, gives it to the ztk app as a Tcl script, and writes the answers and
-// messages of the app back to the store.
-// HANGAR-FLOOR-GENERIC: the settings of a project come from the data (state/main
-// or data.json), never from this page. Each one is checked here:
-//   main.tz     an IANA time zone, such as "Europe/Berlin" (default: the browser's)
-//   main.title  the heading, plain text, at most 60 characters
+// store (or the file data.json), gives it to the ztk app as a Tcl script, and
+// writes the answers and messages of the app back to the store.
+//
+// The settings of the project come from main of the data. A key that main
+// does not have comes from the element #home of this page, and last from the
+// defaults below. The page checks each one:
+//   main.title  the heading, plain text, at most 60 characters. The default
+//               is the <title> of this page with a store, else "Hangar Floor".
 //   main.repos  a short name of the data -> "owner/name" on GitHub
+//   main.tz     an IANA time zone for each time, such as "Europe/Berlin".
+//               The default is the zone of main.place.
+//   main.place  {name, lat, lon, tz}: the place of the sun and the weather.
+//               The default is Washington, DC, in America/New_York.
 //   main.seats  a label for each seat of the floor: L (the coordinator), M, W
-let TZ;
+const PLACE0 = { name: "Washington, DC", lat: 38.9072, lon: -77.0369, tz: "America/New_York" };
+const HOME = (() => { try { const x = JSON.parse(document.getElementById("home").textContent); return x && typeof x === "object" && !Array.isArray(x) ? x : {}; } catch (_) { return {}; } })();
+const HOME_TITLE = document.title;
 const zoneOK = z => { try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch (_) { return false; } };
-const tzName = d => { try { return new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: "short" }).formatToParts(d).find(p => p.type === "timeZoneName").value; } catch (_) { return ""; } };
 const plainText = (x, n) => typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "";
 // The repos: at most 12 entries; a short name of [a-z0-9_-], and an owner and a
 // name of [A-Za-z0-9_.-] with no leading dot. The page ignores each other entry.
 const SHORT = /^[a-z0-9_-]{1,40}$/, PART = /^(?!\.)[A-Za-z0-9_.-]{1,100}$/;
-let REPOS = new Map();
-function reposOf(m) {
-  const out = new Map(), r = m && m.repos;
+function reposOf(r) {
+  const out = new Map();
   if (!r || typeof r !== "object" || Array.isArray(r)) return out;
   for (const [k, v] of Object.entries(r)) {
     if (out.size >= 12) break;
@@ -46,8 +53,38 @@ function reposOf(m) {
   }
   return out;
 }
+// The place needs a number for lat and lon. Its zone, when it has none, is
+// the zone of the browser.
+function placeOf(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return PLACE0;
+  const num = (x, lim) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= lim;
+  if (!num(p.lat, 90) || !num(p.lon, 180)) return PLACE0;
+  const tz = typeof p.tz === "string" && p.tz.length <= 64 && zoneOK(p.tz) ? p.tz : Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return { name: plainText(p.name, 40), lat: p.lat, lon: p.lon, tz };
+}
+let TZ = PLACE0.tz, PLACE = PLACE0, REPOS = new Map();
+// The settings from main (see above). The page calls it before each script.
+function settings(m) {
+  const pick = k => Object.hasOwn(m, k) ? m[k] : HOME[k];
+  REPOS = reposOf(pick("repos"));
+  PLACE = placeOf(pick("place"));
+  const tz = pick("tz");
+  TZ = typeof tz === "string" && tz.length <= 64 && zoneOK(tz) ? tz : PLACE.tz;
+}
+// The short name of the zone at a time: "ET" or "CT" when Intl has a short
+// generic name, else the short name, such as "GMT+1".
+function tzLabel(d) {
+  const part = style => { try { return new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: style }).formatToParts(d).find(p => p.type === "timeZoneName").value; } catch (_) { return ""; } };
+  const g = part("shortGeneric");
+  return (/^[A-Z]{1,4}$/.test(g) ? g : part("short")).replace(/[^A-Za-z0-9+:-]/g, "");
+}
+// The text of the data as a Tcl word: a quoted string, or a list.
+const tq = s => '"' + String(s == null ? "" : s).replace(/[\u202f\u00a0]/g, " ").replace(/[\\\[\]$"{}]/g, m => "\\" + m) + '"';
+const tl = a => "[list " + a.join(" ") + "]";
+const strip = s => String(s == null ? "" : s).replace(/<(?!\/?code>)[^>]*>/g, "");
 const note = document.getElementById("note"), stage = document.getElementById("stage");
 const say = t => { note.textContent = t; note.hidden = false; };
+note.textContent = "Loading " + HOME_TITLE + ".";
 const dark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 
 const fmtTime = d => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ }).toLowerCase().replace(/\s+/g, " ");
@@ -55,17 +92,79 @@ const fmtTime = d => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2
 const shortTime = d => { const t = fmtTime(d); return t === "12:00 am" ? "midnight" : t === "12:00 pm" ? "noon" : t.replace(":00", ""); };
 const epoch = s => { const t = Date.parse(s); return Number.isFinite(t) ? Math.floor(t / 1000) : 0; };
 
+// The sun at a place (lat and lon in degrees), from the low-precision NOAA
+// equations: the
+// Julian century, the mean longitude and anomaly, the equation of center,
+// the declination and the equation of time, then the hour angle, the
+// elevation (with refraction near the horizon), and the azimuth from north
+// through east. Sunrise and sunset are for an elevation of -0.833 degrees on
+// the local solar day of dateMs. A pure function with no dependency.
+function sunAt(dateMs, lat = PLACE.lat, lon = PLACE.lon) {
+  const R = Math.PI / 180;
+  const solar = ms => {
+    const jc = (ms / 86400000 + 2440587.5 - 2451545) / 36525;
+    const L0 = ((280.46646 + jc * (36000.76983 + jc * 0.0003032)) % 360 + 360) % 360;
+    const M = 357.52911 + jc * (35999.05029 - 0.0001537 * jc);
+    const e = 0.016708634 - jc * (0.000042037 + 0.0000001267 * jc);
+    const C = Math.sin(M * R) * (1.914602 - jc * (0.004817 + 0.000014 * jc)) + Math.sin(2 * M * R) * (0.019993 - 0.000101 * jc) + Math.sin(3 * M * R) * 0.000289;
+    const om = 125.04 - 1934.136 * jc;
+    const lam = L0 + C - 0.00569 - 0.00478 * Math.sin(om * R);
+    const eps = 23 + (26 + (21.448 - jc * (46.815 + jc * (0.00059 - jc * 0.001813))) / 60) / 60 + 0.00256 * Math.cos(om * R);
+    const decl = Math.asin(Math.sin(eps * R) * Math.sin(lam * R)) / R;
+    const y = Math.tan(eps / 2 * R) ** 2;
+    const eqt = 4 / R * (y * Math.sin(2 * L0 * R) - 2 * e * Math.sin(M * R) + 4 * e * y * Math.sin(M * R) * Math.cos(2 * L0 * R) - 0.5 * y * y * Math.sin(4 * L0 * R) - 1.25 * e * e * Math.sin(2 * M * R));
+    return { decl, eqt };
+  };
+  const { decl, eqt } = solar(dateMs);
+  const utcMin = ((dateMs / 60000) % 1440 + 1440) % 1440;
+  let ha = (utcMin + eqt + 4 * lon) / 4 - 180;
+  ha = ((ha + 540) % 360) - 180;
+  const cz = Math.min(1, Math.max(-1, Math.sin(lat * R) * Math.sin(decl * R) + Math.cos(lat * R) * Math.cos(decl * R) * Math.cos(ha * R)));
+  const zen = Math.acos(cz) / R;
+  let elev = 90 - zen;
+  // The refraction of the air lifts the sun near the horizon (NOAA).
+  const te = Math.tan(elev * R);
+  let refr = 0;
+  if (elev > 85) refr = 0;
+  else if (elev > 5) refr = 58.1 / te - 0.07 / te ** 3 + 0.000086 / te ** 5;
+  else if (elev > -0.575) refr = 1735 + elev * (-518.2 + elev * (103.4 + elev * (-12.79 + elev * 0.711)));
+  else refr = -20.772 / te;
+  elev += refr / 3600;
+  let az = Math.acos(Math.min(1, Math.max(-1, (Math.sin(lat * R) * Math.cos(zen * R) - Math.sin(decl * R)) / (Math.cos(lat * R) * Math.sin(zen * R))))) / R;
+  az = ha > 0 ? (az + 180) % 360 : (540 - az) % 360;
+  // The local solar day: noon, then the hour angle of the rise and the set.
+  const day0 = Math.floor((dateMs + lon * 240000) / 86400000) * 86400000;
+  const n = solar(day0 + (720 - 4 * lon) * 60000);
+  const noon = day0 + (720 - 4 * lon - n.eqt) * 60000;
+  const x = Math.cos(90.833 * R) / (Math.cos(lat * R) * Math.cos(n.decl * R)) - Math.tan(lat * R) * Math.tan(n.decl * R);
+  const H = x >= 1 ? 0 : x <= -1 ? 180 : Math.acos(x) / R;
+  const noonElev = 90 - Math.abs(lat - n.decl);
+  return { elev, az, rise: noon - 4 * H * 60000, noon, set: noon + 4 * H * 60000, noonElev };
+}
+// The phase of the moon from a known new moon (2000-01-06 18:14 UTC): 0 new, 0.5 full.
+function moonPhase(dateMs) {
+  const days = dateMs / 86400000 + 2440587.5 - 2451550.1;
+  return ((days / 29.530588853) % 1 + 1) % 1;
+}
+// The sky for Tcl at a time: the sun (elevation, azimuth, rise, noon, set),
+// the moon (its phase; it is drawn every night, so moon_up is 1 at night),
+// and the name of the place.
+function skyTcl(ms) {
+  const s = sunAt(ms), ph = moonPhase(ms);
+  const lab = t => "{" + fmtTime(new Date(t)).replace(/[^0-9a-z: ]/g, "") + "}";
+  const sec = t => Math.floor(t / 1000);
+  return "[dict create elev " + s.elev.toFixed(2) + " az " + s.az.toFixed(2) + " rise_s " + sec(s.rise) + " noon_s " + sec(s.noon) + " set_s " + sec(s.set) +
+    " rise_et " + lab(s.rise) + " set_et " + lab(s.set) + " moon_phase " + ph.toFixed(3) + " moon_up " + (s.elev < -6 ? 1 : 0) + " place " + tq(PLACE.name) + "]";
+}
+
 function script(S) {
   const arr = x => Array.isArray(x) ? x : [];
-  const m0 = S.main && typeof S.main === "object" ? S.main : {};
-  TZ = typeof m0.tz === "string" && m0.tz.length <= 64 && zoneOK(m0.tz) ? m0.tz : undefined;
-  REPOS = reposOf(m0);
-  const tq = s => '"' + String(s == null ? "" : s).replace(/[  ]/g, " ").replace(/[\\\[\]$"{}]/g, m => "\\" + m) + '"';
-  const tl = a => "[list " + a.join(" ") + "]";
-  const strip = s => String(s == null ? "" : s).replace(/<(?!\/?code>)[^>]*>/g, "");
+  const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
+  const m = obj(S.main);
+  settings(m);
   const fmtDay = d => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TZ });
   const hour = d => d.toLocaleTimeString("en-US", { hour: "numeric", hour12: true, timeZone: TZ }).toLowerCase();
-  const m = S.main || {}; const up = new Date(m.updated || Date.now());
+  const up0 = new Date(m.updated || Date.now()), up = Number.isFinite(up0.getTime()) ? up0 : new Date(Date.now());
   const river = [...S.river].sort((a, b) => (a.t < b.t ? 1 : -1)).map(e => { const d = new Date(e.t); return "[dict create time " + tq(fmtTime(d)) + " day " + tq(fmtDay(d)) + " hour " + tq(hour(d)) + " kind " + tq(e.k) + " refs " + tl(arr(e.r).map(x => tq(x))) + " head " + tq(strip(e.h)) + " body " + tl(arr(e.b).map(p => tq(strip(p)))) + "]"; });
   const order = { now: 0, next: 1, week: 2, later: 3, done: 4 };
   const plan = [...S.plan].sort((a, b) => (order[a.s] - order[b.s]) || ((a.o || 0) - (b.o || 0))).map(p => "[dict create th " + tq(p.th) + " s " + tq(p.s) + " d " + tq(p.d) + " who " + tq(p.who) + " t " + tq(strip(p.t)) + "]");
@@ -75,23 +174,40 @@ function script(S) {
   const f = S.floor && typeof S.floor === "object" ? S.floor : {};
   const lamps = f.lamps && typeof f.lamps === "object" ? f.lamps : {};
   const sh = f.shift && typeof f.shift === "object" ? f.shift : {};
-  const we = epoch(sh.work_end), qe = epoch(sh.qa_end), now = new Date();
+  const we = epoch(sh.work_end), qe = epoch(sh.qa_end), now = new Date(Date.now());
   const prs = (Array.isArray(f.prs) ? f.prs : []).filter(p => p && typeof p === "object").map(p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " who " + tq(p.who) + " stage " + tq(p.stage) + " t " + tq(strip(p.t)) + " since_s " + epoch(p.since) + " note " + tq(strip(p.note)) + "]");
-  const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
   const issues = (Array.isArray(f.issues) ? f.issues : []).filter(p => p && typeof p === "object").map(p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " t " + tq(strip(p.t)) + "]");
   const notes = obj(f.lamp_notes), ms = obj(f.milestones);
+  // The item in work of each session (the floor bubbles prefer ::QUEUE).
+  const wk = obj(f.work);
+  const work = "[dict create W " + tq(strip(wk.W)) + " M " + tq(strip(wk.M)) + " L " + tq(strip(wk.L)) + "]";
+  // The status of each session: work, qa, or off. Anything else is work.
+  const stv = x => (x === "qa" || x === "off") ? x : "work";
+  const stt = obj(f.status);
+  const status = "[dict create W " + stv(stt.W) + " M " + stv(stt.M) + " L " + stv(stt.L) + "]";
+  // The weather that the coordinator writes. No weather service is called.
+  const wx = obj(f.weather);
+  const wkinds = ["clear", "clouds", "rain", "snow", "fog", "storm"];
+  const wnum = (x, lo, hi) => (typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi) ? String(Math.round(x * 100) / 100) : "";
+  const wat = epoch(wx.at);
+  const weather = Object.keys(wx).length === 0 ? "[dict create]" : "[dict create kind " + (wkinds.includes(wx.kind) ? wx.kind : "clear") + " text " + tq(strip(wx.text)) + " cloud " + tq(wnum(wx.cloud, 0, 1)) +
+    " temp_f " + tq(wnum(wx.temp_f, -80, 140)) + " wind_mph " + tq(wnum(wx.wind_mph, 0, 200)) + " wind_dir " + tq(wnum(wx.wind_dir, 0, 360)) +
+    " at_et " + tq(wat ? fmtTime(new Date(wat * 1000)) : "") + " place " + tq(strip(wx.place) || PLACE.name) + "]";
   const msl = [...REPOS.keys()].filter(r => Number.isInteger(ms[r]) && ms[r] > 0 && ms[r] < 1e6).map(r => r + " " + ms[r]).join(" ");
   // The talk of the sessions: messages and files, newest first.
-  const talk = (Array.isArray(f.talk) ? f.talk : []).filter(x => x && typeof x === "object").slice(0, 20).map(x => "[dict create from " + tq(x.from) + " to " + tq(x.to) + " text " + tq(strip(x.text)) + " at_et " + tq(x.at ? fmtTime(new Date(x.at)) : "") + " kind " + tq(x.kind === "file" ? "file" : "msg") + "]");
-  const floor = "[dict create prs " + tl(prs) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " release " + tq(f.release) +
+  const talk = (Array.isArray(f.talk) ? f.talk : []).filter(x => x && typeof x === "object").slice(0, 20).map(x => "[dict create from " + tq(x.from) + " to " + tq(x.to) + " text " + tq(strip(x.text)) + " at_et " + tq(x.at ? fmtTime(new Date(x.at)) : "") + " at_s " + epoch(x.at) + " kind " + tq(x.kind === "file" ? "file" : "msg") + "]");
+  const floor = "[dict create prs " + tl(prs) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " work " + work + " status " + status + " sky " + skyTcl(now.getTime()) + " weather " + weather + " release " + tq(f.release) + " release_state " + (["idle", "building", "publishing", "released"].includes(f.release_state) ? f.release_state : "{}") +
     " shift [dict create work_end " + tq(sh.work_end) + " qa_end " + tq(sh.qa_end) + " work_end_s " + we + " qa_end_s " + qe + " work_end_et " + tq(we ? shortTime(new Date(we * 1000)) : "") + " qa_end_et " + tq(qe ? shortTime(new Date(qe * 1000)) : "") + "]" +
     " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
   const queue = "[dict create " + Object.entries(obj(m.queue)).map(([who, items]) => tq(who) + " " + tl(arr(items).filter(it => it && typeof it === "object").map(it => tl([tq(it.s), tq(strip(it.t))])))).join(" ") + "]";
-  const seats = obj(m.seats), seat = ["L", "M", "W"].filter(k => plainText(seats[k], 24)).map(k => k + " " + tq(plainText(seats[k], 24))).join(" ");
-  const title = plainText(m.title, 60);
-  document.title = title || "Hangar Floor";
-  const generic = "set ::REPOS " + tl([...REPOS.keys()].map(tq)) + "\nset ::TITLE " + tq(title) + "\nset ::TZLABEL " + tq(tzName(up)) + "\nset ::SEATS [dict create " + seat + "]\nset ::READONLY " + (db ? 0 : 1) + "\n";
-  return generic + "set ::UPDATED " + tq((fmtDay(up) + ", " + fmtTime(up) + " " + tzName(up)).trim()) + "\nset ::NOW [dict create test " + tl(arr(m.test).map(x => tq(strip(x)))) + "]\nset ::QUEUE " + queue + "\nset ::THEMES " + tl(arr(m.themes).map(x => tq(x))) + "\nset ::PLAN " + tl(plan) + "\nset ::RIVER " + tl(river) + "\nset ::QUESTIONS " + tl(qs) + "\nset ::INBOX " + tl(inbox) + "\nset ::FLOOR " + floor + "\n";
+  // The settings for the app: the title, the repos, the zone, the seats, and
+  // read-only (1 with no store: no answer and no message can be saved).
+  const seats = obj(Object.hasOwn(m, "seats") ? m.seats : HOME.seats);
+  const seat = ["L", "M", "W"].filter(k => plainText(seats[k], 24)).map(k => k + " " + tq(plainText(seats[k], 24))).join(" ");
+  const title = plainText(Object.hasOwn(m, "title") ? m.title : HOME.title, 60) || (db ? plainText(HOME_TITLE, 60) : "") || "Hangar Floor";
+  document.title = title;
+  const project = "set ::TITLE " + tq(title) + "\nset ::REPOS " + tl([...REPOS.keys()].map(tq)) + "\nset ::TZLABEL " + tq(tzLabel(now)) + "\nset ::SEATS [dict create " + seat + "]\nset ::READONLY " + (db ? 0 : 1) + "\n";
+  return project + "set ::UPDATED " + tq((fmtDay(up) + ", " + fmtTime(up) + " " + tzLabel(up)).trim()) + "\nset ::NOW [dict create test " + tl(arr(m.test).map(x => tq(strip(x)))) + "]\nset ::QUEUE " + queue + "\nset ::THEMES " + tl(arr(m.themes).map(x => tq(x))) + "\nset ::PLAN " + tl(plan) + "\nset ::RIVER " + tl(river) + "\nset ::QUESTIONS " + tl(qs) + "\nset ::INBOX " + tl(inbox) + "\nset ::FLOOR " + floor + "\n";
 }
 
 const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
@@ -109,7 +225,8 @@ const FX = {
   file: [{ wave: "noise", filter: 2600, len: 0.24, gain: 0.035, attack: 0.06 }, { wave: "triangle", f0: 523, f1: 784, len: 0.18, gain: 0.02, at: 0.04 }],
   ship: [0, 0.07, 0.14].map((at, i) => ({ wave: "triangle", f0: [523, 659, 784][i], f1: [523, 659, 784][i], len: i === 2 ? 0.3 : 0.1, gain: 0.05, at })),
   reject: [{ wave: "triangle", f0: 196, f1: 165, len: 0.3, gain: 0.05 }, { wave: "sine", f0: 98, f1: 92, len: 0.32, gain: 0.04 }],
-  truck: [{ wave: "noise", filter: 320, len: 0.45, gain: 0.06, attack: 0.06 }, { wave: "sine", f0: 72, f1: 55, len: 0.42, gain: 0.08 }, { wave: "noise", filter: 1400, len: 0.08, gain: 0.03, at: 0.36 }],
+  // The plane of the release (the name stays "truck"): a prop engine that spins up and flies off, fading.
+  truck: [{ wave: "sawtooth", f0: 55, f1: 120, len: 0.48, gain: 0.025, attack: 0.18 }, { wave: "triangle", f0: 110, f1: 240, len: 0.48, gain: 0.02, attack: 0.2 }, { wave: "noise", filter: 600, len: 0.48, gain: 0.04, attack: 0.22 }],
   letter: [{ wave: "sine", f0: 1568, f1: 1568, len: 0.4, gain: 0.05 }, { wave: "sine", f0: 2093, f1: 2093, len: 0.34, gain: 0.03, at: 0.06 }],
 };
 const sound = {
@@ -163,7 +280,7 @@ const sound = {
   },
   set(on) {
     this.on = !!on;
-    try { localStorage.setItem("hangar-floor-sound", this.on ? "1" : "0"); } catch (_) {}
+    try { localStorage.setItem("floor-sound", this.on ? "1" : "0"); } catch (_) {}
     if (this.on) {
       // A chime when the sound comes on, after the context runs, so the person hears that it works.
       try { this.start(); Promise.resolve(this.ctx.resume()).then(() => { this.times = []; this.play("msg"); }).catch(e => console.warn("sound", e)); } catch (e) { console.warn("sound", e); }
@@ -171,14 +288,14 @@ const sound = {
   },
 };
 let soundSaved = false;
-try { soundSaved = localStorage.getItem("hangar-floor-sound") === "1"; } catch (_) {}
+try { soundSaved = localStorage.getItem("floor-sound") === "1"; } catch (_) {}
 sound.on = soundSaved;
 // With the sound on from an earlier visit, the first click of the person starts the context.
 addEventListener("pointerdown", () => { if (sound.on) { try { sound.start(); sound.ctx.resume(); } catch (_) {} } }, { capture: true });
 
 // The addresses that the floor can open: a pull request, an issue, or a
-// milestone of one of the repos of main.repos. The app sends only the parts.
-// HANGAR-FLOOR-GENERIC: the address comes only from the checked parts of REPOS.
+// milestone of one of the repos of main.repos. The app sends only the parts,
+// and the address comes only from the checked parts of REPOS.
 function floorURL(req) {
   const kinds = { pr: "pull", issue: "issues", milestone: "milestone" };
   const n = Number(req.n);
@@ -223,12 +340,12 @@ async function apply() {
     starting = true;
     try {
       const { mount } = await import("./ztk.js");
-      app = await mount(stage, { script: "set ::DARK " + (dark() ? 1 : 0) + "\nset ::fsound " + (sound.on ? 1 : 0) + "\n" + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
+      app = await mount(stage, { script: "set ::DARK " + (dark() ? 1 : 0) + "\nset ::REDUCED " + (matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0) + "\nset ::fsound " + (sound.on ? 1 : 0) + "\n" + data + tcl, size: "fill", theme: dark() ? "dark" : "light", log: onLog });
       note.hidden = true;
       fit();
       addEventListener("resize", fit);
       // The shift bar of the floor shows the time: the page gives it each minute.
-      setInterval(() => { try { app.eval("floornow " + Math.floor(Date.now() / 1000) + " {" + fmtTime(new Date()).replace(/[^0-9a-z: ]/g, "") + "}"); } catch (_) {} }, 60000);
+      setInterval(() => { try { const t = Date.now(); app.eval("floornow " + Math.floor(t / 1000) + " {" + fmtTime(new Date(t)).replace(/[^0-9a-z: ]/g, "") + "} " + skyTcl(t)); } catch (_) {} }, 60000);
     } catch (e) { say("The app did not start: " + (e && e.message ? e.message : e)); }
     starting = false;
     if (again) { again = false; later(); }
@@ -268,11 +385,11 @@ if (db) {
     db.collection(name).onSnapshot(q => { S[name] = q.docs.map(d => ({ id: d.id, ...d.data() })); later(); }, fail);
   }
 } else {
-  // HANGAR-FLOOR-GENERIC: outside the Claude viewer, the page reads data.json next
-  // to it, and reads it again every 10 seconds, so a person or a script can
-  // change the file. A failed read keeps the last good data. The file holds
-  // the shapes of the store in one object: main, plan, floor, river,
-  // questions, inbox. This copy of the page is read-only (::READONLY).
+  // Outside the Claude viewer, the page reads data.json next to it, and reads
+  // it again every 10 seconds, so a person or a script can change the file. A
+  // failed read keeps the last good data. The file holds the shapes of the
+  // store in one object: main, plan, floor, river, questions, inbox. This
+  // copy of the page is read-only (::READONLY).
   const list = x => (Array.isArray(x) ? x : []).filter(e => e && typeof e === "object" && !Array.isArray(e));
   let last = "";
   const poll = async () => {

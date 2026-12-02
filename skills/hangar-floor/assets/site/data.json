@@ -3,84 +3,435 @@
     "updated": "2026-12-01T19:40:00Z",
     "title": "Hangar Floor",
     "tz": "Europe/Berlin",
-    "repos": { "lumen": "example-org/lumen", "lumen-web": "example-org/lumen-web" },
-    "seats": { "L": "Linux", "M": "macOS", "W": "Windows" },
+    "place": {
+      "name": "Berlin",
+      "lat": 52.52,
+      "lon": 13.405,
+      "tz": "Europe/Berlin"
+    },
+    "repos": {
+      "lumen": "example-org/lumen",
+      "lumen-web": "example-org/lumen-web"
+    },
+    "seats": {
+      "L": "Linux",
+      "M": "macOS",
+      "W": "Windows"
+    },
     "test": [
       "Three PRs in one gate: the color parser fix (lumen 41), the new <code>lumen render --watch</code> flag (lumen 43), and the dark theme of the demo (lumen-web 17)",
       "The release build of the CLI on all three platforms"
     ],
     "queue": {
       "Linux, coordinator": [
-        { "s": "now", "t": "Gate of three PRs, then merge" },
-        { "s": "next", "t": "v0.4.0 of lumen, after a green CI of main" },
-        { "s": "next", "t": "Move the open issues of today to the milestone of tomorrow" }
+        {
+          "s": "now",
+          "t": "Gate of three PRs, then merge"
+        },
+        {
+          "s": "next",
+          "t": "v0.4.0 of lumen, after a green CI of main"
+        },
+        {
+          "s": "next",
+          "t": "Move the open issues of today to the milestone of tomorrow"
+        }
       ],
       "macOS session": [
-        { "s": "now", "t": "Font fallback on macOS (lumen 44)" },
-        { "s": "next", "t": "QA pass of the CLI on macOS" }
+        {
+          "s": "now",
+          "t": "QA pass of the CLI on macOS"
+        },
+        {
+          "s": "next",
+          "t": "Font fallback on macOS (lumen 44)"
+        }
       ],
       "Windows session": [
-        { "s": "now", "t": "Long paths in the CLI (lumen 45)" },
-        { "s": "next", "t": "QA pass of the CLI on Windows" }
+        {
+          "s": "now",
+          "t": "Long paths in the CLI (lumen 45)"
+        },
+        {
+          "s": "next",
+          "t": "QA pass of the CLI on Windows"
+        }
       ]
     },
-    "themes": ["Releases", "Library", "CLI", "Web demo", "Docs"]
+    "themes": [
+      "Releases",
+      "Library",
+      "CLI",
+      "Web demo",
+      "Docs"
+    ]
   },
   "plan": [
-    { "th": "Releases", "s": "now", "who": "L", "t": "v0.4.0 of lumen: waits for the gate of three PRs", "d": "", "o": 1 },
-    { "th": "Releases", "s": "next", "who": "L", "t": "v0.2.0 of lumen-web with the dark theme", "d": "", "o": 2 },
-    { "th": "Library", "s": "now", "who": "M", "t": "Font fallback when a glyph is missing", "d": "", "o": 1 },
-    { "th": "Library", "s": "week", "who": "M", "t": "A faster layout of long lines", "d": "", "o": 2 },
-    { "th": "Library", "s": "done", "who": "W", "t": "The color parser accepts the short hex form", "d": "Tuesday, December 1" },
-    { "th": "CLI", "s": "now", "who": "W", "t": "Paths longer than 260 characters on Windows", "d": "", "o": 1 },
-    { "th": "CLI", "s": "next", "who": "W", "t": "<code>lumen render --watch</code> follows a changed file", "d": "", "o": 2 },
-    { "th": "CLI", "s": "done", "who": "W", "t": "The exit code is 2 for a bad flag", "d": "Monday, November 30" },
-    { "th": "Web demo", "s": "next", "who": "M", "t": "The dark theme of the demo page", "d": "", "o": 1 },
-    { "th": "Web demo", "s": "later", "who": "M", "t": "A share link for a rendered sample", "d": "", "o": 2 },
-    { "th": "Docs", "s": "week", "who": "L", "t": "A page for each flag of the CLI", "d": "", "o": 1 },
-    { "th": "Docs", "s": "done", "who": "L", "t": "The install page names the three platforms", "d": "Tuesday, December 1" }
+    {
+      "th": "Releases",
+      "s": "now",
+      "who": "L",
+      "t": "v0.4.0 of lumen: waits for the gate of three PRs",
+      "d": "",
+      "o": 1
+    },
+    {
+      "th": "Releases",
+      "s": "next",
+      "who": "L",
+      "t": "v0.2.0 of lumen-web with the dark theme",
+      "d": "",
+      "o": 2
+    },
+    {
+      "th": "Library",
+      "s": "now",
+      "who": "M",
+      "t": "Font fallback when a glyph is missing",
+      "d": "",
+      "o": 1
+    },
+    {
+      "th": "Library",
+      "s": "week",
+      "who": "M",
+      "t": "A faster layout of long lines",
+      "d": "",
+      "o": 2
+    },
+    {
+      "th": "Library",
+      "s": "done",
+      "who": "W",
+      "t": "The color parser accepts the short hex form",
+      "d": "Tuesday, December 1"
+    },
+    {
+      "th": "CLI",
+      "s": "now",
+      "who": "W",
+      "t": "Paths longer than 260 characters on Windows",
+      "d": "",
+      "o": 1
+    },
+    {
+      "th": "CLI",
+      "s": "next",
+      "who": "W",
+      "t": "<code>lumen render --watch</code> follows a changed file",
+      "d": "",
+      "o": 2
+    },
+    {
+      "th": "CLI",
+      "s": "done",
+      "who": "W",
+      "t": "The exit code is 2 for a bad flag",
+      "d": "Monday, November 30"
+    },
+    {
+      "th": "Web demo",
+      "s": "next",
+      "who": "M",
+      "t": "The dark theme of the demo page",
+      "d": "",
+      "o": 1
+    },
+    {
+      "th": "Web demo",
+      "s": "later",
+      "who": "M",
+      "t": "A share link for a rendered sample",
+      "d": "",
+      "o": 2
+    },
+    {
+      "th": "Docs",
+      "s": "week",
+      "who": "L",
+      "t": "A page for each flag of the CLI",
+      "d": "",
+      "o": 1
+    },
+    {
+      "th": "Docs",
+      "s": "done",
+      "who": "L",
+      "t": "The install page names the three platforms",
+      "d": "Tuesday, December 1"
+    }
   ],
   "floor": {
     "prs": [
-      { "repo": "lumen", "n": 44, "who": "M", "stage": "bench", "t": "Font fallback when a glyph is missing", "since": "2026-12-01T18:55:00Z", "note": "" },
-      { "repo": "lumen", "n": 45, "who": "W", "stage": "bench", "t": "Long paths in the CLI", "since": "2026-12-01T19:05:00Z", "note": "" },
-      { "repo": "lumen", "n": 41, "who": "W", "stage": "gate", "t": "The color parser accepts the short hex form", "since": "2026-12-01T19:20:00Z", "note": "in the gate with 43 and lumen-web 17" },
-      { "repo": "lumen", "n": 43, "who": "W", "stage": "gate", "t": "lumen render --watch", "since": "2026-12-01T19:20:00Z", "note": "" },
-      { "repo": "lumen-web", "n": 17, "who": "M", "stage": "gate", "t": "The dark theme of the demo", "since": "2026-12-01T19:20:00Z", "note": "" },
-      { "repo": "lumen", "n": 40, "who": "L", "stage": "ci", "t": "The version number in one place", "since": "2026-12-01T19:10:00Z", "note": "CI of main runs" },
-      { "repo": "lumen", "n": 38, "who": "W", "stage": "shipped", "t": "The exit code is 2 for a bad flag", "since": "2026-12-01T16:00:00Z", "note": "" },
-      { "repo": "lumen-web", "n": 15, "who": "M", "stage": "back", "t": "A share link for a sample", "since": "2026-12-01T17:30:00Z", "note": "The gate failed: one test of the link format. Sent back with the log." }
+      {
+        "repo": "lumen",
+        "n": 44,
+        "who": "M",
+        "stage": "bench",
+        "t": "Font fallback when a glyph is missing",
+        "since": "2026-12-01T18:55:00Z",
+        "note": ""
+      },
+      {
+        "repo": "lumen",
+        "n": 45,
+        "who": "W",
+        "stage": "bench",
+        "t": "Long paths in the CLI",
+        "since": "2026-12-01T19:05:00Z",
+        "note": ""
+      },
+      {
+        "repo": "lumen",
+        "n": 41,
+        "who": "W",
+        "stage": "gate",
+        "t": "The color parser accepts the short hex form",
+        "since": "2026-12-01T19:20:00Z",
+        "note": "in the gate with 43 and lumen-web 17"
+      },
+      {
+        "repo": "lumen",
+        "n": 43,
+        "who": "W",
+        "stage": "gate",
+        "t": "lumen render --watch",
+        "since": "2026-12-01T19:20:00Z",
+        "note": ""
+      },
+      {
+        "repo": "lumen-web",
+        "n": 17,
+        "who": "M",
+        "stage": "gate",
+        "t": "The dark theme of the demo",
+        "since": "2026-12-01T19:20:00Z",
+        "note": ""
+      },
+      {
+        "repo": "lumen",
+        "n": 40,
+        "who": "L",
+        "stage": "ci",
+        "t": "The version number in one place",
+        "since": "2026-12-01T19:10:00Z",
+        "note": "CI of main runs"
+      },
+      {
+        "repo": "lumen",
+        "n": 38,
+        "who": "W",
+        "stage": "shipped",
+        "t": "The exit code is 2 for a bad flag",
+        "since": "2026-12-01T16:00:00Z",
+        "note": ""
+      },
+      {
+        "repo": "lumen-web",
+        "n": 15,
+        "who": "M",
+        "stage": "back",
+        "t": "A share link for a sample",
+        "since": "2026-12-01T17:30:00Z",
+        "note": "The gate failed: one test of the link format. Sent back with the log."
+      }
     ],
     "issues": [
-      { "repo": "lumen", "n": 46, "t": "The CLI prints a stack trace for an empty file" },
-      { "repo": "lumen", "n": 47, "t": "Add a --quiet flag" },
-      { "repo": "lumen-web", "n": 18, "t": "The demo page is slow on a phone" }
+      {
+        "repo": "lumen",
+        "n": 46,
+        "t": "The CLI prints a stack trace for an empty file"
+      },
+      {
+        "repo": "lumen",
+        "n": 47,
+        "t": "Add a --quiet flag"
+      },
+      {
+        "repo": "lumen-web",
+        "n": 18,
+        "t": "The demo page is slow on a phone"
+      }
     ],
     "dock": 3,
-    "lamps": { "gate": "amber", "ci": "green" },
-    "lamp_notes": { "gate": "the gate runs on three PRs", "ci": "" },
-    "milestones": { "lumen": 3, "lumen-web": 2 },
+    "lamps": {
+      "gate": "amber",
+      "ci": "green"
+    },
+    "lamp_notes": {
+      "gate": "the gate runs on three PRs",
+      "ci": ""
+    },
+    "milestones": {
+      "lumen": 3,
+      "lumen-web": 2
+    },
     "release": "v0.4.0",
-    "shift": { "work_end": "2026-12-01T21:00:00Z", "qa_end": "2026-12-01T23:00:00Z" },
+    "shift": {
+      "work_end": "2026-12-01T21:00:00Z",
+      "qa_end": "2026-12-01T23:00:00Z"
+    },
     "talk": [
-      { "from": "L", "to": "M", "text": "lumen-web 15 back: the gate log is in the PR", "at": "2026-12-01T19:30:00Z", "kind": "msg" },
-      { "from": "W", "to": "L", "text": "lumen 45 pushed, tests pass on Windows", "at": "2026-12-01T19:12:00Z", "kind": "msg" },
-      { "from": "M", "to": "all", "text": "screenshots of the dark theme", "at": "2026-12-01T18:40:00Z", "kind": "file" }
-    ]
+      {
+        "from": "L",
+        "to": "M",
+        "text": "Your QA pass can start: the build of the CLI is ready",
+        "at": "2026-12-01T19:36:00Z",
+        "kind": "msg"
+      },
+      {
+        "from": "M",
+        "to": "L",
+        "text": "QA notes of the CLI on macOS, part 1",
+        "at": "2026-12-01T19:34:00Z",
+        "kind": "file"
+      },
+      {
+        "from": "L",
+        "to": "M",
+        "text": "lumen-web 15 back: the gate log is in the PR",
+        "at": "2026-12-01T19:30:00Z",
+        "kind": "msg"
+      },
+      {
+        "from": "L",
+        "to": "all",
+        "text": "The gate runs on three PRs now",
+        "at": "2026-12-01T19:20:00Z",
+        "kind": "msg"
+      },
+      {
+        "from": "W",
+        "to": "L",
+        "text": "lumen 45 pushed, tests pass on Windows",
+        "at": "2026-12-01T19:12:00Z",
+        "kind": "msg"
+      },
+      {
+        "from": "M",
+        "to": "all",
+        "text": "screenshots of the dark theme",
+        "at": "2026-12-01T18:40:00Z",
+        "kind": "file"
+      }
+    ],
+    "release_state": "building",
+    "status": {
+      "L": "work",
+      "M": "qa",
+      "W": "work"
+    },
+    "work": {
+      "L": "Gate of three PRs, then merge",
+      "M": "QA pass of the CLI on macOS",
+      "W": "Long paths in the CLI (lumen 45)"
+    },
+    "weather": {
+      "kind": "clouds",
+      "text": "Partly cloudy",
+      "cloud": 0.55,
+      "temp_f": 41,
+      "wind_mph": 9,
+      "wind_dir": 250,
+      "at": "2026-12-01T19:00:00Z"
+    }
   },
   "river": [
-    { "t": "2026-12-01T19:30:00Z", "k": "problem", "r": ["lumen-web 15"], "h": "The share link PR goes back to its bench", "b": ["One test of the link format fails in the gate. The macOS session has the log and a fix is next."] },
-    { "t": "2026-12-01T19:20:00Z", "k": "design", "r": ["lumen 41", "lumen 43", "lumen-web 17"], "h": "Three PRs go into one test tree", "b": ["The gate runs once on the set. The merge follows when it passes and no head moved."] },
-    { "t": "2026-12-01T16:05:00Z", "k": "merged", "r": ["lumen 38"], "h": "A bad flag now gives exit code 2", "b": ["The gate passed on Linux. No Windows run of the full suite happened before the merge; the Windows session ran its own tests."] },
-    { "t": "2026-12-01T14:00:00Z", "k": "decision", "r": [], "h": "v0.4.0 ships tonight after the QA pass", "b": ["The answer to the question of the release name: v0.4.0, not v1.0.0."] },
-    { "t": "2026-11-30T20:10:00Z", "k": "fixed", "r": ["lumen 36"], "h": "Main is green again", "b": ["A test depended on the order of a map. The fix sorts the keys."] },
-    { "t": "2026-11-30T18:00:00Z", "k": "you", "r": [], "h": "A question waits for you: the name of the next release", "b": ["See the Questions tab."] }
+    {
+      "t": "2026-12-01T19:30:00Z",
+      "k": "problem",
+      "r": [
+        "lumen-web 15"
+      ],
+      "h": "The share link PR goes back to its bench",
+      "b": [
+        "One test of the link format fails in the gate. The macOS session has the log and a fix is next."
+      ]
+    },
+    {
+      "t": "2026-12-01T19:20:00Z",
+      "k": "design",
+      "r": [
+        "lumen 41",
+        "lumen 43",
+        "lumen-web 17"
+      ],
+      "h": "Three PRs go into one test tree",
+      "b": [
+        "The gate runs once on the set. The merge follows when it passes and no head moved."
+      ]
+    },
+    {
+      "t": "2026-12-01T16:05:00Z",
+      "k": "merged",
+      "r": [
+        "lumen 38"
+      ],
+      "h": "A bad flag now gives exit code 2",
+      "b": [
+        "The gate passed on Linux. No Windows run of the full suite happened before the merge; the Windows session ran its own tests."
+      ]
+    },
+    {
+      "t": "2026-12-01T14:00:00Z",
+      "k": "decision",
+      "r": [],
+      "h": "v0.4.0 ships tonight after the QA pass",
+      "b": [
+        "The answer to the question of the release name: v0.4.0, not v1.0.0."
+      ]
+    },
+    {
+      "t": "2026-11-30T20:10:00Z",
+      "k": "fixed",
+      "r": [
+        "lumen 36"
+      ],
+      "h": "Main is green again",
+      "b": [
+        "A test depended on the order of a map. The fix sorts the keys."
+      ]
+    },
+    {
+      "t": "2026-11-30T18:00:00Z",
+      "k": "you",
+      "r": [],
+      "h": "A question waits for you: the name of the next release",
+      "b": [
+        "See the Questions tab."
+      ]
+    }
   ],
   "questions": [
-    { "id": "q-demo-theme", "from": "macOS session", "at": "2026-12-01T19:00:00Z", "text": "The dark theme of the demo is ready in lumen-web 17, with pictures in the PR. May it merge with the next gate, or do you want changes first?", "options": ["Merge it", "I want changes"], "answer": "" },
-    { "id": "q-release-name", "from": "coordinator", "at": "2026-11-30T18:00:00Z", "text": "Is the next release v0.4.0 or v1.0.0?", "options": ["v0.4.0", "v1.0.0"], "answer": "v0.4.0" }
+    {
+      "id": "q-demo-theme",
+      "from": "macOS session",
+      "at": "2026-12-01T19:00:00Z",
+      "text": "The dark theme of the demo is ready in lumen-web 17, with pictures in the PR. May it merge with the next gate, or do you want changes first?",
+      "options": [
+        "Merge it",
+        "I want changes"
+      ],
+      "answer": ""
+    },
+    {
+      "id": "q-release-name",
+      "from": "coordinator",
+      "at": "2026-11-30T18:00:00Z",
+      "text": "Is the next release v0.4.0 or v1.0.0?",
+      "options": [
+        "v0.4.0",
+        "v1.0.0"
+      ],
+      "answer": "v0.4.0"
+    }
   ],
   "inbox": [
-    { "at": "2026-12-01T13:50:00Z", "from": "owner", "text": "Please keep the web demo out of tonight's release.", "reply": "Done: the release has only the library and the CLI." }
+    {
+      "at": "2026-12-01T13:50:00Z",
+      "from": "owner",
+      "text": "Please keep the web demo out of tonight's release.",
+      "reply": "Done: the release has only the library and the CLI."
+    }
   ]
 }

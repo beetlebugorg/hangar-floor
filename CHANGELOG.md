@@ -5,5 +5,7 @@
 The first release.
 
 - The skill `hangar-floor` for Claude Code: the roles, the gate, the hourly loop, the milestones, the release routine, and the briefs for workers.
-- The status page as a static site that reads one JSON file, with the plan, the questions, and the floor.
+- The status page as a static site that reads one JSON file, with the plan, the questions, and the floor: a hangar with a bench for each worker, the gate, the CI, and a cargo plane on the tarmac that leaves with each release.
+- The floor shows which worker is at work, in the QA pass, or gone for the day. Its sky follows the real sun of a place that you set, with the weather that you write into the data.
+- All tools are Tcl scripts: the gate, the milestone tool, and a small server for the status page.
 - Two files to download: `hangar-floor.skill` and `hangar-floor-site.zip`.

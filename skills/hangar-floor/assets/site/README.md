@@ -1,6 +1,6 @@
 # Hangar Floor: static build
 
-Hangar Floor is a status page for a small team of AI coding sessions and the person who directs them. It shows the plan, a factory floor of the open pull requests, the questions for the person, the work that is done, a river of events, the queue of each session, and a table of the pull requests.
+Hangar Floor is a status page for a small team of AI coding sessions and the person who directs them. It shows the plan, a hangar floor of the open pull requests (with the sky, the weather, and the cargo plane of the next release), the questions for the person, the work that is done, a river of events, the queue of each session, and a table of the pull requests.
 
 ## Run it
 
@@ -10,7 +10,7 @@ Serve this folder from any static host. For a local test:
 tclsh serve.tcl site
 ```
 
-`serve.tcl` is in the folder `assets` of the skill. Any other static server works too.
+`serve.tcl` is in the folder `assets` of the skill. It needs only `tclsh` (Tcl 8.6 or later). Each tool of the skill is a Tcl script. Any other static server works too.
 
 Then open <http://127.0.0.1:8000/>.
 
@@ -20,7 +20,7 @@ The page needs no build step. It loads only the files of this folder. It sends n
 |---|---|
 | `index.html` | The page. It reads the data and gives it to the app. |
 | `river.tcl` | The app: a Tcl/Tk script. |
-| `ztk.js`, `webgpu.js`, `ztk.wasm` | The Tk runtime for the browser (WebAssembly, BSD-2-Clause). |
+| `ztk.js`, `webgpu.js`, `ztk.wasm` | ztk, the Tk runtime for the browser (WebAssembly, BSD-2-Clause). |
 | `data.json` | The data. Change this file to change the page. |
 
 ## Where the data comes from
@@ -48,11 +48,14 @@ Times are ISO 8601 in UTC, such as `"2026-12-01T19:40:00Z"`. Text is plain. The 
 
 ### main
 
+The settings of the project (`title`, `tz`, `place`, `repos`, `seats`) come from `main`. A key that `main` does not have comes from the element `<script type="application/json" id="home">` at the top of `index.html`. In this copy that element is `{}`, so `data.json` sets all of them.
+
 ```json
 {
   "updated": "2026-12-01T19:40:00Z",
   "title": "Hangar Floor",
   "tz": "Europe/Berlin",
+  "place": { "name": "Berlin", "lat": 52.52, "lon": 13.405, "tz": "Europe/Berlin" },
   "repos": { "lumen": "example-org/lumen", "lumen-web": "example-org/lumen-web" },
   "seats": { "L": "Linux", "M": "macOS", "W": "Windows" },
   "test": ["Three PRs in one gate: lumen 41, lumen 43, lumen-web 17"],
@@ -62,8 +65,9 @@ Times are ISO 8601 in UTC, such as `"2026-12-01T19:40:00Z"`. Text is plain. The 
 ```
 
 - `updated`: the time of the last change. The heading shows it.
-- `title`: the heading text. Plain text, 60 characters at most. The default is "Hangar Floor".
-- `tz`: an IANA time zone for each time on the page. The default is the zone of the browser.
+- `title`: the heading text and the title of the browser tab. Plain text, 60 characters at most. The default is "Hangar Floor".
+- `tz`: an IANA time zone for each time on the page. The default is the zone of `place`. Each time shows the short name of the zone, such as "ET" or "GMT+1".
+- `place`: the place of the sky. `lat` and `lon` are numbers in degrees (north and east are positive). The page computes the sun (its height, sunrise, and sunset) and the moon for this place and the current time, so the floor shows day, dusk, and night. `name` shows on the sky card and with the weather. `tz` is the zone of the place; without it, the page uses the zone of the browser. Without a valid `lat` and `lon`, the place is Washington, DC, in `America/New_York`.
 - `repos`: a short name, as the data uses it, to `owner/name` on GitHub. The floor opens a pull request, an issue, or a milestone only of a repo in this map. A short name has 1 to 40 characters of `a-z 0-9 _ -`. An owner and a name have 1 to 100 characters of `A-Z a-z 0-9 _ . -` and do not start with a dot. The page ignores each other entry, and uses 12 entries at most. The first repo gives the blue crates, the second the wood crates, the third and the fourth green and violet, and the others steel.
 - `seats`: the label of each of the three seats of the floor. `L` is the coordinator. `M` and `W` are two workers. A label has 24 characters at most. A session of `queue` belongs to a seat when its name starts with the label.
 - `test`: the lines of "in test now".
@@ -90,6 +94,10 @@ Times are ISO 8601 in UTC, such as `"2026-12-01T19:40:00Z"`. Text is plain. The 
   "milestones": { "lumen": 3 },
   "release": "v0.4.0",
   "shift": { "work_end": "2026-12-01T21:00:00Z", "qa_end": "2026-12-01T23:00:00Z" },
+  "release_state": "building",
+  "status": { "L": "work", "M": "qa", "W": "work" },
+  "work": { "L": "Gate of three PRs", "M": "QA pass of the CLI", "W": "Long paths (lumen 45)" },
+  "weather": { "kind": "clouds", "text": "Partly cloudy", "cloud": 0.55, "temp_f": 41, "wind_mph": 9, "wind_dir": 250, "at": "2026-12-01T19:00:00Z" },
   "talk": [{ "from": "W", "to": "L", "text": "lumen 45 pushed", "at": "2026-12-01T19:12:00Z", "kind": "msg" }]
 }
 ```
@@ -98,9 +106,13 @@ Times are ISO 8601 in UTC, such as `"2026-12-01T19:40:00Z"`. Text is plain. The 
 - `issues`: the boxes at the dock: the issues of the milestone of today. `dock` is their count.
 - `lamps`: `green`, `amber`, `red`, or empty, for the gate and for CI. `lamp_notes` replaces the words of a lamp.
 - `milestones`: a repo to the number of its milestone of today. A click on the dock opens it.
-- `release`: the name of the next release.
+- `release`: the name of the next release. The cargo plane on the tarmac carries it.
+- `release_state`: `idle` or `building` (the plane waits on the tarmac), `publishing` (the engine starts), or `released` (the plane takes off one time, and the tarmac stays empty). Without it, the plane leaves at the end of the QA pass.
 - `shift`: the end of the work hours and the end of the QA pass.
-- `talk`: the messages (`kind` `msg`) and files (`kind` `file`) between seats, newest first. `to` is a seat or `all`.
+- `status`: the state of each seat: `work` (at its bench), `qa` (it runs the QA pass at the end of CI), or `off` (stopped for the day). Another value or no value is `work`. When all seats are off, the floor stops its motion.
+- `work`: the item in work of each seat. The bubble of a seat shows the `now` item of its session in `main.queue`, and this text when the queue has none.
+- `weather`: the weather that you write; the page calls no weather service. `kind` is `clear`, `clouds`, `rain`, `snow`, `fog`, or `storm`. `cloud` is the cover from 0 to 1. `temp_f`, `wind_mph`, and `wind_dir` (degrees, where the wind comes from) are numbers. `text` is the words of the sky card, `at` the time of the observation, and `place` replaces the name of `main.place` on the card.
+- `talk`: the messages (`kind` `msg`) and files (`kind` `file`) between seats, newest first, 20 at most. `to` is a seat or `all`. A new entry plays one time on the floor: a walk between the seats, or a message. An entry that the page saw before does not play again, and a seat that is off sends and gets nothing.
 
 ### river
 

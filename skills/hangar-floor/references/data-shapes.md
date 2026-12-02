@@ -31,6 +31,7 @@ The page reads the same shapes from two places:
   "updated": "2026-12-01T19:40:00Z",
   "title": "Hangar Floor",
   "tz": "Europe/Berlin",
+  "place": { "name": "Berlin", "lat": 52.52, "lon": 13.405, "tz": "Europe/Berlin" },
   "repos": { "lumen": "example-org/lumen", "lumen-web": "example-org/lumen-web" },
   "seats": { "L": "Linux", "M": "macOS", "W": "Windows" },
   "test": ["Three PRs in one gate: lumen 41, lumen 43, lumen-web 17"],
@@ -45,10 +46,11 @@ The page reads the same shapes from two places:
 | Field | Rule |
 |---|---|
 | `updated` | The time of the last change. Set it on each write. |
-| `title` | The heading. Plain text; the page cuts it at 60 characters. Default "Hangar Floor". |
-| `tz` | An IANA time zone for each time on the page. An unknown zone gives the zone of the browser. |
+| `title` | The heading and the title of the browser tab. Plain text; the page cuts it at 60 characters. Default "Hangar Floor". |
+| `tz` | An IANA time zone for each time on the page. A missing or unknown zone gives the zone of `place`. The page shows the short name of the zone after each time, such as "ET" or "GMT+1". |
+| `place` | The place of the sky: `name` (plain text, 40 characters at most), `lat` and `lon` (numbers in degrees, north and east are positive), and `tz` (an IANA zone). The page computes the sun (its height, sunrise, and sunset) and the phase of the moon for this place and the current time. A place with no number for `lat` or `lon` gives the default: Washington, DC, in `America/New_York`. A place with no `tz` uses the zone of the browser. The name shows on the sky card and as the place of the weather. |
 | `repos` | A short name to `"owner/name"` on GitHub. The short name: 1 to 40 characters of `a-z 0-9 _ -`. The owner and the name: 1 to 100 characters of `A-Z a-z 0-9 _ . -`, with no leading dot. The page ignores each other entry and uses 12 at most. Only a repo of this map can open from the page, and the page builds the address only from these checked parts. The order sets the crate colors: blue, wood, green, violet, then steel. |
-| `seats` | A label of 24 characters at most for `L`, `M`, `W`. Default Linux, macOS, Windows. A session of `queue` belongs to a seat when its name starts with the label. |
+| `seats` | A label of 24 characters at most for `L`, `M`, `W`. Default Linux, macOS, Windows. A session of `queue` belongs to a seat when its name starts with the label. The legend of the Plan tab shows "label, coordinator" for `L` and "label session" for the others. |
 | `test` | The lines of "in test now". |
 | `queue` | The name of each session to its items. `s` is `now` (one item) or `next`. `t` is the text. |
 | `themes` | The rows of the Plan tab, in order. |
@@ -86,6 +88,10 @@ The page reads the same shapes from two places:
   "milestones": { "lumen": 3, "lumen-web": 2 },
   "release": "v0.4.0",
   "shift": { "work_end": "2026-12-01T21:00:00Z", "qa_end": "2026-12-01T23:00:00Z" },
+  "release_state": "building",
+  "status": { "L": "work", "M": "qa", "W": "off" },
+  "work": { "L": "Gate of three PRs", "M": "", "W": "" },
+  "weather": { "kind": "clouds", "text": "Partly cloudy", "cloud": 0.5, "temp_f": 41, "wind_mph": 9, "wind_dir": 250, "at": "2026-12-01T19:00:00Z" },
   "talk": [{ "from": "W", "to": "L", "text": "lumen 45 pushed, tests pass on Windows", "at": "2026-12-01T19:12:00Z", "kind": "msg" }]
 }
 ```
@@ -99,9 +105,13 @@ The page reads the same shapes from two places:
 | `lamps` | `gate` and `ci`, each `green`, `amber` (busy), `red` (failed), or empty (idle). |
 | `lamp_notes` | Words that replace the default text of a lamp. |
 | `milestones` | A short repo name to the number of today's milestone. A click on the dock opens it. |
-| `release` | The name of the next release. The truck carries it. |
-| `shift` | `work_end` and `qa_end`. The bar at the top shows the phase: work, QA, or after. |
-| `talk` | The messages between seats, newest first, 20 at most. `from` and `to` are seats; `to` can be `all`. `kind` is `msg` or `file`. Write one for each message or file that you send to a worker, in a few words. |
+| `release` | The name of the next release. The cargo plane on the tarmac carries it. |
+| `release_state` | `idle` or `building`: the plane waits on the tarmac with the hangar door open. `publishing`: the door closes and the engine starts. `released`: the plane takes off one time, and the tarmac stays empty. With no `release_state`, the plane leaves at `shift.qa_end`. |
+| `shift` | `work_end` and `qa_end`. The bar at the top shows the time, the phase (work, QA, or the plane left), and the time left. |
+| `status` | The state of each seat: `work` (at its bench), `qa` (it runs the QA pass at the end of CI), or `off` (stopped for the day). A missing or other value is `work`. When all seats are off, the floor stops its motion. A seat that is off sends and gets no talk. |
+| `work` | The item in work of each seat, as plain text. The bubble of a seat shows the `now` item of its session in `main.queue`, and this text when the queue has none. |
+| `weather` | The weather that you write. The page calls no weather service. `kind` is `clear`, `clouds`, `rain`, `snow`, `fog`, or `storm`. `text` is the words of the sky card. `cloud` is the cover from 0 to 1. `temp_f` (degrees Fahrenheit), `wind_mph`, and `wind_dir` (degrees, the direction the wind comes from) are numbers; the windsock follows the wind. `at` is the time of the observation. `place` replaces the name of `main.place` on the card. Leave out `weather` for a clear sky with no card text. |
+| `talk` | The messages between seats, newest first, 20 at most. `from` and `to` are seats; `to` can be `all`. `kind` is `msg` or `file`. `at` is the time. A new entry plays one time as a walk or a message between the seats; an entry the page saw before does not play again. Write one for each message or file that you send to a worker, in a few words. |
 
 ## river/<id>
 

@@ -8,7 +8,7 @@ The skill also gives you a status page. The page shows the plan, the open questi
 
 ## It owns the repo
 
-Hangar Floor is made to own the daily work of a repo. Through the GitHub CLI `gh` and your login, the team makes issues and milestones, opens pull requests, **merges them into the main branch**, and **tags releases**. Read [What the team does on GitHub](skills/hangar-floor/references/github.md) before you start: it lists each action, the access that `gh` needs, how to limit it with a narrow token, and the branch rules that hold even after a mistake.
+Hangar Floor is made to own the daily work of a repo. Through the GitHub CLI `gh` and your login, the team makes issues and milestones, opens pull requests, **merges them into the main branch**, and **tags releases**. Read [What the team does on GitHub](skills/hangar-floor/references/github.md) before you start: it lists each action, the access that `gh` needs, how to limit it with a narrow token, and the branch rules that hold even after a mistake. At the setup, the coordinator asks which issues and pull requests it may act on. The default is only those that your account opened and those of the team.
 
 ## What you get
 

@@ -39,6 +39,8 @@ The coordinator does not guess a decision that is yours. It writes a question wi
 
 The coordinator acts on GitHub with `gh` and your login: issues, milestones, merges into the main branch, and tags. The workers push branches and open pull requests. [GitHub access](../skills/hangar-floor/references/github.md) has the full list, the access that `gh` needs, and the limits.
 
+At the setup, the coordinator asks for the rules of engagement: which issues and pull requests the team may act on. The default is only those that your account opened and those of the team. For each other item it only reads, reports to you, and waits.
+
 ## Safety rules
 
 - Only the coordinator merges, and only after the gate.

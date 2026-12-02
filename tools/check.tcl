@@ -21,11 +21,11 @@ proc slurp {path} {
     close $f
     return $text
 }
-# Each file below a folder, with no .git, dist, or _site.
+# Each file below a folder, with no .git, dist, _site, or build.
 proc walk {dir} {
     set out {}
     foreach p [lsort [glob -nocomplain -directory $dir -- * .github]] {
-        if {[file tail $p] in {.git dist _site}} continue
+        if {[file tail $p] in {.git dist _site build}} continue
         if {[file isdirectory $p]} { lappend out {*}[walk $p] } else { lappend out $p }
     }
     return $out

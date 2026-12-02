@@ -23,4 +23,4 @@ test cli-4 {each bad command line is an error} -body {
 
 test cli-5 {the version and the help} -body {
     list [dict get [hangar::cli::parse version] text] [dict get [hangar::cli::parse --help] do] [string match "usage: hangar-floor*" [hangar::cli::usage]]
-} -result {{hangar-floor 0.2.0} help 1}
+} -result {{hangar-floor 0.3.0} help 1}

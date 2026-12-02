@@ -16,6 +16,14 @@
 #       copy: "title" (the <title>) and "home" (the element #home; in
 #       floor.html, "tokens": false keeps the token data off). The
 #       settings of a copy stay outside this repo.
+# static writes a folder for S3 and CloudFront into DIR (a new folder):
+#       ztcl --allow file,channels,exec --tclsh tools/build-app.tcl static DIR --home FILE ?--engine DIR? ?--data FILE?
+#       index.html and, in a/, the script and the style of the page, the
+#       engine files, and river.tcl, each with the hash of its content in
+#       its name (lib/static.tcl). The page has no inline script or style,
+#       and a meta element with its content security policy. --data
+#       copies a data.json. The hash comes from git hash-object, so this
+#       mode needs exec. tools/deploy-aws.tcl sends the folder to S3.
 # --check builds in memory and compares: exit 1 when an output is stale.
 #
 # The app is one file, river.tcl: the files of app/files.list joined in
@@ -27,6 +35,7 @@
 # is the one list of the app files for that too.
 
 set root [file dirname [file dirname [file normalize [info script]]]]
+source [file join $root lib static.tcl]
 set siteDir [file join $root skills hangar-floor assets site]
 set PAGE {sun.mjs data.mjs github.mjs music.mjs sound.mjs page.mjs main.mjs}
 set SHARE {sun.mjs data.mjs music.mjs sound.mjs page.mjs share.mjs}
@@ -133,7 +142,56 @@ switch -- [lindex $args 0] {
         if {$engine eq ""} { set engine $siteDir }
         foreach name $ENGINE { copyFile [file join $engine $name] [file join $dir river $name] $check }
     }
-    default { fail "usage: build-app.tcl site|live ... ?--check?" }
+    static {
+        set opts [lrange $args 2 end]
+        set dir [lindex $args 1]
+        if {$dir eq "" || [llength $opts] % 2 || $check} { fail "usage: build-app.tcl static DIR --home FILE ?--engine DIR? ?--data FILE?" }
+        set o [dict create --home "" --engine "" --data ""]
+        foreach {k v} $opts { if {![dict exists $o $k]} { fail "unknown option $k" }; dict set o $k $v }
+        if {[dict get $o --home] eq ""} { fail "static needs --home FILE" }
+        if {[file exists $dir]} { fail "$dir exists; give a new folder" }
+        set conf [slurp [dict get $o --home]]
+        if {![regexp {"title"\s*:\s*"([^"\\<>]{1,60})"} $conf -> title]} { fail "the settings need a title" }
+        if {![regexp {"home"\s*:\s*(\{.*\})\s*\}\s*$} $conf -> home]} { fail "the settings need a home object" }
+        set engine [dict get $o --engine]
+        if {$engine eq ""} { set engine $siteDir }
+        file mkdir [file join $dir a]
+        # Puts a file into a/ under the name with its hash; returns the name.
+        proc put {dir name from} {
+            set tmp [file join $dir a .new-$name]
+            file copy -force $from $tmp
+            if {[catch {exec git hash-object -- $tmp} hash]} { fail "git hash-object: $hash" }
+            set to [hangar::static::hashedName $name $hash]
+            file rename -force $tmp [file join $dir a $to]
+            return $to
+        }
+        proc putText {dir name text} {
+            set tmp [file join $dir a .text-$name]
+            emit $tmp $text 0
+            set to [put $dir $name $tmp]
+            file delete $tmp
+            return $to
+        }
+        foreach name {webgpu.js ztk.wasm} {
+            if {![file exists [file join $engine $name]]} { fail "missing [file join $engine $name]" }
+            set N($name) [put $dir $name [file join $engine $name]]
+        }
+        set N(river.tcl) [putText $dir river.tcl $app]
+        if {[catch {hangar::static::rewrite [slurp [file join $engine ztk.js]] [list [list {"./webgpu.js"} "\"./$N(webgpu.js)\"" 1] [list {"./ztk.wasm"} "\"./$N(ztk.wasm)\"" 2]]} ztk]} { fail "ztk.js: $ztk" }
+        set N(ztk.js) [putText $dir ztk.js $ztk]
+        # The page: the style and the script go to files of a/.
+        set html [page page.html $title $home $PAGE]
+        if {![regexp {^(.*)<style>\n(.*)</style>(.*)<script type="module">\n(.*)\n</script>(.*)$} $html -> h1 style h2 script h3]} { fail "page.html has no style or no module script" }
+        if {[catch {hangar::static::rewrite $script [list [list {import("./ztk.js")} "import(\"./$N(ztk.js)\")" 1] [list {fetch("river.tcl")} "fetch(\"a/$N(river.tcl)\")" 1]]} script]} { fail "the script of the page: $script" }
+        set css [putText $dir page.css $style]
+        set js [putText $dir app.js $script]
+        set meta "<meta http-equiv=\"Content-Security-Policy\" content=\"[hangar::static::csp {} 1]\">\n"
+        emit [file join $dir index.html] "$meta$h1<link rel=\"stylesheet\" href=\"a/$css\">$h2<script type=\"module\" src=\"a/$js\"></script>$h3" 0
+        if {[dict get $o --data] ne ""} { copyFile [dict get $o --data] [file join $dir data.json] 0 }
+        puts "build-app: static page in $dir"
+        exit 0
+    }
+    default { fail "usage: build-app.tcl site|live|static ... ?--check?" }
 }
 if {$check} {
     if {[llength $stale]} { foreach p $stale { puts stderr "build-app: stale: $p" }; exit 1 }

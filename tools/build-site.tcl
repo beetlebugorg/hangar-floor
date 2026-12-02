@@ -19,20 +19,29 @@ set ref [file join $skill references]
 set repoURL https://github.com/beetlebugorg/hangar-floor
 
 # source, output name, group, title in the menu
+# The groups: Start (a first team), Guides (one task each), Reference
+# (each tool and each key, exact), and Explanation (why).
 set pages [list \
     [file join $root docs index.md] index.html "" Home \
     [file join $root docs install.md] install.html Start Install \
-    [file join $root docs how-it-works.md] how-it-works.html Start "How it works" \
-    [file join $ref github.md] github.html Start "GitHub access" \
-    [file join $ref gate.md] gate.html "The process" "The gate" \
-    [file join $ref milestones.md] milestones.html "The process" Milestones \
-    [file join $ref release.md] release.html "The process" "The release" \
-    [file join $ref briefs.md] briefs.html "The process" "Briefs for workers" \
-    [file join $ref troubleshooting.md] troubleshooting.html "The process" "Faults and fixes" \
-    [file join $skill assets site README.md] status-page.html "The status page" "The status page" \
-    [file join $ref data-shapes.md] data-shapes.html "The status page" "The data format" \
-    [file join $root docs hosting-aws.md] hosting-aws.html "The status page" "Host it on AWS" \
-    [file join $root CHANGELOG.md] changelog.html Project Changes]
+    [file join $root docs first-team.md] first-team.html Start "A first team" \
+    [file join $root docs guide-update.md] guide-update.html Guides "The update with tick" \
+    [file join $ref gate.md] gate.html Guides "The gate" \
+    [file join $ref milestones.md] milestones.html Guides Milestones \
+    [file join $ref release.md] release.html Guides "The release" \
+    [file join $root docs guide-estimates.md] guide-estimates.html Guides Estimates \
+    [file join $root docs guide-second-repo.md] guide-second-repo.html Guides "A second repository" \
+    [file join $root docs guide-helper.md] guide-helper.html Guides "A helper agent" \
+    [file join $ref briefs.md] briefs.html Guides "Briefs for workers" \
+    [file join $ref troubleshooting.md] troubleshooting.html Guides "Faults and fixes" \
+    [file join $root docs hosting-aws.md] hosting-aws.html Guides "Host it on AWS" \
+    [file join $skill assets] tools.html Reference "The tools" \
+    [file join $ref data-shapes.md] data-shapes.html Reference "The data format" \
+    [file join $skill assets site README.md] status-page.html Reference "The status page" \
+    [file join $ref github.md] github.html Reference "GitHub access" \
+    [file join $root CHANGELOG.md] changelog.html Reference Changes \
+    [file join $root docs how-it-works.md] how-it-works.html Explanation "How it works" \
+    [file join $root docs limits.md] limits.html Explanation Limits]
 foreach {src name group label} $pages { set bySource([file normalize $src]) $name }
 
 proc slurp {path} {
@@ -65,6 +74,23 @@ proc href {src target} {
 }
 proc esc {text} { hangar::markdown::esc $text }
 
+# The page of the tools, made from the header comment of each tool, so
+# that it cannot differ from the code.
+proc toolsPage {assets} {
+    set out "# The tools\n\nThis page has the header of each tool of the skill, as the tool has it, with each option.\n\nRun a tool with a tclsh of Tcl 8.6 or later, or with the program `hangar-floor` (`hangar-floor tick`, `hangar-floor data`).\n"
+    foreach name {tick counts estimates tokens milestones data serve gate.template} {
+        set lines [split [slurp [file join $assets $name.tcl]] \n]
+        set body {}
+        foreach line [lrange $lines 1 end] {
+            if {![string match "#*" $line]} break
+            lappend body [regsub {^# ?} $line ""]
+        }
+        append out "\n## assets/$name.tcl\n\n```\n[string trim [join $body \n] \n]\n```\n"
+    }
+    append out "\nNext: \[the data format\](references/data-shapes.md).\n"
+    return $out
+}
+
 proc menu {current} {
     global pages
     set out ""
@@ -91,7 +117,7 @@ set logo [string trim [slurp [file join $root tools logo.svg]]]
 set count 0
 foreach {src name group label} $pages {
     if {![file exists $src]} continue
-    set text [slurp $src]
+    set text [expr {[file isdirectory $src] ? [toolsPage $src] : [slurp $src]}]
     set title $label
     regexp -line {^# (.+)$} $text -> title
     set full [expr {$name eq "index.html" ? $title : "$title · Hangar Floor"}]

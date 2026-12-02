@@ -79,3 +79,5 @@ Exit status: 0 when no check failed, 1 when a check failed, 2 for a bad option o
 - When CI gets a new job, add the check to the gate in the same PR.
 - A check that is too slow for each batch: keep it, and run the batch less often. Do not remove it.
 - Keep the gate itself under review: a change to the gate goes through the loop like any other PR.
+
+Next: [milestones](milestones.md).

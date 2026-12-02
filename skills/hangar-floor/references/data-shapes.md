@@ -243,3 +243,5 @@ The board on the wall over the windows shows values that the page reads from `st
 | (the turning line) | the last shipped PR, the weather, the run and a failed check of each gate, the output tokens of the day (TOKENS TODAY, for the team and each seat), sunrise and sunset, and the rows of `board` | `prs`, `weather`, `gates`, `tokens`, the sky, `board` |
 
 A narrow page shows two rows: the six numbers in turn, and the turning line. A changed value flips its flaps. With reduced motion it just changes.
+
+Next: [the status page](../assets/site/README.md).

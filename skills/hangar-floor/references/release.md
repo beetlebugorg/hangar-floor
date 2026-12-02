@@ -28,3 +28,5 @@ A release comes after the QA pass. Each step has a reason; skip none without the
 - A missing feature that the milestone did not promise.
 
 Write the decision and its reason in the river either way.
+
+Next: [estimates](https://beetlebug.org/hangar-floor/guide-estimates.html), on the doc site.

@@ -84,3 +84,5 @@ Question: may lumen-web 17 merge with the next gate? (merge it / I want changes)
 lumen-web 15 failed one test of the link format; the macOS session fixes it next.
 No Windows run of the web demo here.
 ```
+
+Next: [faults and fixes](troubleshooting.md).

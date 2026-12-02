@@ -42,7 +42,6 @@ The projects ztcl and ztk are run with Hangar Floor. ztcl is a sandboxed Tcl in 
 
 1. Read [GitHub access](../skills/hangar-floor/references/github.md).
 2. [Install the skill](install.md).
-3. Start Claude Code in your project.
-4. Say: "Set up Hangar Floor for this project."
+3. Follow [a first team in ten minutes](first-team.md).
 
 The skill then asks you a few questions about the project, the platforms, and the tests, and it sets up the rest.

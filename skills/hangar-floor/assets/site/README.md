@@ -224,3 +224,5 @@ The floor has its own sound, made at run time with Web Audio. There are no sound
 - The page builds each address from checked parts only. A `repos` entry that fails a check opens nothing.
 - The app never runs text of the data. Each text is shown as text.
 - The page talks to no host other than its own, and to `https://api.github.com` only with the setting `"github"`.
+
+Next: [GitHub access](../../references/github.md).

@@ -206,3 +206,5 @@ The page keeps the access token in memory only. The cookie is `Secure`, `HttpOnl
 | A large bill from abuse | A reserved concurrency of 5, an alarm of AWS Budgets, and CloudFront in front of the function. The data reads go to GitHub, not to AWS. |
 
 The function runs about 30,000 times each month for 250 readers with 4 loads each day. The free tier of Lambda has 1 million calls each month (to verify), so its cost is about $0.
+
+Next: [the tools](../skills/hangar-floor/assets).

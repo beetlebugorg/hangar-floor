@@ -30,7 +30,7 @@
    "note": "1217 and 1220 in one tree",
    "since": "2026-12-02T18:00:24Z",
    "checks": {
-    "done": 0,
+    "done": 18,
     "total": 41
    }
   },
@@ -164,18 +164,8 @@
    "value": "21 ZTCL, 14 ZTK, 15 OTHER"
   }
  ],
-  "dock": 19,
+  "dock": 17,
   "issues": [
-  {
-   "n": 1213,
-   "repo": "ztcl",
-   "t": "Shell: Tab completion puts the entries of the command reference before"
-  },
-  {
-   "n": 1209,
-   "repo": "ztcl",
-   "t": "Docs site: a menu entry for Hangar Floor, and a section that says how "
-  },
   {
    "n": 1198,
    "repo": "ztcl",
@@ -255,6 +245,11 @@
    "n": 660,
    "repo": "ztk",
    "t": "A callback at each display frame, for a script that draws from a clock"
+  },
+  {
+   "n": 657,
+   "repo": "ztk",
+   "t": "Boot images, stage 1: an image of vm-x86_64 that boots a ztk app to it"
   }
  ],
   "weather": {
@@ -262,10 +257,10 @@
   "text": "",
   "cloud": 0,
   "temp_f": 52,
-  "wind_mph": 7,
+  "wind_mph": 8,
   "wind_dir": 160,
-  "at": "2026-12-02T17:30:00+00:00",
+  "at": "2026-12-02T17:45:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T18:00:33Z"
+  "updated": "2026-12-02T18:19:28Z"
 }

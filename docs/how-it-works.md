@@ -14,8 +14,8 @@ A worker never merges. The coordinator writes code only when it has no pull requ
 
 ## The hourly loop
 
-1. Each worker opens small pull requests. The goal is about one for each worker each hour.
-2. Each hour, the coordinator takes all ready pull requests.
+1. Each worker opens small pull requests: at most the limit of `PROCESS.md` each hour, such as one.
+2. Each hour, the coordinator takes each pull request that is ready.
 3. It runs [the gate](../skills/hangar-floor/references/gate.md) on them.
 4. It merges each one that passes, by rebase.
 5. It sends each one that fails back to its worker with the log.

@@ -186,6 +186,7 @@
         "n": 41,
         "who": "W",
         "stage": "gate",
+        "gate": "lumen",
         "t": "The color parser accepts the short hex form",
         "since": "2026-12-01T19:20:00Z",
         "note": "in the gate with 43 and lumen-web 17"
@@ -195,6 +196,7 @@
         "n": 43,
         "who": "W",
         "stage": "gate",
+        "gate": "lumen",
         "t": "lumen render --watch",
         "since": "2026-12-01T19:20:00Z",
         "note": ""
@@ -204,6 +206,7 @@
         "n": 17,
         "who": "M",
         "stage": "gate",
+        "gate": "lumen-web",
         "t": "The dark theme of the demo",
         "since": "2026-12-01T19:20:00Z",
         "note": ""
@@ -252,6 +255,10 @@
         "n": 18,
         "t": "The demo page is slow on a phone"
       }
+    ],
+    "gates": [
+      { "id": "lumen", "label": "lumen", "lamp": "amber", "note": "the gate runs on two PRs", "since": "2026-12-01T19:20:00Z", "checks": { "done": 25, "total": 41 } },
+      { "id": "lumen-web", "label": "lumen-web", "lamp": "red", "note": "one check failed", "since": "2026-12-01T19:22:00Z", "checks": { "done": 12, "total": 18 }, "failed": "link format" }
     ],
     "dock": 3,
     "lamps": {

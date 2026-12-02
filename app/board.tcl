@@ -3,7 +3,7 @@
 # The rows of the flip board, as pure functions of the floor data: the
 # numbers (merged today, open PRs, in the gate), CI, the next release, the
 # issues left, and the lines of the turning row (the last shipped PR, the
-# weather, the tokens of the day, the sun, the custom rows of the data). A changed letter of a
+# weather, the runs of the gates, the tokens of the day, the sun, the custom rows of the data). A changed letter of a
 # flap steps around the drum of letters to the new one. It uses
 # floor::model.
 
@@ -62,6 +62,13 @@ proc floor::board::rotation {floor last title} {
         if {[string is double -strict [$get $w temp_f]]} { append line "  [expr {round([$get $w temp_f])}]F" }
         if {[string is double -strict [$get $w wind_mph]]} { append line "  WIND [expr {round([$get $w wind_mph])}] MPH" }
         lappend rot [list "WEATHER  $line" ""]
+    }
+    # The run of each gate with numbers, and a failed check.
+    foreach g [floor::model::gates $floor] {
+        set run [floor::model::runText $g [$get $floor now 0]]
+        set name [string toupper [expr {[dict get $g label] eq "" ? "the gate" : [dict get $g label]}]]
+        if {$run ne ""} { lappend rot [list "GATE $name  $run" ""] }
+        if {[dict get $g failed] ne ""} { lappend rot [list "GATE $name  FAILED [dict get $g failed]" ""] }
     }
     set team [floor::model::teamTokens $floor]
     if {$team ne ""} {

@@ -50,3 +50,9 @@ test app-board-7 {the turning row has the tokens of the day of the team and of e
     set f [dict create tokens {L {context 0.4 out_today 228000} M {context 0.2 out_today 51000} W {context 0.9}}]
     lindex [dict get [floor::board::values $f t] rotlist] 0 0
 } -result {TOKENS TODAY 279K  L 228K  M 51K}
+test app-board-8 {IN THE GATE counts the crates of all gates; the turning row has each run and a failed check} -body {
+    set f [dict create now 1720 prs {{stage gate gate ztcl} {stage gate gate ztk} {stage gate} {stage bench}} \
+        gates {{id ztcl label ztcl done 25 total 41 since_s 1000} {id ztk label ztk failed {web tests}}}]
+    set v [floor::board::values $f t]
+    list [dict get $v gate] [lrange [lmap r [dict get $v rotlist] { lindex $r 0 }] 0 1]
+} -result {3 {{GATE ZTCL  25/41  12 min} {GATE ZTK  FAILED web tests}}}

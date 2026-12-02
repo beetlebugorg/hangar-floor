@@ -42,10 +42,13 @@ proc fstagewords {p} {
         default { return "on the bench of [fwho [fget $p who]]" }
     }
 }
-proc flampwords {key} {
-    set note [fget [fget $::FLOOR lamp_notes] $key]
-    if {$note ne ""} { return $note }
-    switch -- [fget [fget $::FLOOR lamps] $key] {
+proc flampwords {key {lamp -}} {
+    if {$lamp eq "-"} {
+        set note [fget [fget $::FLOOR lamp_notes] $key]
+        if {$note ne ""} { return $note }
+        set lamp [fget [fget $::FLOOR lamps] $key]
+    }
+    switch -- $lamp {
         green { return [expr {$key eq "gate" ? "the gate is open: the checks pass" : "the runs pass"}] }
         amber { return [expr {$key eq "gate" ? "the gate is busy" : "a run is busy"}] }
         red { return "a check failed" }
@@ -102,9 +105,20 @@ proc fcardlines {kind key} {
             if {$nx ne ""} { lappend L [list "next: $nx" FS] }
         }
         press {
-            lappend L [list "The test press" FBB]
-            lappend L [list [flampwords gate] FB]
-            lappend L [list "[llength [fget $::fids gate]] at the gate" FS]
+            # The press of gate key: its name, its lamp, its run, and its crates.
+            set g [lindex $::fgates $key]
+            if {$g eq ""} { return {} }
+            set label [dict get $g label]
+            lappend L [list [expr {$label eq "" ? "The test press" : "The gate $label"}] FBB]
+            if {[dict get $g note] ne ""} {
+                lappend L [list [plain [dict get $g note]] FB]
+            } else {
+                lappend L [list [flampwords gate [dict get $g lamp]] FB]
+            }
+            set run [floor::model::runText $g [fget $f now 0]]
+            if {$run ne ""} { lappend L [list "checks $run" FS] }
+            if {[dict get $g failed] ne ""} { lappend L [list "failed: [dict get $g failed]" FS] }
+            lappend L [list "[llength [lindex $::fgateids $key]] at this gate" FS]
         }
         ci {
             lappend L [list "CI: one runner" FBB]

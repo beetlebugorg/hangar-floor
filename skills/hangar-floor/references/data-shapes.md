@@ -82,6 +82,10 @@ The page reads the same shapes from two places:
     { "repo": "lumen-web", "n": 15, "who": "M", "stage": "back", "t": "Share link", "since": "2026-12-01T17:30:00Z", "note": "The gate failed: one test of the link format." }
   ],
   "issues": [{ "repo": "lumen", "n": 46, "t": "The CLI prints a stack trace for an empty file" }],
+  "gates": [
+    { "id": "lumen", "label": "lumen", "lamp": "amber", "note": "the gate runs on two PRs", "since": "2026-12-01T19:20:00Z", "checks": { "done": 25, "total": 41 } },
+    { "id": "lumen-web", "label": "lumen-web", "lamp": "red", "since": "2026-12-01T19:22:00Z", "checks": { "done": 12, "total": 18 }, "failed": "link format" }
+  ],
   "dock": 3,
   "lamps": { "gate": "amber", "ci": "green" },
   "tokens": { "L": { "context": 0.41, "limit": 1000000, "used": 410000, "out_today": 228000, "at": "2026-12-01T19:35:00Z" }, "M": { "context": 0.67, "limit": 200000, "out_today": 96000, "at": "2026-12-01T19:30:00Z" } },
@@ -104,6 +108,8 @@ The page reads the same shapes from two places:
 | `prs[].stage` | `bench`: in work at its seat. `gate`: in the test tree. `ci`: merged, CI of `main` runs. `shipped`: in a release. `back`: sent back to its seat after a failure; put the reason in `note`. |
 | `issues` | The boxes of the dock: the open issues of today's milestone. |
 | `dock` | The count of open issues of today (a number). |
+| `gates` | The gates of the floor, 1 to 4 (optional). Each gate is one test press with its own lamp, crates, and run. `id`: 1 to 40 characters of `A-Z a-z 0-9 _ . -`. `label`: the name on its plate, 16 characters. `lamp`: as in `lamps`. `note`: the words of its card. `since`: the start of its run. `checks`: `done` and `total`, whole numbers; the plate shows "25/41" and a bar. `failed`: the name of a failed check, shown in red. With no `gates`, the floor has one gate with `lamps.gate` and `lamp_notes.gate`. |
+| `prs[].gate` | The `id` of the gate of a crate at the stage `gate`. A crate with no known gate goes to the first gate. |
 | `lamps` | `gate` and `ci`, each `green`, `amber` (busy), `red` (failed), or empty (idle). |
 | `tokens` | The token use of each seat (`L`, `M`, `W`), from `assets/tokens.tcl`. `context` is the part of the context window that the session uses now, from 0 to 1. `limit` is the size of the window, `used` the tokens in it, `out_today` the output tokens of the day, and `at` the time of the numbers. Each seat with a number `context` (or `used` and `limit`) gets a gauge in the manner of a fuel gauge: green, amber from 0.6, and red from 0.85. The flip board shows the output of the day of the team and of each seat. A seat with no entry, or a floor with no `tokens`, shows no gauge. Write the key with each floor write. A shared floor page with `"tokens": false` in its element `#home` leaves the key out. |
 | `lamp_notes` | Words that replace the default text of a lamp. |
@@ -114,7 +120,7 @@ The page reads the same shapes from two places:
 | `status` | The state of each seat: `work` (at its bench), `qa` (it runs the QA pass at the end of CI), or `off` (stopped for the day). A missing or other value is `work`. When all seats are off, the floor stops its motion. A seat that is off sends and gets no talk. |
 | `work` | The item in work of each seat, as plain text. The bubble of a seat shows the `now` item of its session in `main.queue`, and this text when the queue has none. |
 | `weather` | The weather that you write. The page calls no weather service. `kind` is `clear`, `clouds`, `rain`, `snow`, `fog`, or `storm`. `text` is the words of the sky card. `cloud` is the cover from 0 to 1. `temp_f` (degrees Fahrenheit), `wind_mph`, and `wind_dir` (degrees, the direction the wind comes from) are numbers; the windsock follows the wind. `at` is the time of the observation. `place` replaces the name of `main.place` on the card. Leave out `weather` for a clear sky with no card text. |
-| `board` | Custom rows for the flip board on the wall: at most 6 entries of `label` (plain text, 14 characters at most) and `value` (text or a number, 30 characters at most). They join the turning line of the board, after the last shipped PR, the weather, and the sun. An entry that is not an object, or has no label and no value, is skipped. |
+| `board` | Custom rows for the flip board on the wall: at most 6 entries of `label` (plain text, 14 characters at most) and `value` (text or a number, 30 characters at most). They join the turning line of the board, after the last shipped PR, the weather, the runs of the gates, and the sun. An entry that is not an object, or has no label and no value, is skipped. |
 | `talk` | The messages between seats, newest first, 20 at most. `from` and `to` are seats; `to` can be `all`. `kind` is `msg` or `file`. `at` is the time. A new entry plays one time as a walk or a message between the seats; an entry the page saw before does not play again. Write one for each message or file that you send to a worker, in a few words. |
 
 ## river/<id>
@@ -178,10 +184,10 @@ The board on the wall over the windows shows values that the page reads from `st
 |---|---|---|
 | MERGED TODAY | the crates in CI or in the release | `prs[].stage` `ci` and `shipped` |
 | OPEN PRS | the crates at a bench, in the gate, or back | `prs[].stage` |
-| IN THE GATE | the crates in the gate | `prs[].stage` `gate` |
+| IN THE GATE | the crates in all gates | `prs[].stage` `gate` |
 | CI | GREEN, RUNNING, RED, or IDLE | `lamps.ci` |
 | NEXT RELEASE | the name and the time the plane leaves | `release`, `release_state`, `shift.qa_end` |
 | ISSUES LEFT | the count of open issues of today | `dock` |
-| (the turning line) | the last shipped PR, the weather, the output tokens of the day (TOKENS TODAY, for the team and each seat), sunrise and sunset, and the rows of `board` | `prs`, `weather`, `tokens`, the sky, `board` |
+| (the turning line) | the last shipped PR, the weather, the run and a failed check of each gate, the output tokens of the day (TOKENS TODAY, for the team and each seat), sunrise and sunset, and the rows of `board` | `prs`, `weather`, `gates`, `tokens`, the sky, `board` |
 
 A narrow page shows two rows: the six numbers in turn, and the turning line. A changed value flips its flaps. With reduced motion it just changes.

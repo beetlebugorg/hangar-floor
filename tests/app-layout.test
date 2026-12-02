@@ -4,8 +4,8 @@
 # the stations never overlap, and the flip board sits over the windows.
 source [file join [file dirname [info script]] .. app layout.tcl]
 
-proc checkLayout {W H} {
-    set L [floor::layout::rows $W $H]
+proc checkLayout {W H {ng 1}} {
+    set L [floor::layout::rows $W $H $ng]
     lassign [dict get $L board] b0 b1
     set prev $b1
     set faults {}
@@ -49,5 +49,15 @@ test app-layout-3 {the unit stays in its bounds, and a narrow canvas scrolls} -b
 test app-layout-4 {the strip of the board: three rows wide, two rows narrow} -body {
     list [floor::layout::boardHeight 1400] [floor::layout::boardHeight 420] [dict get [floor::layout::rows 1400 900] board]
 } -result {104 76 {46 150}}
+
+test app-layout-5 {1 to 4 gates fit on a wide and on a narrow page, and each gate gets more width} -body {
+    set out {}
+    foreach size {{1400 900} {1000 700} {760 600} {420 800} {360 640}} {
+        foreach ng {1 2 3 4 9 x} { lappend out [llength [checkLayout {*}$size $ng]] }
+    }
+    set w {}
+    foreach ng {1 2 3 4} { lappend w [format %.2f [lindex [dict get [lindex [dict get [floor::layout::rows 1400 900 $ng] rows] 0] edges gate] 1]] }
+    list [lsort -unique $out] $w [lindex [dict get [lindex [dict get [floor::layout::rows 420 800 3] rows] 1] edges gate] 1]
+} -result {0 {224.00 322.00 420.00 518.00} 302.4}
 
 cleanupTests

@@ -33,6 +33,11 @@ if {![info exists ::fmusic] || ![string is boolean -strict $::fmusic]} { set ::f
 if {![info exists ::fvol] || $::fvol ni {1 2 3 4}} { set ::fvol 3 }
 if {![info exists ::fstyle] || $::fstyle ni {smooth 16bit}} { set ::fstyle smooth }
 set ::fpfocus -1
+# The gates of the last drawing, the gate of the coordinator, and the crates of each gate.
+set ::fgates {}
+set ::fgatemain 0
+set ::fgateids {}
+set ::fplatetop ""
 set ::fready 0
 set ::fparts {}
 set ::fci {}

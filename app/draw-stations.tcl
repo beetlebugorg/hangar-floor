@@ -235,7 +235,8 @@ proc fst_bench {c phase x0 w r f ids} {
         }
         ftagfrom $c $m0 station$who
         # The token gauge of the seat, on the wall at the right of the screen.
-        fgauge $c $f $who [expr {$mx1 + 3 * $u}] $my1 $u
+        # The gauge and its line stay inside the bench.
+        fgauge $c $f $who [expr {min($mx1 + 3 * $u, $x0 + $w - 78)}] $my1 $u
         if {$st eq "work"} { fworker $c $who $px $fy $u 1 }
         fstack $c [fget $ids bench-$who] [expr {$tb0 + 3}] [expr {$tb1 - 3}] $top 2
         set ::fdesk($who) [list [expr {$tb1 - 8 * $u}] $top]
@@ -244,14 +245,50 @@ proc fst_bench {c phase x0 w r f ids} {
     }
 }
 proc fst_gate {c phase x0 w r f ids} {
-    # The gate: the test press (frame, bolts, cylinder, ram, gauge, and a
-    # signal light) with the coordinator at its lever.
+    # The gates: one test press for each gate of floor::model::gates, side
+    # by side, each with its signal light, its crates, and (when the data
+    # names gates) a plate with its name, the progress of its run, and a
+    # failed check. The coordinator stands at the lever of one press: the
+    # first amber gate with crates, else the first gate with crates.
+    set G $::fgates
+    set n [llength $G]
+    set per [lrepeat $n {}]
+    foreach i [fget $ids gate] {
+        set k [floor::model::gateIndex $G $::fcrate($i)]
+        lset per $k [concat [lindex $per $k] $i]
+    }
+    set main -1
+    for {set k 0} {$k < $n} {incr k} { if {[llength [lindex $per $k]] && [dict get [lindex $G $k] lamp] eq "amber"} { set main $k; break } }
+    if {$main < 0} { for {set k 0} {$k < $n} {incr k} { if {[llength [lindex $per $k]]} { set main $k; break } } }
+    if {$main < 0} { set main 0 }
+    set ::fgatemain $main
+    set ::fgateids $per
+    set gw [expr {$w / double($n)}]
+    # With more than one gate, the token gauge of the coordinator hangs high
+    # on the wall at the right end of the gate, at the right of its bubble.
+    if {$phase eq "back" && $n > 1} {
+        set r0 [expr {max(9.0, min(16.0, 4.6 * [dict get $r u]))}]
+        fgauge $c $f L [expr {$x0 + $w - 44 - $r0 - 5}] [expr {[dict get $r sill] + 40 + $r0}] [dict get $r u]
+    }
+    for {set k 0} {$k < $n} {incr k} {
+        fpressat $c $phase [expr {$x0 + $k * $gw}] $gw $r $f [lindex $G $k] [lindex $per $k] $k [expr {$k == $main}] $n
+    }
+}
+# One test press in the space x0 .. x0 + w: the frame, bolts, cylinder,
+# ram, gauge, and signal light, with its crates under the ram and a short
+# queue on the belt at its left. The main press has the lever and the
+# coordinator, and its ram moves (fpress); another press keeps its ram at
+# rest. With more than one gate the press is smaller, so each one fits.
+proc fpressat {c phase x0 w r f g list k main n} {
     global FI P
     dict with r {}
     set m [expr {0.37 * $u}]
+    if {$n > 1} { set m [expr {max(0.3, min($m, ($w - ($main ? 18 * $u : 10)) / 100.0))}] }
+    set tag [expr {$main ? "pressbody" : "pressbody$k"}]
     set px [expr {$x0 + 46 * $m + 8}]
     set lx [expr {min($x0 + $w - 12 * $u, $px + 44 * $m + 17 * $u)}]
-    set px [expr {min($px, $lx - 14 * $u - 44 * $m)}]
+    if {$main} { set px [expr {min($px, $lx - 14 * $u - 44 * $m)}] } else { set px [expr {$x0 + $w / 2.0}] }
+    set top [expr {$fy - 146 * $m}]
     if {$phase eq "back"} {
         set sx0 [expr {$px - 44 * $m}]
         set sx1 [expr {$px + 44 * $m}]
@@ -261,19 +298,18 @@ proc fst_gate {c phase x0 w r f ids} {
         for {set x $sx0} {$x < $sx1 - 6} {set x [expr {$x + 12}]} {
             $c create polygon $x $y1 [expr {$x + 6}] $y1 [expr {$x + 12}] $y0 [expr {$x + 6}] $y0 -width 0 -fill [fmix $FI(gold) $P(ground) 0.25]
         }
-        set top [expr {$fy - 146 * $m}]
         set m0 [fmark $c]
-        fsignal $c $px [expr {$top - 8 * $m}] $u [fget [fget $f lamps] gate] gate [fmix $P(wall) [fsky 16] 0.3]
+        fsignal $c $px [expr {$top - 8 * $m}] $u [dict get $g lamp] [expr {$k ? "gate$k" : "gate"}] [fmix $P(wall) [fsky 16] 0.3]
         fshadow $c [expr {$px - 40 * $m}] [expr {$px + 40 * $m}] $fy
         fbox $c [expr {$px - 40 * $m}] [expr {$fy - 7 * $m}] [expr {$px + 40 * $m}] $fy $P(mach) [fmix $P(mach) $P(edge) 0.5] $P(mach2)
         foreach sx {-1 1} {
             set a [expr {$px + $sx * 30 * $m - 5 * $m}]
-            fbox $c $a [expr {$top + 14 * $m}] [expr {$a + 10 * $m}] [expr {$fy - 7 * $m}] $P(mach) [fmix $P(mach) $P(edge) 0.55] $P(mach2) pressbody
+            fbox $c $a [expr {$top + 14 * $m}] [expr {$a + 10 * $m}] [expr {$fy - 7 * $m}] $P(mach) [fmix $P(mach) $P(edge) 0.55] $P(mach2) $tag
             for {set by2 [expr {$top + 24 * $m}]} {$by2 < $fy - 14 * $m} {set by2 [expr {$by2 + 22 * $m}]} {
                 fr $c [expr {$a + 4 * $m}] $by2 [expr {$a + 6 * $m}] [expr {$by2 + 2 * $m}] [fmix $P(mach) $FI(steelhi) 0.5]
             }
         }
-        fbox $c [expr {$px - 44 * $m}] $top [expr {$px + 44 * $m}] [expr {$top + 16 * $m}] $P(mach) [fmix $P(mach) $P(edge) 0.6] $P(mach2) pressbody 3
+        fbox $c [expr {$px - 44 * $m}] $top [expr {$px + 44 * $m}] [expr {$top + 16 * $m}] $P(mach) [fmix $P(mach) $P(edge) 0.6] $P(mach2) $tag 3
         foreach bxk {-36 -18 18 36} { fr $c [expr {$px + $bxk * $m - 1}] [expr {$top + 6 * $m}] [expr {$px + $bxk * $m + 2}] [expr {$top + 9 * $m}] [fmix $P(mach) $FI(steelhi) 0.5] }
         fbox $c [expr {$px - 13 * $m}] [expr {$top + 16 * $m}] [expr {$px + 13 * $m}] [expr {$top + 36 * $m}] $P(mach2) [fmix $P(mach2) $P(edge) 0.5] $P(shade)
         fr $c [expr {$px - 13 * $m}] [expr {$top + 24 * $m}] [expr {$px + 13 * $m}] [expr {$top + 26 * $m}] [fmix $P(mach2) $FI(gold) 0.35]
@@ -282,41 +318,104 @@ proc fst_gate {c phase x0 w r f ids} {
         set gr [expr {max(5, 6.5 * $m)}]
         $c create oval [expr {$gx - $gr - 2}] [expr {$gy - $gr - 2}] [expr {$gx + $gr + 2}] [expr {$gy + $gr + 2}] -width 0 -fill $P(mach2)
         $c create oval [expr {$gx - $gr}] [expr {$gy - $gr}] [expr {$gx + $gr}] [expr {$gy + $gr}] -width 0 -fill $FI(paper)
-        $c create line $gx $gy [expr {$gx + $gr * 0.7}] [expr {$gy - $gr * 0.4}] -fill $FI(red) -width 2 -tags gauge
-        set ::fpress [dict create px $px top $top u $m fy $fy gx $gx gy $gy gr $gr by $by]
-        # The lever, from the right post to the hand of the coordinator.
-        set pvx [expr {$px + 35 * $m}]
-        set pvy [expr {$fy - 26 * $u}]
-        set len [expr {max(8 * $u, ($lx - 11 * $u) - $pvx)}]
-        $c create line $pvx $pvy $pvx $pvy -fill $FI(steel) -width [expr {max(3, round(1.2 * $u))}] -tags lever
-        $c create oval 0 0 1 1 -width 0 -fill $FI(red) -tags leverknob
-        $c create oval [expr {$pvx - 3}] [expr {$pvy - 3}] [expr {$pvx + 3}] [expr {$pvy + 3}] -width 0 -fill $FI(steelhi)
-        dict set ::fpress pvx $pvx
-        dict set ::fpress pvy $pvy
-        dict set ::fpress len $len
-        ftagfrom $c $m0 pressbody
-        # The token gauge of the coordinator, on the wall at the right of
-        # its head.
-        fgauge $c $f L [expr {$lx + 9 * $u + 22}] [expr {$fy - 50 * $u}] $u
-        if {[fstatus L] eq "work"} { fworker $c L $lx $fy $u -1 }
-        set ::fdesk(L) [list [expr {$px + 30 * $m}] [expr {$fy - 7 * $m}]]
+        $c create line $gx $gy [expr {$gx + $gr * 0.7}] [expr {$gy - $gr * 0.4}] -fill $FI(red) -width 2 -tags [expr {$main ? "gauge" : "gauge$k"}]
+        if {$main} {
+            set ::fpress [dict create px $px top $top u $m fy $fy gx $gx gy $gy gr $gr by $by]
+            # The lever, from the right post to the hand of the coordinator.
+            set pvx [expr {$px + 35 * $m}]
+            set pvy [expr {$fy - 26 * $u}]
+            set len [expr {max(8 * $u, ($lx - 11 * $u) - $pvx)}]
+            $c create line $pvx $pvy $pvx $pvy -fill $FI(steel) -width [expr {max(3, round(1.2 * $u))}] -tags lever
+            $c create oval 0 0 1 1 -width 0 -fill $FI(red) -tags leverknob
+            $c create oval [expr {$pvx - 3}] [expr {$pvy - 3}] [expr {$pvx + 3}] [expr {$pvy + 3}] -width 0 -fill $FI(steelhi)
+            dict set ::fpress pvx $pvx
+            dict set ::fpress pvy $pvy
+            dict set ::fpress len $len
+        }
+        ftagfrom $c $m0 $tag
+        # The plate of the main press stays left of the head of the coordinator.
+        fgateplate $c $px [expr {$top - 8 * $m - (3 + 1.2 * $u) - 6}] $x0 [expr {$main ? max(70, $lx - 6 * $u - $x0) : $w}] $g $f
+        if {$main && $n == 1} {
+            # The token gauge of the coordinator, on the wall at the right of
+            # its head.
+            fgauge $c $f L [expr {$lx + 9 * $u + 22}] [expr {$fy - 50 * $u}] $u
+        }
+        if {$main} {
+            if {[fstatus L] eq "work"} { fworker $c L $lx $fy $u -1 }
+            set ::fdesk(L) [list [expr {$px + 30 * $m}] [expr {$fy - 7 * $m}]]
+        }
     } else {
         # Three crates under the press, then a short queue on the belt to its left.
-        set list [fget $ids gate]
-        set n [llength $list]
+        set cn [llength $list]
         set stop [fstack $c [lrange $list 0 2] [expr {$px - $::FCW / 2.0}] [expr {$px + $::FCW / 2.0}] $by 3]
-        if {$n > 3} {
+        if {$cn > 3} {
             set qx1 [expr {$px - $::FCW / 2.0 - 46 * $m}]
             set qx0 [expr {max($x0 - 30, $qx1 - 2 * ($::FCW + 3))}]
             fstack $c [lrange $list 3 end] $qx0 $qx1 $by 1
         }
-        dict set ::fpress hit [expr {$n ? $stop - 1 : $by - 2}]
-        dict set ::fpress rest [expr {$fy - 104 * $m}]
-        dict set ::fpress busy [expr {$n > 0 && [fstatus L] eq "work"}]
-        $c create rectangle 0 0 1 1 -width 0 -fill $FI(steelhi) -tags ram
-        $c create rectangle 0 0 1 1 -width 0 -fill $P(mach) -tags ramhead
-        $c create rectangle 0 0 1 1 -width 0 -fill [fmix $P(mach) $P(edge) 0.6] -tags ramhi
-        fpress
+        set hit [expr {$cn ? $stop - 1 : $by - 2}]
+        set rest [expr {$fy - 104 * $m}]
+        if {$main} {
+            dict set ::fpress hit $hit
+            dict set ::fpress rest $rest
+            dict set ::fpress busy [expr {$cn > 0 && [fstatus L] eq "work"}]
+            $c create rectangle 0 0 1 1 -width 0 -fill $FI(steelhi) -tags ram
+            $c create rectangle 0 0 1 1 -width 0 -fill $P(mach) -tags ramhead
+            $c create rectangle 0 0 1 1 -width 0 -fill [fmix $P(mach) $P(edge) 0.6] -tags ramhi
+            fpress
+        } else {
+            # The ram of another press waits at rest.
+            set hy [expr {min($hit - 8 * $m, $rest)}]
+            fr $c [expr {$px - 4 * $m}] [expr {$top + 36 * $m}] [expr {$px + 4 * $m}] $hy $FI(steelhi) $tag
+            fr $c [expr {$px - 24 * $m}] $hy [expr {$px + 24 * $m}] [expr {$hy + 8 * $m}] $P(mach) $tag
+            fr $c [expr {$px - 24 * $m}] $hy [expr {$px + 24 * $m}] [expr {$hy + 2}] [fmix $P(mach) $P(edge) 0.6] $tag
+        }
+    }
+}
+# The plate of a gate over its signal light: its name, the progress of
+# its run, a bar of the checks that are done, and the name of a failed
+# check in red. The one gate of old data (no name, no numbers) has none.
+proc fgateplate {c x bottom sx0 w g f} {
+    global FI P
+    set run [floor::model::runText $g [fget $f now 0]]
+    set label [dict get $g label]
+    set failed [dict get $g failed]
+    if {$label eq "" && $run eq "" && $failed eq ""} return
+    set chars [expr {max(6, int(($w - 12) / 7.2))}]
+    set lines {}
+    set cols {}
+    foreach t [list $label $run] { if {$t ne ""} { lappend lines [fshort $t $chars]; lappend cols $FI(text) } }
+    if {$failed ne ""} { lappend lines [fshort "failed: $failed" $chars]; lappend cols $FI(redhi) }
+    set lh 15
+    set done [dict get $g done]
+    set total [dict get $g total]
+    set bar [expr {[string is integer -strict $total] && $total > 0 && [string is integer -strict $done]}]
+    set h [expr {[llength $lines] * $lh + ($bar ? 6 : 0) + 6}]
+    set most 0
+    foreach t $lines { set most [expr {max($most, [string length $t])}] }
+    set pw [expr {min($w - 6, max(60, 7.2 * $most + 12))}]
+    # The plate stays inside the space of its gate, and moves right of a
+    # token gauge that it would cover.
+    set x0 [expr {max($sx0 + 3, min($x - $pw / 2.0, $sx0 + $w - 3 - $pw))}]
+    foreach {who box} [array get ::fgaugebox] {
+        lassign $box gx0 gx1 gy0 gy1
+        if {$x0 < $gx1 && $x0 + $pw > $gx0 && $bottom - $h < $gy1 && $bottom > $gy0} { set x0 [expr {max($x0, $gx1 + 4)}] }
+    }
+    set x [expr {$x0 + $pw / 2.0}]
+    set y0 [expr {$bottom - $h}]
+    set ::fplatetop [expr {$::fplatetop eq "" ? $y0 : min($::fplatetop, $y0)}]
+    fbox $c $x0 $y0 [expr {$x0 + $pw}] $bottom [fmix $P(mach2) $FI(sil) 0.4] [fmix $P(mach2) $P(edge) 0.4] $P(shade) {} 1
+    set y [expr {$y0 + 3}]
+    foreach line $lines col $cols {
+        $c create text $x $y -anchor n -text $line -font FS -fill $col
+        set y [expr {$y + $lh}]
+    }
+    if {$bar} {
+        set bx0 [expr {$x0 + 5}]
+        set bx1 [expr {$x0 + $pw - 5}]
+        fr $c $bx0 [expr {$bottom - 6}] $bx1 [expr {$bottom - 3}] [fmix $FI(sil) $P(mach2) 0.3]
+        set col [expr {$failed ne "" || [dict get $g lamp] eq "red" ? $FI(redhi) : ($done >= $total ? $FI(green) : $FI(gold))}]
+        fr $c $bx0 [expr {$bottom - 6}] [expr {$bx0 + ($bx1 - $bx0) * min(1.0, $done / double($total))}] [expr {$bottom - 3}] $col
     }
 }
 # The press at this frame: the lever and the ram, with a stamp and sparks.

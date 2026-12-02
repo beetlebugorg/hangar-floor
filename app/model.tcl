@@ -7,7 +7,7 @@
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export get kind clean cleanList status relstate counts title repoNames tokens fuel teamTokens short
+    namespace export get kind clean cleanList status relstate counts title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -177,4 +177,56 @@ proc floor::model::short {n} {
     if {$n < 1000000} { return "[expr {int(round($n / 1000.0))}]K" }
     if {$n < 10000000} { return "[format %.1f [expr {$n / 1000000.0}]]M" }
     return "[expr {int(round($n / 1000000.0))}]M"
+}
+
+# The gates of the floor: a list of 1 to 4 dicts of id label lamp note
+# since_s done total failed. A floor with no gates has the one gate of
+# lamps.gate and lamp_notes.gate, so old data works. A lamp other than
+# green, amber, or red is empty.
+proc floor::model::gates {floor} {
+    set out {}
+    set list [get $floor gates]
+    if {[catch {llength $list}]} { set list {} }
+    foreach g $list {
+        if {[llength $out] >= 4} break
+        if {[catch {dict size $g}]} continue
+        set e [dict create]
+        foreach k {id label lamp note since_s done total failed} { dict set e $k [get $g $k] }
+        if {[dict get $e lamp] ni {green amber red}} { dict set e lamp "" }
+        if {[dict get $e label] eq ""} { dict set e label [dict get $e id] }
+        lappend out $e
+    }
+    if {![llength $out]} {
+        set lamp [get [get $floor lamps] gate]
+        set out [list [dict create id "" label "" lamp [expr {$lamp in {green amber red} ? $lamp : ""}] note [get [get $floor lamp_notes] gate] since_s 0 done "" total "" failed ""]]
+    }
+    return $out
+}
+
+# The place in gates of the gate of a crate: the gate with its id, or the
+# first gate.
+proc floor::model::gateIndex {gates crate} {
+    set id [get $crate gate]
+    set k 0
+    foreach g $gates {
+        if {$id ne "" && [get $g id] eq $id} { return $k }
+        incr k
+    }
+    return 0
+}
+
+# The progress of the run of a gate at the time now (seconds): "25/41",
+# then the time since its start, such as "12 min" or "1 h 5 min". "" when
+# the gate has no numbers.
+proc floor::model::runText {gate now} {
+    set parts {}
+    set done [get $gate done]
+    set total [get $gate total]
+    if {[string is integer -strict $total] && $total > 0 && [string is integer -strict $done]} { lappend parts "$done/$total" }
+    set since [get $gate since_s 0]
+    if {[string is integer -strict $since] && $since > 0 && [string is integer -strict $now] && $now >= $since} {
+        set s [expr {$now - $since}]
+        lappend parts [expr {$s >= 3600 ? "[expr {$s / 3600}] h [expr {($s % 3600) / 60}] min" : "[expr {$s / 60}] min"}]
+    }
+    join $parts "  "
 }

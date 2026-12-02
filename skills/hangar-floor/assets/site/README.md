@@ -88,6 +88,10 @@ The settings of the project (`title`, `tz`, `place`, `repos`, `seats`) come from
 {
   "prs": [{ "repo": "lumen", "n": 44, "who": "M", "stage": "bench", "t": "Font fallback", "since": "2026-12-01T18:55:00Z", "note": "" }],
   "issues": [{ "repo": "lumen", "n": 46, "t": "The CLI prints a stack trace for an empty file" }],
+  "gates": [
+    { "id": "lumen", "label": "lumen", "lamp": "amber", "note": "the gate runs on two PRs", "since": "2026-12-01T19:20:00Z", "checks": { "done": 25, "total": 41 } },
+    { "id": "lumen-web", "label": "lumen-web", "lamp": "red", "since": "2026-12-01T19:22:00Z", "checks": { "done": 12, "total": 18 }, "failed": "link format" }
+  ],
   "dock": 3,
   "lamps": { "gate": "amber", "ci": "green" },
   "tokens": { "L": { "context": 0.41, "limit": 1000000, "out_today": 228000, "at": "2026-12-01T19:35:00Z" } },
@@ -105,6 +109,7 @@ The settings of the project (`title`, `tz`, `place`, `repos`, `seats`) come from
 
 - `prs`: one crate for each open pull request. `stage` is `bench` (in work at the seat `who`), `gate` (in the test tree), `ci` (merged, CI of main runs), `shipped` (in the release), or `back` (sent back to its seat).
 - `issues`: the boxes at the dock: the issues of the milestone of today. `dock` is their count.
+- `gates` (optional): 1 to 4 gates, each a test press with its lamp, its crates, and a plate with its name, its checks ("25/41"), the time of its run, and a failed check in red. A crate at the stage `gate` names its gate in `gate`. With no `gates`, the floor has one gate with the lamp `lamps.gate`. The board row IN THE GATE counts the crates of all gates, and the turning row shows each run.
 - `lamps`: `green`, `amber`, `red`, or empty, for the gate and for CI. `lamp_notes` replaces the words of a lamp.
 - `tokens`: the token use of each seat. `context` is the part of the context window in use now (0 to 1), `limit` the size of the window, `used` the tokens in it, `out_today` the output tokens of the day, and `at` the time. Each seat with a `context` has a gauge in the manner of a fuel gauge: green, then amber from 0.6, and red from 0.85. The flip board shows the output of the day of the team and of each seat. No entry: no gauge. The tool `tokens.tcl` in the folder `assets` of the skill prints the entry of one session. A shared floor page with `"tokens": false` in its element `#home` shows no token data.
 - `milestones`: a repo to the number of its milestone of today. A click on the dock opens it.

@@ -15,105 +15,66 @@
   "W": "work"
  },
   "lamps": {
-  "gate": "amber",
+  "gate": "green",
   "ci": "amber"
  },
   "lamp_notes": {
-  "gate": "the gate runs ztcl 1210, 1214, 1215, 1216",
-  "ci": "the CI of ztcl main runs"
+  "gate": "41 ok on ztcl 1210, 1214, 1215, 1216",
+  "ci": "the CI of ztcl main runs on four merges"
  },
   "gates": [
   {
    "id": "ztcl",
    "label": "ztcl",
-   "lamp": "amber",
-   "note": "1210, 1214, 1215, 1216 in one tree",
-   "since": "2026-12-02T16:49:22Z",
-   "checks": {
-    "done": 27,
-    "total": 41
-   }
+   "lamp": "",
+   "note": "idle: 41 ok on four PRs; waits for two rebases"
   },
   {
    "id": "ztk",
    "label": "ztk",
    "lamp": "amber",
-   "note": "732 in the checks",
-   "since": "2026-12-02T17:32:24Z"
+   "note": "734: checks and the site check",
+   "since": "2026-12-02T17:46:02Z"
   },
   {
    "id": "hangar-floor",
    "label": "hangar-floor",
    "lamp": "",
-   "note": "idle: PR 26 passed"
+   "note": "idle: no open PR"
   }
  ],
   "work": {
-  "L": "Gate of four ztcl PRs; ztk checks of 732",
-  "M": "The picture fault on Linux (ztk 714)",
+  "L": "The ztk checks of 734",
+  "M": "The drag picture (ztk 736)",
   "W": "SQLite in the build (ztcl 1218)"
  },
   "prs": [
   {
-   "repo": "ztcl",
-   "n": 1210,
-   "who": "M",
-   "stage": "gate",
-   "gate": "ztcl",
-   "t": "The Markdown reader, stage 2",
-   "since": "2026-12-02T16:49:22Z"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1214,
-   "who": "M",
-   "stage": "gate",
-   "gate": "ztcl",
-   "t": "Shell: Tab puts the command reference first",
-   "since": "2026-12-02T16:49:22Z"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1215,
-   "who": "W",
-   "stage": "gate",
-   "gate": "ztcl",
-   "t": "exec gives the env array to a program",
-   "since": "2026-12-02T16:49:22Z"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1216,
-   "who": "W",
-   "stage": "gate",
-   "gate": "ztcl",
-   "t": "The reference tool gets the words for widgets",
-   "since": "2026-12-02T16:49:22Z"
-  },
-  {
    "repo": "ztk",
-   "n": 729,
+   "n": 734,
    "who": "M",
    "stage": "gate",
    "gate": "ztk",
-   "t": "The site check runs each test",
-   "since": "2026-12-02T16:55:00Z"
+   "t": "The site check keeps the pictures of a failed case",
+   "since": "2026-12-02T17:46:02Z"
   },
   {
    "repo": "ztcl",
    "n": 1217,
    "who": "M",
-   "stage": "bench",
+   "stage": "back",
+   "note": "a conflict with main: it needs a rebase",
    "t": "Markdown reader: character positions by default",
-   "since": "2026-12-02T16:54:00Z"
+   "since": "2026-12-02T17:51:03Z"
   },
   {
    "repo": "ztcl",
    "n": 1220,
    "who": "W",
-   "stage": "bench",
+   "stage": "back",
+   "note": "a conflict with main: it needs a rebase",
    "t": "The security page says the true state of sqlite",
-   "since": "2026-12-02T17:24:00Z"
+   "since": "2026-12-02T17:51:03Z"
   },
   {
    "repo": "ztk",
@@ -125,51 +86,67 @@
   },
   {
    "repo": "ztk",
-   "n": 732,
-   "who": "W",
-   "stage": "bench",
-   "t": "Android: a native list for a combobox",
-   "since": "2026-12-02T17:24:00Z"
-  },
-  {
-   "repo": "hangar-floor",
-   "n": 24,
-   "who": "L",
-   "stage": "shipped",
-   "t": "Only public floor data goes to GitHub",
-   "since": "2026-12-02T17:28:17Z"
-  },
-  {
-   "repo": "hangar-floor",
-   "n": 20,
-   "who": "L",
-   "stage": "shipped",
-   "t": "The floor as a static site with data from GitHub",
-   "since": "2026-12-02T17:21:18Z"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1211,
-   "who": "W",
-   "stage": "shipped",
-   "t": "The WASAPI sound device",
-   "since": "2026-12-02T16:48:40Z"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1212,
+   "n": 735,
    "who": "M",
-   "stage": "shipped",
-   "t": "The Hangar Floor menu entry and page",
-   "since": "2026-12-02T16:48:49Z"
+   "stage": "bench",
+   "t": "Design: native platform APIs",
+   "since": "2026-12-02T17:45:00Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1210,
+   "who": "M",
+   "stage": "ci",
+   "t": "The Markdown reader, stage 2",
+   "since": "2026-12-02T17:51:03Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1214,
+   "who": "M",
+   "stage": "ci",
+   "t": "Shell: Tab puts the command reference first",
+   "since": "2026-12-02T17:51:03Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1215,
+   "who": "W",
+   "stage": "ci",
+   "t": "exec gives the env array to a program",
+   "since": "2026-12-02T17:51:03Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1216,
+   "who": "W",
+   "stage": "ci",
+   "t": "The reference tool gets the words for widgets",
+   "since": "2026-12-02T17:51:03Z"
   },
   {
    "repo": "ztk",
-   "n": 728,
+   "n": 732,
    "who": "W",
    "stage": "shipped",
-   "t": "Android: native menus",
-   "since": "2026-12-02T16:28:49Z"
+   "t": "Android: a native list for a combobox",
+   "since": "2026-12-02T17:46:02Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 729,
+   "who": "M",
+   "stage": "shipped",
+   "t": "The site check runs each test",
+   "since": "2026-12-02T17:32:24Z"
+  },
+  {
+   "repo": "hangar-floor",
+   "n": 26,
+   "who": "L",
+   "stage": "shipped",
+   "t": "The data writer reads the result of a push",
+   "since": "2026-12-02T17:31:30Z"
   }
  ],
   "board": [
@@ -179,7 +156,7 @@
   },
   {
    "label": "MERGED TODAY",
-   "value": "17 ZTCL, 12 ZTK, 14 OTHER"
+   "value": "21 ZTCL, 14 ZTK, 15 OTHER"
   }
  ],
   "dock": 19,
@@ -277,13 +254,13 @@
  ],
   "weather": {
   "kind": "clear",
-  "text": "Clear",
+  "text": "",
   "cloud": 0,
-  "temp_f": 48,
-  "wind_mph": 8,
-  "wind_dir": 170,
-  "at": "2026-12-02T16:00:00+00:00",
+  "temp_f": 52,
+  "wind_mph": 7,
+  "wind_dir": 160,
+  "at": "2026-12-02T17:30:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T17:34:33Z"
+  "updated": "2026-12-02T17:51:34Z"
 }

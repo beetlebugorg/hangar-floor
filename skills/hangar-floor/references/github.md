@@ -89,3 +89,5 @@ Each action is in the history of GitHub under the account of the login: the merg
 
 - Tell the coordinator to stop: it finishes no merge and sends the workers a stop.
 - Or take the access away: revoke the token, or remove the machine account from the repo. Nothing on GitHub works for the team after that.
+
+Next: [the limits](https://beetlebug.org/hangar-floor/limits.html), on the doc site.

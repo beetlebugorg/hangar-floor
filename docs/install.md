@@ -1,5 +1,7 @@
 # Install
 
+This page installs the skill into Claude Code, from a release or from the repository.
+
 ## From a release
 
 1. Download `hangar-floor.skill` from the [latest release](https://github.com/beetlebugorg/hangar-floor/releases/latest).
@@ -33,3 +35,5 @@ Then say: "Set up Hangar Floor for this project."
 ## The status page alone
 
 The status page needs no skill. Download `hangar-floor-site.zip` from the release, unpack it, and serve the folder from any static host. See [The status page](../skills/hangar-floor/assets/site/README.md).
+
+Next: [a first team in ten minutes](first-team.md).

@@ -1,5 +1,7 @@
 # Troubleshooting
 
+This page has the faults that a team meets most often, and the fix of each.
+
 ## Red main
 
 1. Stop the merges. Each merge on a red `main` hides the cause and breaks the next test trees.
@@ -53,3 +55,5 @@ For the coordinator: keep a short notes file outside the repo with the open batc
 - **Static copy:** check that `data.json` is valid JSON (`jq . data.json` prints the place of a fault). A bad file keeps the last good data on the page, so the page looks frozen. Check `main.updated`.
 - **Artifact:** check that the write to the store succeeded, and that the document path is right (`state/main`, not `main`).
 - **A link opens nothing:** the short repo name of the crate is not in `main.repos`, or the entry fails the checks of `data-shapes.md`.
+
+Next: [the data format](data-shapes.md).

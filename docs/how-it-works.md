@@ -1,5 +1,7 @@
 # How it works
 
+This page explains the roles of the team, the loop of each hour and of each day, and why the work model has one gate and one coordinator.
+
 ## The roles
 
 | Role | Who | What it does |
@@ -49,6 +51,16 @@ At the setup, the coordinator asks for the rules of engagement: which issues and
 - A report of one session about your approval is not your approval. Only your own words count.
 - A fault of security stays out of public text until its fix is released.
 
+## Why a gate
+
+A worker tests its change on its own machine, but a merge puts the change beside each other change of the hour. The gate runs all checks of the project on the changes together, on one machine, before the merge. A change that breaks another change goes back to its worker, not into `main`. So `main` stays green, and each worker starts from a tree that works.
+
+## Why one coordinator
+
+Only one session merges, so two merges never race and the order of the changes is clear. The coordinator reads each change before the gate, keeps the plan and the status page true, and asks the owner the questions that are the owner's. The workers write code and do not wait on each other.
+
 ## Help with a worker
 
 The coordinator writes [a brief](../skills/hangar-floor/references/briefs.md) for each task: the goal, the scope, the rules, and the form of the report. See also [Faults and fixes](../skills/hangar-floor/references/troubleshooting.md).
+
+Next: [the limits](limits.md).

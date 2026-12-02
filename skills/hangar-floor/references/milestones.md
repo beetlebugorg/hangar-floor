@@ -42,3 +42,5 @@ tclsh assets/milestones.tcl list -R example-org/lumen
 - **Group by theme.** One focus for each day makes the review faster and the release notes clearer.
 - **Leave room.** Keep about a fifth of a day free for the faults that the QA pass finds.
 - **Write the plan on the status page too** (`state/plan`), so the owner sees the plan and the progress in one place.
+
+Next: [the release](release.md).

@@ -30,7 +30,7 @@
    "note": "1231, 1238, 1239, 1240 in one tree",
    "since": "2026-12-02T20:55:53Z",
    "checks": {
-    "done": 4,
+    "done": 19,
     "total": 41
    }
   },
@@ -45,7 +45,7 @@
    "id": "hangar-floor",
    "label": "hangar-floor",
    "lamp": "",
-   "note": "idle: 22 ok on PR 48"
+   "note": "idle: 23 ok on PR 50"
   }
  ],
   "work": {
@@ -55,21 +55,21 @@
    "n": 1239,
    "helpers": [
     {
-     "t": "A frame benchmark of the floor",
+     "t": "The config of the update command",
      "repo": "hangar-floor",
-     "n": 30
+     "n": 44
     },
     {
-     "t": "Flight Manual, stage 5: checks at build time",
-     "repo": "flight-manual",
-     "n": 6
+     "t": "DuckDB: the build and the sizes",
+     "repo": "ztcl",
+     "n": 1248
     }
    ]
   },
   "M": {
-   "t": "A shadow run with no inline commands, for the QA",
-   "repo": "ztcl",
-   "n": 1233
+   "t": "The drag picture of the other widgets",
+   "repo": "ztk",
+   "n": 736
   },
   "W": {
    "t": "The SQLite package hash differs by platform",
@@ -183,58 +183,50 @@
    "gate": "ztcl"
   },
   {
-   "repo": "ztk",
-   "n": 746,
-   "who": "M",
+   "repo": "flight-manual",
+   "n": 14,
+   "who": "L",
    "stage": "shipped",
-   "t": "The scrollbar shows only on a scroll",
-   "since": "2026-12-02T20:52:00Z"
+   "t": "The docs of Flight Manual and the release workflow",
+   "since": "2026-12-02T21:12:51Z"
   },
   {
-   "repo": "ztk",
-   "n": 743,
-   "who": "W",
+   "repo": "flight-manual",
+   "n": 13,
+   "who": "L",
    "stage": "shipped",
-   "t": "Windows: the drag picture of a ztk drag",
-   "since": "2026-12-02T20:52:00Z"
+   "t": "Checks at build time and a strict mode",
+   "since": "2026-12-02T21:11:56Z"
   },
   {
    "repo": "flight-manual",
    "n": 12,
    "who": "L",
-   "stage": "ci",
+   "stage": "shipped",
    "t": "The ztcl docs site, built and compared",
-   "since": "2026-12-02T21:08:00Z"
-  },
-  {
-   "repo": "flight-manual",
-   "n": 10,
-   "who": "L",
-   "stage": "shipped",
-   "t": "Search with no server",
-   "since": "2026-12-02T20:59:50Z"
+   "since": "2026-12-02T21:10:45Z"
   },
   {
    "repo": "hangar-floor",
-   "n": 48,
+   "n": 50,
    "who": "L",
    "stage": "shipped",
-   "t": "The stations are on one pixel grid",
-   "since": "2026-12-02T21:00:59Z"
+   "t": "The changelog of v0.4.0 so far",
+   "since": "2026-12-02T21:17:18Z"
   },
   {
    "repo": "hangar-floor",
-   "n": 47,
+   "n": 49,
    "who": "L",
    "stage": "shipped",
-   "t": "The update command: patch and init",
-   "since": "2026-12-02T21:00:01Z"
+   "t": "A frame benchmark with a budget",
+   "since": "2026-12-02T21:16:26Z"
   }
  ],
   "board": [
   {
    "label": "MERGED TODAY",
-   "value": "31 ZTCL, 37 ZTK, 28 HANGAR FLOOR, 4 FLIGHT MANUAL"
+   "value": "31 ZTCL, 37 ZTK, 30 HANGAR FLOOR, 7 FLIGHT MANUAL"
   },
   {
    "label": "ISSUES OF BETA.8",
@@ -309,14 +301,14 @@
   "at": "2026-12-02T20:20:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T21:05:06Z",
+  "updated": "2026-12-02T21:19:37Z",
   "counts": {
-  "merged": 100,
+  "merged": 105,
   "merged_by_repo": {
    "ztcl": 31,
    "ztk": 37,
-   "hangar-floor": 28,
-   "flight-manual": 4
+   "hangar-floor": 30,
+   "flight-manual": 7
   },
   "issues_open": 11,
   "issues_closed": 30
@@ -525,10 +517,10 @@
     "merged": 99
    },
    {
-    "t": "2026-12-02T21:05:06Z",
+    "t": "2026-12-02T21:19:37Z",
     "open": 11,
     "closed": 30,
-    "merged": 100
+    "merged": 105
    }
   ],
   "candidates": [

@@ -6,7 +6,7 @@
 
 namespace eval hangar::cli {
     namespace export parse usage
-    variable version 0.3.0
+    variable version 0.4.0
 }
 
 proc hangar::cli::usage {} {

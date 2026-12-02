@@ -25,6 +25,10 @@ proc hangar::cli::usage {} {
   milestones create|shift|list ...
                               Make one milestone for each day, move open issues
                               forward, or list the open milestones. It needs gh.
+  data put PATH FILE | push ?options? | status
+                              Put the documents of the status page on a branch
+                              of the repository, one commit for each push. It
+                              needs git. See data.tcl in the folder assets.
   version                     Print the version.
 
 This program starts other programs (gh, and each check of your gate), so it
@@ -32,7 +36,7 @@ has the full power of your user account."
 }
 
 # What to do for a command line: a dict with the key `do` (install, site,
-# serve, gate, milestones, version, help, or error) and the values of
+# serve, gate, milestones, data, version, help, or error) and the values of
 # that command. An error has the key `text`.
 proc hangar::cli::parse {argv} {
     variable version
@@ -66,7 +70,7 @@ proc hangar::cli::parse {argv} {
             }
             return [dict create do serve dir [lindex $rest 0] port $port]
         }
-        gate - milestones { return [dict create do $cmd argv $rest] }
+        gate - milestones - data { return [dict create do $cmd argv $rest] }
         version - --version { return [dict create do version text "hangar-floor $version"] }
         help - --help - -h { return [dict create do help] }
         "" { return [dict create do error text "give a command"] }

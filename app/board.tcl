@@ -2,7 +2,7 @@
 #
 # The rows of the flip board, as pure functions of the floor data: the
 # numbers (merged today, open PRs, in the gate), CI, the next release, the
-# issues left, and the lines of the turning row (the last shipped PR, the
+# issues open, and the lines of the turning row (the last shipped PR, the
 # weather, the runs of the gates, the tokens of the day, the sun, the custom rows of the data). A changed letter of a
 # flap steps around the drum of letters to the new one. It uses
 # floor::model.
@@ -19,14 +19,15 @@ proc floor::board::pad {s n} {
 }
 
 # The values of the board: merged open gate ci release release_short
-# issues, rotlist (a list of {text request}, where a request {pr repo n}
+# issues (open) closed ("" when unknown), rotlist (a list of {text request}, where a request {pr repo n}
 # opens a PR), and statlist (the six numbers as lines). title: the
 # heading of the page, for a board with nothing to turn.
 proc floor::board::values {floor title} {
     set get floor::model::get
     set cnt [floor::model::counts $floor]
+    set num [floor::model::numbers $floor]
     set v [dict create]
-    dict set v merged [expr {[dict get $cnt ci] + [dict get $cnt shipped]}]
+    dict set v merged [dict get $num merged]
     dict set v open [expr {[dict get $cnt bench] + [dict get $cnt gate] + [dict get $cnt back]}]
     dict set v gate [dict get $cnt gate]
     set ci [$get [$get $floor lamps] ci]
@@ -40,11 +41,11 @@ proc floor::board::values {floor title} {
     }
     dict set v release [expr {$rel eq "" ? "-" : $rt}]
     dict set v release_short [expr {$rel eq "" ? "-" : $rel}]
-    set dock [$get $floor dock 0]
-    dict set v issues [expr {[string is integer -strict $dock] ? $dock : 0}]
+    dict set v issues [dict get $num open]
+    dict set v closed [dict get $num closed]
     dict set v rotlist [rotation $floor [dict get $cnt last] $title]
     dict set v statlist [list "MERGED TODAY [dict get $v merged]" "OPEN PRS [dict get $v open]" "IN THE GATE [dict get $v gate]" \
-        "CI [dict get $v ci]" "NEXT [dict get $v release]" "ISSUES LEFT [dict get $v issues]"]
+        "CI [dict get $v ci]" "NEXT [dict get $v release]" "ISSUES OPEN [dict get $v issues][expr {[dict get $v closed] eq "" ? "" : " CLOSED [dict get $v closed]"}]"]
     return $v
 }
 

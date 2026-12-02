@@ -260,6 +260,7 @@
       { "id": "lumen", "label": "lumen", "lamp": "amber", "note": "the gate runs on two PRs", "since": "2026-12-01T19:20:00Z", "checks": { "done": 25, "total": 41 } },
       { "id": "lumen-web", "label": "lumen-web", "lamp": "red", "note": "one check failed", "since": "2026-12-01T19:22:00Z", "checks": { "done": 12, "total": 18 }, "failed": "link format" }
     ],
+    "counts": {"merged": 9, "merged_by_repo": {"lumen": 6, "lumen-web": 3}, "issues_open": 3, "issues_closed": 11},
     "dock": 3,
     "lamps": {
       "gate": "amber",

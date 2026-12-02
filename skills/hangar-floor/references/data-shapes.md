@@ -109,6 +109,7 @@ The page reads the same shapes from two places:
 | `prs[].stage` | `bench`: in work at its seat. `gate`: in the test tree. `ci`: merged, CI of `main` runs. `shipped`: in a release. `back`: sent back to its seat after a failure; put the reason in `note`. |
 | `issues` | The boxes of the dock: the open issues of today's milestone. |
 | `dock` | The count of open issues of today (a number). |
+| `counts` | The numbers of the day (optional): `merged` (the PRs merged since the start of the day), `merged_by_repo` (a short repo name to its merges), `issues_open` and `issues_closed` (the issues of today's milestone). Each is a whole number from 0. The board, the crate of the release, and the dock use them; a missing key falls back to the lists. The dock shows "28 closed, 20 open" as words and as a bar. `assets/counts.tcl` writes `counts`, `dock`, and `issues` from GitHub. |
 | `gates` | The gates of the floor, 1 to 4 (optional). Each gate is one test press with its own lamp, crates, and run. `id`: 1 to 40 characters of `A-Z a-z 0-9 _ . -`. `label`: the name on its plate, 16 characters. `lamp`: as in `lamps`. `note`: the words of its card. `since`: the start of its run. `checks`: `done` and `total`, whole numbers; the plate shows "25/41" and a bar. `failed`: the name of a failed check, shown in red. With no `gates`, the floor has one gate with `lamps.gate` and `lamp_notes.gate`. |
 | `prs[].gate` | The `id` of the gate of a crate at the stage `gate`. A crate with no known gate goes to the first gate. |
 | `lamps` | `gate` and `ci`, each `green`, `amber` (busy), `red` (failed), or empty (idle). |
@@ -183,12 +184,12 @@ The board on the wall over the windows shows values that the page reads from `st
 
 | Row | Value | From |
 |---|---|---|
-| MERGED TODAY | the crates in CI or in the release | `prs[].stage` `ci` and `shipped` |
+| MERGED TODAY | the PRs merged today | `counts.merged`; with no such key, the crates in CI or in the release |
 | OPEN PRS | the crates at a bench, in the gate, or back | `prs[].stage` |
 | IN THE GATE | the crates in all gates | `prs[].stage` `gate` |
 | CI | GREEN, RUNNING, RED, or IDLE | `lamps.ci` |
 | NEXT RELEASE | the name and the time the plane leaves | `release`, `release_state`, `shift.qa_end` |
-| ISSUES LEFT | the count of open issues of today | `dock` |
+| ISSUES OPEN | the open issues of the milestone of today, and the closed ones (in the row of all numbers) | `counts.issues_open` and `counts.issues_closed`; with no such key, `dock` |
 | (the turning line) | the last shipped PR, the weather, the run and a failed check of each gate, the output tokens of the day (TOKENS TODAY, for the team and each seat), sunrise and sunset, and the rows of `board` | `prs`, `weather`, `gates`, `tokens`, the sky, `board` |
 
 A narrow page shows two rows: the six numbers in turn, and the turning line. A changed value flips its flaps. With reduced motion it just changes.

@@ -82,9 +82,11 @@ proc fst_dock {c phase x0 w r f ids} {
     fr $c [expr {$x0 + 2}] $oy1 [expr {$x0 + $w - 2}] [expr {$oy1 + 6}] $P(mach)
     fr $c [expr {$x0 + 2}] $oy1 [expr {$x0 + $w - 2}] [expr {$oy1 + 1}] [fmix $P(mach) $P(edge) 0.6]
     if {!$::SHARE} { $c bind office <Button-1> { .nb select .nb.ask } }
-    # The plate of the day: the count of open issues.
-    set cnt [fget $f dock 0]
-    if {![string is integer -strict $cnt] || $cnt < 0} { set cnt 0 }
+    # The plate of the day: the count of open issues, and with a known
+    # count of closed issues, both as words and a bar of the closed part.
+    set num [floor::model::numbers $f]
+    set cnt [dict get $num open]
+    set closed [dict get $num closed]
     set mid [expr {$x0 + $w / 2.0}]
     set sy [expr {$sill + 30}]
     if {$cnt == 0} {
@@ -92,13 +94,21 @@ proc fst_dock {c phase x0 w r f ids} {
     } else {
         set t1 [$c create text $mid [expr {$sy + 4}] -anchor n -text $cnt -font FT -fill $FI(gold) -tags docksign]
         set b1 [lindex [$c bbox $t1] 3]
-        set t2 [$c create text $mid $b1 -anchor n -width [expr {$w - 36}] -justify center -text [expr {$cnt == 1 ? "issue open today" : "issues open today"}] -font FS -fill $FI(text) -tags docksign]
+        set t2 [$c create text $mid $b1 -anchor n -width [expr {$w - 36}] -justify center -text [expr {$closed eq "" ? ($cnt == 1 ? "issue open today" : "issues open today") : "open today, $closed closed"}] -font FS -fill $FI(text) -tags docksign]
+    }
+    if {$closed ne "" && $closed + $cnt > 0} {
+        lassign [$c bbox docksign] a b cc d
+        set bw [expr {max(40, $cc - $a)}]
+        set bx [expr {$mid - $bw / 2.0}]
+        set bar0 [$c create rectangle $bx [expr {$d + 4}] [expr {$bx + $bw}] [expr {$d + 9}] -width 0 -fill [fmix $P(pier) $P(edge) 0.5] -tags docksign]
+        set bar1 [$c create rectangle $bx [expr {$d + 4}] [expr {$bx + $bw * $closed / double($closed + $cnt)}] [expr {$d + 9}] -width 0 -fill $FI(gold) -tags docksign]
     }
     lassign [$c bbox docksign] a b cc d
     fpanelr $c [expr {$a - 9}] $sy [expr {$cc + 9}] [expr {$d + 7}] 3 $P(pier) docksign
     $c create polygon {*}[fpanel [expr {$a - 7}] [expr {$sy + 2}] [expr {$cc + 7}] [expr {$d + 5}] 2] -fill "" -outline [fmix $P(pier) $P(edge) 0.6] -width 1 -tags docksign
     $c raise $t1
     if {[info exists t2]} { $c raise $t2 }
+    if {[info exists bar0]} { $c raise $bar0; $c raise $bar1 }
     set signbot [expr {$d + 7}]
     $c bind docksign <Button-1> floormilestone
     # A punch clock under the plate, when there is room.

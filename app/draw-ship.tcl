@@ -80,7 +80,7 @@ proc fst_ship {c phase x0 w r f ids} {
     fstack $c $list [expr {$bx + 6}] [expr {$bx + $bw - 6}] [expr {$fy - $rim}] 2
     set m0 [fmark $c]
     fbox $c [expr {$bx - 5}] [expr {$fy - $rim}] [expr {$bx + $bw + 5}] $fy $FI(wood) $FI(woodhi) $FI(woodsh) {} 2
-    $c create text [expr {$bx + $bw / 2.0}] [expr {$fy - $rim / 2.0}] -anchor center -text [expr {$bw >= 96 ? "[llength $list] SHIPPED" : [llength $list]}] -font FS -fill $FI(paper)
+    $c create text [expr {$bx + $bw / 2.0}] [expr {$fy - $rim / 2.0}] -anchor center -text [expr {$bw >= 96 ? "[dict get [floor::model::numbers $f] merged] SHIPPED" : [dict get [floor::model::numbers $f] merged]}] -font FS -fill $FI(paper)
     ftagfrom $c $m0 shipbox
     set ::fshipbox [list [expr {$bx + $bw / 2.0}] [expr {$fy - $ch / 2.0}]]
     if {[fget $f release] ne ""} {

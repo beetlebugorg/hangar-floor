@@ -53,7 +53,7 @@ Put this setting into the element `#home` of `index.html`:
 
 The branch holds public data only: the file `state/floor.json`, with the public keys of the floor. Questions, answers, the river, the plan, main, the inbox, the token numbers, and the talk between the sessions stay in the private store: the artifact store or `data.json`. With this source and no `"write": true`, the page reads only `state/floor.json`, shows the floor only (as the shared floor does), and writes nothing.
 
-The public keys of the floor are `updated`, `prs`, `issues`, `dock`, `gates`, `lamps`, `lamp_notes`, `milestones`, `release`, `release_state`, `shift`, `status`, `work`, `weather`, and `board`. The list is in one place: `PUBLIC_FLOOR_KEYS` in `lib/data.tcl` of the project.
+The public keys of the floor are `updated`, `counts`, `prs`, `issues`, `dock`, `gates`, `lamps`, `lamp_notes`, `milestones`, `release`, `release_state`, `shift`, `status`, `work`, `weather`, and `board`. The list is in one place: `PUBLIC_FLOOR_KEYS` in `lib/data.tcl` of the project.
 
 With `"write": true`, the page reads one JSON file for each document, in the shapes of the sections below. Use it only for a branch that the owner keeps private on purpose; the data writer of the skill writes only the floor.
 

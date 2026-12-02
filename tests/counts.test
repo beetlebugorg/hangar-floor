@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT
+#
+# The numbers of the day from the rows of gh (lib/counts.tcl).
+source [file join [file dirname [info script]] .. lib data.tcl]
+source [file join [file dirname [info script]] .. lib counts.tcl]
+
+test counts-1 {a value of @tsv gets its tab, new line, and backslash back} -body {
+    hangar::counts::tsv "12\tOPEN\ta\\tb\\nc\\\\d"
+} -result [list 12 OPEN "a\tb\nc\\d"]
+
+test counts-2 {merged counts each PR at or after the start once, by repo, with 0 for a quiet repo} -body {
+    set rows {
+        {lumen 41 2026-12-02T08:00:00Z} {lumen 40 2026-12-02T07:59:59Z} {lumen 41 2026-12-02T08:00:00Z}
+        {lumen-web 17 2026-12-02T23:10:00Z} {lumen 39 bad} {lumen x 2026-12-02T09:00:00Z} {lumen 38 2026-12-03T01:00:00Z}
+    }
+    hangar::counts::merged $rows 2026-12-02T08:00:00Z {lumen lumen-web docs}
+} -result {merged 3 by_repo {lumen 2 lumen-web 1 docs 0}}
+
+test counts-3 {the issues of the milestone: closed and open, and the open ones as boxes} -body {
+    set rows {{lumen 1 CLOSED a} {lumen 2 OPEN {The exit code}} {lumen 2 OPEN again} {lumen-web 3 closed b} {lumen 4 MERGED c} {lumen-web 5 OPEN d}}
+    hangar::counts::issues $rows
+} -result {open 2 closed 2 list {{repo lumen n 2 t {The exit code}} {repo lumen-web n 5 t d}}}
+
+test counts-4 {the three keys as JSON, with a title that needs escapes} -body {
+    set q "\""
+    hangar::counts::json {merged 70 by_repo {lumen 52 lumen-web 18}} [list open 1 closed 28 list [list [list repo lumen n 9 t "say ${q}hi${q}"]]]
+} -result [list counts "\{\"merged\": 70, \"merged_by_repo\": \{\"lumen\": 52, \"lumen-web\": 18\}, \"issues_open\": 1, \"issues_closed\": 28\}" dock 1 issues "\[\{\"repo\": \"lumen\", \"n\": 9, \"t\": \"say \\\"hi\\\"\"\}\]"]
+
+test counts-5 {merge puts the keys into a floor and keeps each other key in its order} -body {
+    set q "\""
+    hangar::counts::merge "\{${q}prs$q: \[\], ${q}dock$q: 3, ${q}release$q: ${q}v1$q\}" [list counts "\{\}" dock 5]
+} -result "\{\n  \"prs\": \[\],\n  \"release\": \"v1\",\n  \"counts\": \{\},\n  \"dock\": 5\n\}\n"
+
+test counts-6 {merge of no floor gives only the keys} -body {
+    hangar::counts::merge "" [list dock 0]
+} -result "\{\n  \"dock\": 0\n\}\n"

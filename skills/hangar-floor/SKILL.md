@@ -24,6 +24,7 @@ The reason for all of this: several AI sessions that push to one repo break `mai
 | `assets/PROCESS.template.md` | The work model. It becomes `PROCESS.md` in the project. |
 | `assets/gate.template.tcl` | The gate, a Tcl script. |
 | `assets/milestones.tcl` | Makes one milestone for each day, and moves open issues forward. Dry run by default. |
+| `assets/counts.tcl` | Computes the keys `counts`, `dock`, and `issues` of the floor from GitHub, and writes them into a floor file. |
 | `assets/serve.tcl` | Serves the status page on the local machine, for a look in a browser. |
 | `assets/site/` | The static build of Hangar Floor: `index.html`, `river.tcl`, `ztk.js`, `webgpu.js`, `ztk.wasm`, `data.json`, `README.md`. |
 | `assets/sample-data.json` | Sample data for an invented project "lumen". |
@@ -109,6 +110,7 @@ The data shapes are in `references/data-shapes.md`. The rules for the content:
 - **Write a river entry** for each merge, each failure of the gate or of CI, each fix, each decision of the owner, and each question. Do not write one for a routine step. The river is the record of what happened, not a log.
 - **The plan** (`state/plan`) holds the items of the day and of the week, each with its theme, horizon, and seat.
 - **The floor** (`state/floor`): one crate for each open PR at its stage (`bench`, `gate`, `ci`, `shipped`, `back`); the lamps of the gate and of CI, or one entry of `gates` for each gate with its lamp, its checks, and a failed check; `talk` entries for the messages and files between sessions; the dock with the issues of today's milestone; the shift times; the release name.
+- **The numbers of the day** (`counts`, `dock`, `issues` of `state/floor`): never type them. Before each floor write, run `tclsh assets/counts.tcl -R SHORT=OWNER/NAME --milestone TITLE --tz ZONE --into FILE` with each repo of the setup. It reads the merged PRs of the day from the PR list (not the search, which is late) and the issues of today's milestone. Keep only the last shipped crates in `prs`; the crate of the release shows `counts.merged`.
 - **The tokens** (`state/floor.tokens`): write the key with each floor write. Run `ztcl --allow file,channels,clock --tclsh assets/tokens.tcl` in the project folder for your own seat (a `tclsh` runs it as `tclsh assets/tokens.tcl`; the capability `clock` is needed for the start of the day) (`--limit 1000000` for a window of one million tokens). Each worker runs the same tool and puts its line in each report. Use the newest line of each seat. Leave out a seat with no report.
 - **A question for the owner** goes to `questions/<id>` with two to four short options, and a river entry of kind `you`. Ask when a decision belongs to the owner (section 6). Read the answer at the next step of the loop, act, and write the result in the river.
 - **An inbox message** (`inbox/<id>`) is the owner's own word. Answer it in its `reply` field, in one or two sentences, and act on it.

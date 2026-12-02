@@ -37,7 +37,7 @@ proc fboard {c W y0 y1} {
     set rowh 24
     set pad 12
     if {$wide} {
-        set rows [list {merged "MERGED TODAY" 3 open "OPEN PRS" 3 gate "IN THE GATE" 3} {ci "CI" 7 release "NEXT RELEASE" 18 issues "ISSUES LEFT" 3} {rot "" 0}]
+        set rows [list {merged "MERGED TODAY" 3 open "OPEN PRS" 3 gate "IN THE GATE" 3} {ci "CI" 7 release "NEXT RELEASE" 18 issues "ISSUES OPEN" 3} {rot "" 0}]
     } else {
         set rows [list {stat "" 0} {rot "" 0}]
     }
@@ -211,13 +211,17 @@ proc fboardcard {k} {
     set L {}
     set ms [expr {![catch {dict size [fget $::FLOOR milestones]} n] && $n > 0}]
     switch -- $k {
-        merged { lappend L [list "Merged today" FBB] [list "The pull requests that merged: in CI now, or in the release." FB] }
+        merged {
+            set num [floor::model::numbers $::FLOOR]
+            lappend L [list "Merged today" FBB] [list "[dict get $num merged] pull requests merged today." FB]
+            dict for {r n} [dict get $num by_repo] { lappend L [list "$r: $n" FB] }
+        }
         open { lappend L [list "Open pull requests" FBB] [list "On the benches, in the gate, or back at a bench." FB] }
         gate { lappend L [list "In the gate" FBB] [list "The pull requests in the test tree now. The lamp is amber while the gate holds some." FB] }
         ci { lappend L [list "CI of main" FBB] [list "GREEN: passed. RUNNING: a run is in work. RED: it failed. IDLE: no run." FB] }
         release { lappend L [list "Next release" FBB] [list "The name of the release and the time the plane leaves (the end of QA)." FB] }
-        issues { lappend L [list "Issues left" FBB] [list "The open issues of the milestone of today." FB] }
-        stat { lappend L [list "The numbers of the floor" FBB] [list "Merged today, open PRs, in the gate, CI, the next release, and the issues left, one after the other." FB] }
+        issues { lappend L [list "Issues open" FBB] [list "The issues of the milestone of today: [floor::model::issueText [floor::model::numbers $::FLOOR]]." FB] }
+        stat { lappend L [list "The numbers of the floor" FBB] [list "Merged today, open PRs, in the gate, CI, the next release, and the issues open, one after the other." FB] }
         rot { lappend L [list "The turning line" FBB] [list "Every eight seconds: the last shipped PR, the weather, the sun, and the rows of the data." FB] }
     }
     if {$k in {merged open gate stat} && !$::SHARE} { lappend L [list "click for the list of pull requests" hint] }

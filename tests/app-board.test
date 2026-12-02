@@ -25,6 +25,16 @@ test app-board-3 {the turning row: the last shipped PR with its request, the sun
     list [llength $rot] [lindex $rot 0 1] [lindex $rot 1 0] [lindex $rot 2 0]
 } -result {3 {pr lumen 38} {SUNRISE 7:08 am  SUNSET 4:46 pm} {BUILDS  3 of 3}}
 
+test app-board-5 {the numbers come from counts: merged, and the issues open and closed} -body {
+    set v [floor::board::values [dict merge $floor [dict create counts {merged 70 issues_open 20 issues_closed 28}]] t]
+    list [dict get $v merged] [dict get $v issues] [dict get $v closed] [lindex [dict get $v statlist] 0] [lindex [dict get $v statlist] 5]
+} -result {70 20 28 {MERGED TODAY 70} {ISSUES OPEN 20 CLOSED 28}}
+
+test app-board-6 {with no counts the board works as before, with one name for the open issues} -body {
+    set v [floor::board::values $floor t]
+    list [dict get $v merged] [dict get $v closed] [lindex [dict get $v statlist] 5]
+} -result {2 {} {ISSUES OPEN 3}}
+
 test app-board-4 {a board with nothing to turn shows the title} -body {
     dict get [floor::board::values {} "The Shop"] rotlist
 } -result {{{The Shop} {}}}

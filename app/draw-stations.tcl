@@ -254,6 +254,7 @@ proc fst_bench {c phase x0 w r f ids} {
         set cx0 [expr {$tb0 + 3}]
         if {[floor::model::tokens $f $who] ne "" && $tb1 - 3 - ([dict get $gs lx1] + 3) >= $FCW} { set cx0 [expr {max($cx0, [dict get $gs lx1] + 3)}] }
         fstack $c [fget $ids bench-$who] $cx0 [expr {$tb1 - 3}] $top 2
+        fbenchtag $c $who [fget $ids bench-$who] [expr {$tb0 + 2 * $u}] [expr {$tb1 - 2 * $u}] [expr {$top + 2}] [expr {min($fy, $by) - 2}]
         fgauge $c $f $who [dict get $gs x] $my1 $u [dict get $gs lines]
         set ::fdesk($who) [list [expr {$tb1 - 8 * $u}] $top]
         set ::fbenchx($who) [list $tb0 $tb1 $top]
@@ -362,12 +363,15 @@ proc fpressat {c phase x0 w r f g list k main n} {
         }
     } else {
         # Three crates under the press, then a short queue on the belt to its left.
+        # Only the crates that fit under the head of the press stand there,
+        # so the head and the signal light never cover a crate.
         set cn [llength $list]
-        set stop [fstack $c [lrange $list 0 2] [expr {$px - $::FCW / 2.0}] [expr {$px + $::FCW / 2.0}] $by 3]
-        if {$cn > 3} {
+        set tiers [expr {max(1, min(3, int(($by - ($top + 40 * $m)) / ($::FCH + 3))))}]
+        set stop [fstack $c [lrange $list 0 [expr {$tiers - 1}]] [expr {$px - $::FCW / 2.0}] [expr {$px + $::FCW / 2.0}] $by $tiers]
+        if {$cn > $tiers} {
             set qx1 [expr {$px - $::FCW / 2.0 - 46 * $m}]
             set qx0 [expr {max($x0 - 30, $qx1 - 2 * ($::FCW + 3))}]
-            fstack $c [lrange $list 3 end] $qx0 $qx1 $by 1
+            fstack $c [lrange $list $tiers end] $qx0 $qx1 $by 1
         }
         set hit [expr {$cn ? $stop - 1 : $by - 2}]
         set rest [expr {$fy - 104 * $m}]
@@ -400,8 +404,9 @@ proc fgateplate {c x bottom sx0 w g f} {
     set chars [expr {max(6, int(($w - 12) / 7.2))}]
     set lines {}
     set cols {}
-    foreach t [list $label $run] { if {$t ne ""} { lappend lines [fshort $t $chars]; lappend cols $FI(text) } }
-    if {$failed ne ""} { lappend lines [fshort "failed: $failed" $chars]; lappend cols $FI(redhi) }
+    # The name and the run wrap to a second line; they are not cut.
+    foreach t [list $label $run] { if {$t ne ""} { foreach l [floor::model::wrap $t $chars 2] { lappend lines $l; lappend cols $FI(text) } } }
+    if {$failed ne ""} { foreach l [floor::model::wrap "failed: $failed" $chars 2] { lappend lines $l; lappend cols $FI(redhi) } }
     set lh 15
     set done [dict get $g done]
     set total [dict get $g total]
@@ -602,3 +607,45 @@ proc fscan {} {
     for {set k 0} {$k < $nl} {incr k} { $::FC itemconfigure cil$k -fill [expr {$k == $on ? [fmix $lc $::FI(paper) 0.4] : [fmix $lc $::FI(lampoff) 0.6]}] }
 }
 interp alias {} frelstate {} floor::model::relstate
+
+# The tag on the front of a bench, between its top and the belt: what
+# is on the bench, as the number, the state ("waits" for the gate, "back"
+# after a failure, "now" for the work of now), and the title of each crate, the crates that are
+# not the work of now first (the bubble names that one). The lines that
+# fit, the last one with "+N" for the rest. A line opens its crate.
+proc fbenchtag {c who ids x0 x1 y0 y1} {
+    global FI P
+    if {![llength $ids] || $x1 - $x0 < 60} return
+    set lh [expr {[font metrics FS -linespace] + 1}]
+    set fit [expr {int(($y1 - $y0 - 3) / $lh)}]
+    if {$fit < 1} return
+    set lines {}
+    foreach e [floor::model::benchWords $::FLOOR $who] {
+        foreach i $ids {
+            set p $::fcrate($i)
+            if {[dict get $e repo] eq [fget $p repo] && [dict get $e n] eq [fget $p n]} { lappend lines [list $i "[dict get $e n] [dict get {{in work} now {waits for the gate} waits {sent back} back} [dict get $e word]]: [plain [dict get $e t]]"] }
+        }
+    }
+    if {![llength $lines]} return
+    set n [llength $lines]
+    set more [expr {$n > $fit ? $n - $fit + 1 : 0}]
+    set lines [lrange $lines 0 [expr {min($n, $fit) - 1}]]
+    set chars [expr {max(8, int(($x1 - $x0 - 8) / double([font measure FS "0"])))}]
+    set h [expr {[llength $lines] * $lh + 3}]
+    set ink $FI(paperink)
+    set paper [fmix $FI(paper) $P(mach) 0.08]
+    fr $c [expr {$x0 + 2}] [expr {$y0 + 2}] [expr {$x1 + 2}] [expr {$y0 + $h + 2}] [fmix $P(shade) $P(mach) 0.4] [list benchtag$who]
+    fr $c $x0 $y0 $x1 [expr {$y0 + $h}] $paper [list benchtag$who]
+    set y [expr {$y0 + 1}]
+    set k 0
+    foreach ln $lines {
+        incr k
+        lassign $ln i text
+        set tail [expr {$more && $k == [llength $lines] ? "  +[expr {$more - 1}]" : ""}]
+        if {$tail eq "  +0"} { set tail "" }
+        $c create text [expr {$x0 + 4}] $y -anchor nw -text "[fshort $text [expr {$chars - [string length $tail]}]]$tail" -font FS -fill $ink -tags [list benchtag$who btl$i]
+        fhoverbind $c btl$i crate $i
+        $c bind btl$i <Button-1> [list floorpick $i]
+        set y [expr {$y + $lh}]
+    }
+}

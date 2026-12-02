@@ -175,8 +175,12 @@ export function floorTcl(doc, now, snapLabel, opts = {}) {
   const issues = each(f.issues, p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " t " + tq(strip(p.t)) + "]", "an issue of the floor");
   const notes = obj(f.lamp_notes), ms = obj(f.milestones);
   // The item in work of each session (the floor bubbles prefer ::QUEUE).
+  // An item is a text, or an object { t, repo, n } that names its issue or PR.
   const wk = obj(f.work);
-  const work = "[dict create W " + tq(strip(wk.W)) + " M " + tq(strip(wk.M)) + " L " + tq(strip(wk.L)) + "]";
+  const wt = x => x && typeof x === "object" && !Array.isArray(x) ? x.t : x;
+  const wr = x => x && typeof x === "object" && !Array.isArray(x) && typeof x.repo === "string" && Number.isInteger(x.n) && x.n > 0 ? "[dict create repo " + tq(x.repo.slice(0, 40)) + " n " + x.n + "]" : "{}";
+  const work = "[dict create W " + tq(strip(wt(wk.W))) + " M " + tq(strip(wt(wk.M))) + " L " + tq(strip(wt(wk.L))) + "]";
+  const workref = "[dict create W " + wr(wk.W) + " M " + wr(wk.M) + " L " + wr(wk.L) + "]";
   // The status of each session: work, qa, or off. Anything else is work.
   const stv = x => (x === "qa" || x === "off") ? x : "work";
   const stt = obj(f.status);
@@ -194,7 +198,7 @@ export function floorTcl(doc, now, snapLabel, opts = {}) {
   const board = each(arr0(f.board).slice(0, 6), b => "[dict create label " + tq(plainText(typeof b.label === "string" ? b.label : "", 14)) + " value " + tq(plainText(typeof b.value === "string" || typeof b.value === "number" ? String(b.value) : "", 30)) + "]", "a board row");
   // The talk of the sessions: messages and files, newest first.
   const talk = each(arr0(f.talk).slice(0, 20), x => "[dict create from " + tq(x.from) + " to " + tq(x.to) + " text " + tq(strip(x.text)) + " at_et " + tq(x.at ? fmtTime(new Date(x.at)) : "") + " at_s " + epoch(x.at) + " kind " + tq(x.kind === "file" ? "file" : "msg") + "]", "a talk entry");
-  return "[dict create prs " + tl(prs) + " gates " + gatesTcl(f.gates) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " counts " + countsTcl(f.counts) + " burn " + burnTcl(f.burn) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] tokens " + (opts.tokens === false ? "[dict create]" : tokensTcl(f.tokens)) + " milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " board " + tl(board) + " work " + work + " status " + status + " sky " + skyTcl(now.getTime()) + " weather " + weather + " snapshot " + tq(snapLabel) + " release " + tq(f.release) + " release_state " + (["idle", "building", "publishing", "released"].includes(f.release_state) ? f.release_state : "{}") +
+  return "[dict create prs " + tl(prs) + " gates " + gatesTcl(f.gates) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " counts " + countsTcl(f.counts) + " burn " + burnTcl(f.burn) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] tokens " + (opts.tokens === false ? "[dict create]" : tokensTcl(f.tokens)) + " milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " board " + tl(board) + " work " + work + " workref " + workref + " status " + status + " sky " + skyTcl(now.getTime()) + " weather " + weather + " snapshot " + tq(snapLabel) + " release " + tq(f.release) + " release_state " + (["idle", "building", "publishing", "released"].includes(f.release_state) ? f.release_state : "{}") +
     " shift [dict create work_end " + tq(sh.work_end) + " qa_end " + tq(sh.qa_end) + " work_end_s " + we + " qa_end_s " + qe + " work_end_et " + tq(we ? shortTime(new Date(we * 1000)) : "") + " qa_end_et " + tq(qe ? shortTime(new Date(qe * 1000)) : "") + "]" +
     " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
 }

@@ -64,5 +64,9 @@ const bt = burnTcl({ start: "2026-12-02T08:00:00Z", work_end: "2026-12-02T20:00:
 check("burn gives the shift, the good samples, and the candidates", bt.startsWith("[dict create start_s " + Date.parse("2026-12-02T08:00:00Z") / 1000 + " work_end_s " + Date.parse("2026-12-02T20:00:00Z") / 1000 + " qa_end_s " + Date.parse("2026-12-02T22:00:00Z") / 1000 + " ") && bt.includes(" samples [list [dict create t " + Date.parse("2026-12-02T08:00:00Z") / 1000 + " open 5 closed 1 merged 2]] ") && bt.includes('t "a b"') && burnTcl({ samples: [] }) === "[dict create]" && burnTcl(null) === "[dict create]", bt);
 check("the floor passes burn to the app", floorTcl({}, new Date(), "").includes(" burn [dict create] "), "");
 
+// The work of now: a text, or an object that names its issue or PR.
+const wkt = floorTcl({ work: { W: { t: "Long paths", repo: "lumen", n: 45 }, M: "Fonts", L: { t: "x", repo: "lumen", n: -1 } } }, new Date(), "");
+check("work takes a text or an object, and workref names the PR", wkt.includes(' work [dict create W "Long paths" M "Fonts" L "x"] ') && wkt.includes(' workref [dict create W [dict create repo "lumen" n 45] M {} L {}] '), wkt.slice(wkt.indexOf(" work "), wkt.indexOf(" status ")));
+
 console.log(`tests/web/data.test.mjs: ${n} checks, ${fail} failed`);
 process.exit(fail ? 1 : 0);

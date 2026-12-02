@@ -44,6 +44,7 @@
     "prs": [
       { "repo": "lumen", "n": 44, "who": "M", "stage": "bench", "t": "Font fallback when a glyph is missing", "since": "2026-12-01T18:55:00Z", "note": "" },
       { "repo": "lumen", "n": 45, "who": "W", "stage": "bench", "t": "Long paths in the CLI", "since": "2026-12-01T19:05:00Z", "note": "" },
+      { "repo": "lumen", "n": 47, "who": "W", "stage": "bench", "t": "An install script for PowerShell", "since": "2026-12-01T16:10:00Z", "note": "" },
       { "repo": "lumen", "n": 41, "who": "W", "stage": "gate", "gate": "lumen", "t": "The color parser accepts the short hex form", "since": "2026-12-01T19:20:00Z", "note": "in the gate with 43 and lumen-web 17" },
       { "repo": "lumen", "n": 43, "who": "W", "stage": "gate", "gate": "lumen", "t": "lumen render --watch", "since": "2026-12-01T19:20:00Z", "note": "" },
       { "repo": "lumen-web", "n": 17, "who": "M", "stage": "gate", "gate": "lumen-web", "t": "The dark theme of the demo", "since": "2026-12-01T19:20:00Z", "note": "" },

@@ -7,7 +7,7 @@
 # is not a dict is dropped. One bad entry never stops the page.
 
 namespace eval floor::model {
-    namespace export get kind clean cleanList status relstate counts numbers issueText title repoNames tokens fuel teamTokens short gates gateIndex runText
+    namespace export get kind clean cleanList status relstate counts numbers issueText workRef benchWords wrap title repoNames tokens fuel teamTokens short gates gateIndex runText
     # The kinds of a river entry; any other kind is "note".
     variable KINDS {merged problem fixed decision design you release note}
     # The keys that the app reads from each list of the data.
@@ -162,6 +162,64 @@ proc floor::model::issueText {num} {
     set o [dict get $num open]
     set cl [dict get $num closed]
     expr {$cl eq "" ? "$o open" : "$cl closed, $o open"}
+}
+
+# The issue or PR of the work of now of a seat: a dict of repo and n, or
+# {} when the data names none.
+proc floor::model::workRef {floor who} {
+    set r [get [get $floor workref] $who]
+    if {[catch {dict size $r}] || ![string is integer -strict [get $r n]] || [get $r repo] eq ""} { return {} }
+    dict create repo [get $r repo] n [get $r n]
+}
+
+# The crates on the bench of a seat, as words: a list of dicts of repo,
+# n, t (the title), now (1 for the crate of the work of now), and word
+# (its state: "in work", "waits for the gate", or "sent back"). The crate
+# of the work of now comes last: the bubble names it already.
+proc floor::model::benchWords {floor who} {
+    set ref [workRef $floor $who]
+    set out {}
+    set prs [get $floor prs]
+    if {[catch {llength $prs}]} { return {} }
+    foreach p $prs {
+        if {[catch {dict size $p}] || [get $p who] ne $who} continue
+        set st [get $p stage]
+        if {$st ni {bench back}} continue
+        set now [expr {[dict size $ref] > 0 && [get $p repo] eq [dict get $ref repo] && [get $p n] eq [dict get $ref n]}]
+        set word [expr {$st eq "back" ? "sent back" : ($now ? "in work" : "waits for the gate")}]
+        lappend out [dict create repo [get $p repo] n [get $p n] t [get $p t] now $now word $word]
+    }
+    concat [lmap e $out { if {[dict get $e now]} continue; set e }] [lmap e $out { if {![dict get $e now]} continue; set e }]
+}
+
+# A text in lines of at most chars characters, broken between words, in
+# at most max lines. Only the last line is cut, with an ellipsis, and only
+# when the text does not fit. A word longer than a line is cut.
+proc floor::model::wrap {text chars max} {
+    set lines {}
+    set line ""
+    set words [regexp -all -inline {\S+} $text]
+    set i 0
+    foreach w $words {
+        set try [expr {$line eq "" ? $w : "$line $w"}]
+        if {[string length $try] <= $chars} { set line $try; incr i; continue }
+        if {$line ne ""} { lappend lines $line }
+        set line $w
+        incr i
+        if {[llength $lines] == $max} break
+    }
+    if {[llength $lines] < $max && $line ne ""} { lappend lines $line; set line "" }
+    set lines [lmap l $lines { expr {[string length $l] > $chars ? "[string range $l 0 [expr {$chars - 2}]]…" : $l} }]
+    if {$i < [llength $words] || $line ne ""} {
+        set last [lindex $lines end]
+        if {[string length $last] > $chars - 1} {
+            set last [string range $last 0 [expr {$chars - 2}]]
+            set sp [string last " " $last]
+            if {$sp > 0} { set last [string range $last 0 [expr {$sp - 1}]] }
+        }
+        lset lines end "[string trimright $last]…"
+    }
+    return $lines
 }
 
 # The heading: the title of the data, or "Hangar Floor".

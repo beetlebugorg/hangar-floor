@@ -253,9 +253,16 @@ proc fst_bench {c phase x0 w r f ids} {
         set gs [floor::layout::gauge $bx $bw $u]
         set cx0 [expr {$tb0 + 3}]
         if {[floor::model::tokens $f $who] ne "" && $tb1 - 3 - ([dict get $gs lx1] + 3) >= $FCW} { set cx0 [expr {max($cx0, [dict get $gs lx1] + 3)}] }
-        fstack $c [fget $ids bench-$who] $cx0 [expr {$tb1 - 3}] $top 2
-        fbenchtag $c $who [fget $ids bench-$who] [expr {$tb0 + 2 * $u}] [expr {$tb1 - 2 * $u}] [expr {$top + 2}] [expr {min($fy, $by) - 2}]
+        # The gauge first: when it stands in front of the crates, the crates
+        # keep to the tiers below its line of numbers.
         fgauge $c $f $who [dict get $gs x] $my1 $u [dict get $gs lines]
+        set tiers 2
+        if {[info exists ::fgaugebox($who)]} {
+            lassign $::fgaugebox($who) gx0 gx1 gy0 gy1
+            if {$cx0 < $gx1 && $top - 2 * ($FCH + 3) < $gy1} { set tiers 1 }
+        }
+        fstack $c [fget $ids bench-$who] $cx0 [expr {$tb1 - 3}] $top $tiers
+        fbenchtag $c $who [fget $ids bench-$who] [expr {$tb0 + 2 * $u}] [expr {$tb1 - 2 * $u}] [expr {$top + 2}] [expr {min($fy, $by) - 2}]
         set ::fdesk($who) [list [expr {$tb1 - 8 * $u}] $top]
         set ::fbenchx($who) [list $tb0 $tb1 $top]
         incr k
@@ -624,7 +631,7 @@ interp alias {} frelstate {} floor::model::relstate
 proc fbenchtag {c who ids x0 x1 y0 y1} {
     global FI P
     if {![llength $ids] || $x1 - $x0 < 60} return
-    set lh [expr {[font metrics FS -linespace] + 1}]
+    set lh [font metrics FX -linespace]
     set fit [expr {int(($y1 - $y0 - 3) / $lh)}]
     if {$fit < 1} return
     set lines {}
@@ -635,10 +642,12 @@ proc fbenchtag {c who ids x0 x1 y0 y1} {
         }
     }
     if {![llength $lines]} return
+    set chars [expr {max(8, int(($x1 - $x0 - 8) / double([font measure FX "n"])))}]
+    # A narrow bench keeps the number and the title; the card has the state.
+    if {$chars < 22} { set lines [lmap ln $lines { lassign $ln i text; list $i [regsub {^(\S+) [^:]+: } $text {\1 }] }] }
     set n [llength $lines]
     set more [expr {$n > $fit ? $n - $fit + 1 : 0}]
     set lines [lrange $lines 0 [expr {min($n, $fit) - 1}]]
-    set chars [expr {max(8, int(($x1 - $x0 - 8) / double([font measure FS "0"])))}]
     set h [expr {[llength $lines] * $lh + 3}]
     set ink $FI(paperink)
     set paper [fmix $FI(paper) $P(mach) 0.08]
@@ -651,7 +660,7 @@ proc fbenchtag {c who ids x0 x1 y0 y1} {
         lassign $ln i text
         set tail [expr {$more && $k == [llength $lines] ? "  +[expr {$more - 1}]" : ""}]
         if {$tail eq "  +0"} { set tail "" }
-        $c create text [expr {$x0 + 4}] $y -anchor nw -text "[fshort $text [expr {$chars - [string length $tail]}]]$tail" -font FS -fill $ink -tags [list benchtag$who btl$i]
+        $c create text [expr {$x0 + 4}] $y -anchor nw -text "[fshort $text [expr {$chars - [string length $tail]}]]$tail" -font FX -fill $ink -tags [list benchtag$who btl$i]
         fhoverbind $c btl$i crate $i
         $c bind btl$i <Button-1> [list floorpick $i]
         set y [expr {$y + $lh}]

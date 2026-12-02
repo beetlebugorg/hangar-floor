@@ -119,13 +119,25 @@ proc fmore {c x y k} {
     global FI
     $c create text [expr {$x + 4}] [expr {$y + 11}] -anchor w -text "+$k" -font FS -fill $FI(text)
 }
+# A round badge with +k at the top right corner (x y) of a crate.
+proc fbadge {c x y k} {
+    global FI
+    set t [$c create text $x $y -anchor center -text "+$k" -font FX -fill $FI(paperink)]
+    lassign [$c bbox $t] a b r d
+    set rr [expr {max($r - $a, $d - $b) / 2.0 + 3}]
+    $c create oval [expr {$x - $rr}] [expr {$y - $rr}] [expr {$x + $rr}] [expr {$y + $rr}] -width 0 -fill $FI(gold)
+    $c raise $t
+}
 # Puts crates in rows from the bottom up. It returns the y of the top row.
 proc fstack {c ids x0 x1 bottom tiers} {
     global FCW FCH
     set per [expr {max(1, int(($x1 - $x0 + 3) / ($FCW + 3)))}]
     set room [expr {$per * $tiers}]
     set n [llength $ids]
-    set show [expr {$n > $room ? $room - 1 : $n}]
+    # With one place only, the first crate stands there with the count of
+    # the others on it; else the last place holds the count.
+    set one [expr {$room == 1 && $n > 1}]
+    set show [expr {$one ? 1 : ($n > $room ? $room - 1 : $n)}]
     set k 0
     set top $bottom
     foreach i [lrange $ids 0 [expr {$show - 1}]] {
@@ -135,7 +147,12 @@ proc fstack {c ids x0 x1 bottom tiers} {
         set top [expr {min($top, $y)}]
         incr k
     }
-    if {$n > $show} {
+    if {$one} {
+        set x $x0
+        set y [expr {$bottom - $FCH}]
+        fbadge $c [expr {$x + $FCW}] $y [expr {$n - 1}]
+        foreach i [lrange $ids 1 end] { fhidden $i $x $y }
+    } elseif {$n > $show} {
         set x [expr {$x0 + ($k % $per) * ($FCW + 3)}]
         set y [expr {$bottom - $FCH - ($k / $per) * ($FCH + 3)}]
         fmore $c $x $y [expr {$n - $show}]

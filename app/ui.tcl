@@ -81,6 +81,8 @@ font create FH -family $fam -size 15 -weight bold
 font create FB -family $fam -size 13
 font create FBB -family $fam -size 13 -weight bold
 font create FS -family $fam -size 11 -weight bold
+# The small print of the tags on the benches.
+font create FX -family $fam -size 9 -weight bold
 font create FM -family $mono -size 12
 
 . configure -background $C(bg)

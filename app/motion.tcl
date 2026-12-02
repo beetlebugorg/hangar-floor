@@ -219,6 +219,8 @@ proc fhudupdate {} {
 
 proc floorstep {} {
     set c $::FC
+    # The large burn-down chart stays over the items that move.
+    if {$::fburnopen} { $c raise burnbig; $c raise card }
     # When all three are off the floor is quiet: the belts stand still, and
     # only the night light by the office breathes.
     if {$::fquiet && [info exists ::fnight]} { fglowset $c nightlight $::FI(gold) $::fnight [expr {0.75 + 0.25 * sin($::fphase * 0.7)}] }

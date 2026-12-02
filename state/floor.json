@@ -30,7 +30,7 @@
    "note": "1217, 1220, 1222 in one tree",
    "since": "2026-12-02T18:36:18Z",
    "checks": {
-    "done": 6,
+    "done": 19,
     "total": 41
    }
   },
@@ -38,8 +38,8 @@
    "id": "ztk",
    "label": "ztk",
    "lamp": "amber",
-   "note": "731: the site check runs",
-   "since": "2026-12-02T18:24:30Z"
+   "note": "738, 739, 740 in one tree",
+   "since": "2026-12-02T19:03:48Z"
   },
   {
    "id": "hangar-floor",
@@ -49,19 +49,11 @@
   }
  ],
   "work": {
-  "L": "Gate of three ztcl PRs; site check of ztk 731",
-  "M": "The drag picture (ztk 736)",
-  "W": "The focus ring of a helper (ztk 737)"
+  "L": "Gate of three ztcl PRs; ztk checks of three PRs",
+  "M": "The scrollbar fault of the posters (ztk 714)",
+  "W": "Widget reference pages (ztk 727)"
  },
   "prs": [
-  {
-   "repo": "ztk",
-   "n": 734,
-   "who": "M",
-   "stage": "shipped",
-   "t": "The site check keeps the pictures of a failed case",
-   "since": "2026-12-02T18:23:51Z"
-  },
   {
    "repo": "ztcl",
    "n": 1217,
@@ -81,23 +73,6 @@
    "gate": "ztcl"
   },
   {
-   "repo": "ztk",
-   "n": 731,
-   "who": "W",
-   "stage": "gate",
-   "t": "Widget reference: design and ttk::button",
-   "since": "2026-12-02T18:24:30Z",
-   "gate": "ztk"
-  },
-  {
-   "repo": "ztk",
-   "n": 738,
-   "who": "W",
-   "stage": "bench",
-   "t": "Windows: the drag picture of another app stays visible",
-   "since": "2026-12-02T18:42:00Z"
-  },
-  {
    "repo": "ztcl",
    "n": 1222,
    "who": "W",
@@ -108,6 +83,41 @@
   },
   {
    "repo": "ztk",
+   "n": 738,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "Windows: the drag picture of another app stays visible",
+   "since": "2026-12-02T19:03:48Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 739,
+   "who": "M",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "The drag picture of listbox, tree, text, and canvas",
+   "since": "2026-12-02T19:03:48Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 740,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "A later neighbor does not cover a focus ring",
+   "since": "2026-12-02T19:03:48Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1223,
+   "who": "W",
+   "stage": "bench",
+   "t": "Helpers: a gap between the label and the field",
+   "since": "2026-12-02T19:02:00Z"
+  },
+  {
+   "repo": "ztk",
    "n": 735,
    "who": "M",
    "stage": "bench",
@@ -115,36 +125,20 @@
    "since": "2026-12-02T17:45:00Z"
   },
   {
-   "repo": "ztcl",
-   "n": 1210,
-   "who": "M",
-   "stage": "shipped",
-   "t": "The Markdown reader, stage 2",
-   "since": "2026-12-02T17:51:03Z"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1214,
-   "who": "M",
-   "stage": "shipped",
-   "t": "Shell: Tab puts the command reference first",
-   "since": "2026-12-02T17:51:03Z"
-  },
-  {
-   "repo": "ztcl",
-   "n": 1215,
+   "repo": "ztk",
+   "n": 731,
    "who": "W",
    "stage": "shipped",
-   "t": "exec gives the env array to a program",
-   "since": "2026-12-02T17:51:03Z"
+   "t": "Widget reference: design and ttk::button",
+   "since": "2026-12-02T19:03:48Z"
   },
   {
-   "repo": "ztcl",
-   "n": 1216,
-   "who": "W",
+   "repo": "ztk",
+   "n": 734,
+   "who": "M",
    "stage": "shipped",
-   "t": "The reference tool gets the words for widgets",
-   "since": "2026-12-02T17:51:03Z"
+   "t": "The site check keeps the pictures of a failed case",
+   "since": "2026-12-02T18:23:51Z"
   },
   {
    "repo": "ztk",
@@ -162,10 +156,10 @@
   },
   {
    "label": "MERGED TODAY",
-   "value": "21 ZTCL, 15 ZTK, 15 OTHER"
+   "value": "21 ZTCL, 16 ZTK, 15 OTHER"
   }
  ],
-  "dock": 19,
+  "dock": 20,
   "issues": [
   {
    "n": 1221,
@@ -223,6 +217,11 @@
    "t": "Windows: file mtime/atime with a time, file attributes, file readlink,"
   },
   {
+   "n": 737,
+   "repo": "ztk",
+   "t": "Helper on the web: the label of a row covers the focus ring of its ent"
+  },
+  {
    "n": 736,
    "repo": "ztk",
    "t": "Drag and drop on the web shows nothing during the drag; check each nat"
@@ -251,11 +250,6 @@
    "n": 680,
    "repo": "ztk",
    "t": "ztk::game: should a game pause when its desktop window is hidden?"
-  },
-  {
-   "n": 660,
-   "repo": "ztk",
-   "t": "A callback at each display frame, for a script that draws from a clock"
   }
  ],
   "weather": {
@@ -268,5 +262,5 @@
   "at": "2026-12-02T18:00:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T18:49:27Z"
+  "updated": "2026-12-02T19:04:19Z"
 }

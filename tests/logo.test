@@ -1,0 +1,35 @@
+# The logos as SVG text: the same bytes in each run, and the shapes of
+# the first concept as the owner saw them.
+source [file join [file dirname [info script]] .. lib logo.tcl]
+
+test logo-1 {each mark gives the seven files} -body {
+    set out {}
+    foreach key [dict keys [hangar::logo::marks]] { lappend out [lsort [dict keys [hangar::logo::files $key]]] }
+    lsort -unique $out
+} -result {{favicon.svg mark-ink.svg mark-paper.svg mark.svg name-dark.svg name-light.svg social.svg}}
+
+test logo-2 {two runs give the same bytes} -body {
+    set same 1
+    foreach key [dict keys [hangar::logo::marks]] {
+        if {[hangar::logo::files $key] ne [hangar::logo::files $key]} { set same 0 }
+    }
+    set same
+} -result 1
+
+test logo-3 {the mark of the book, byte for byte} -body {
+    dict get [hangar::logo::files flight-manual] mark.svg
+} -result {<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges"><path d="M2 0h28v1h1v1h1v28h-1v1h-1v1H2v-1H1v-1H0V2h1V1h1z" fill="#2f2748"/><path d="M3 10l13 3v15L3 25z" fill="#f6ecd6"/><path d="M29 10l-13 3v15l13-3z" fill="#e6dcc4"/><path d="M14 12.5l2 .5 2-.5V28h-4z" fill="#ffd27a"/><path d="M5 14l8 2M5 17l8 2M5 20l8 2M19 16l8-2M19 19l8-2M19 22l8-2" stroke="#8a7fb4" stroke-width="1"/><path d="M12 28h8l4 2H8z" fill="#e8b86a"/></svg>
+}
+
+test logo-4 {the one color form cuts the lit shapes out of the tile} -body {
+    set s [dict get [hangar::logo::files hangar-floor] mark-ink.svg]
+    list [regexp {<mask id="mi">} $s] [regexp {M7 15h18v11H7z" fill="#000"} $s] [regexp {M1 12l15-5 15 5v14H1z" fill="#fff"} $s] [regexp {fill="#241b36" mask="url\(#mi\)"} $s]
+} -result {1 1 1 1}
+
+test logo-5 {the name in the pixel alphabet is as wide as its letters} -body {
+    lindex [hangar::logo::word "HF" 0 0 2 #000] 1
+} -result 22
+
+test logo-6 {an unknown mark is an error with the list} -body {
+    hangar::logo::files hf-roof
+} -returnCodes error -result {no mark "hf-roof": the marks are hangar-floor, flight-manual}

@@ -8,7 +8,8 @@
 # for a person. The pages of the gate, the milestones, the release, the
 # briefs, the data format, and the faults come from the files of the
 # skill, so the site and the skill never differ. The status page with
-# its sample data goes to demo/.
+# its sample data goes to demo/. The icons and the social picture come
+# from brand/.
 #
 # The Markdown reader is lib/markdown.tcl. This script reads and writes
 # the files.
@@ -125,7 +126,7 @@ foreach {src name group label} $pages {
     spit [file join $out $name] "<!doctype html>
 <html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">
 <title>[esc $full]</title><meta name=\"description\" content=\"Hangar Floor: a Claude Code skill that runs a small team of AI coding sessions on a project, with a status page.\">
-<link rel=\"icon\" href=\"data:,\"><style>$css</style></head><body>
+<link rel=\"icon\" href=\"favicon.svg\" type=\"image/svg+xml\"><link rel=\"icon\" href=\"favicon-32.png\" sizes=\"32x32\"><link rel=\"apple-touch-icon\" href=\"apple-touch-icon.png\"><meta property=\"og:image\" content=\"https://beetlebug.org/hangar-floor/social.png\"><style>$css</style></head><body>
 <header><a class=\"name\" href=\"index.html\">$logo Hangar Floor</a><div class=\"right\"><a href=\"demo/\">Demo</a><a href=\"$repoURL/releases/latest\">Download</a><a href=\"$repoURL\">GitHub</a></div></header>
 <div class=\"wrap\"><nav id=\"nav\"><button class=\"menu\" aria-expanded=\"false\" aria-controls=\"links\">Pages</button><div class=\"links\" id=\"links\">[menu $name]</div></nav>
 <main>[hangar::markdown::render $text [list href $src]]</main></div>
@@ -136,6 +137,8 @@ foreach {src name group label} $pages {
     incr count
 }
 file copy [file join $skill assets site] [file join $out demo]
+# The icons and the social picture of brand/.
+foreach f {favicon.svg favicon.ico favicon-32.png apple-touch-icon.png social.png} { file copy [file join $root brand $f] [file join $out $f] }
 file delete [file join $out demo README.md]
 spit [file join $out .nojekyll] ""
 puts "wrote $count pages and the demo to $out"

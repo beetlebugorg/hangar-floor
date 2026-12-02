@@ -1,4 +1,4 @@
-# Hangar Floor
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="brand/name-dark.svg"><img src="brand/name-light.svg" alt="Hangar Floor" height="64"></picture></h1>
 
 Hangar Floor is a skill for Claude Code. It sets up a small team of AI coding sessions on your project and runs it with you as the owner.
 
@@ -84,6 +84,7 @@ lib/                  the logic, with no host access
   http.tcl            the rules of a request of the small server
   markdown.tcl        the Markdown reader of the doc site
   skill.tcl           the rules of the check
+  logo.tcl            the logos as SVG text; the pack and the install leave it out of the skill
 app/                  the status page app
   files.list          the app files in the order of the build
   model.tcl, sky.tcl, weather.tcl, traffic.tcl, exchange.tcl, board.tcl, layout.tcl, color.tcl
@@ -97,7 +98,7 @@ tests/web/            the tests of the JavaScript modules, for node with no depe
 skills/hangar-floor/  the skill as Claude Code reads it: SKILL.md, references/, assets/
   assets/*.tcl        the tools: thin scripts that use lib/ and touch the host
   assets/site/        the status page, built from app/ and web/ by tools/build-app.tcl
-tools/                the tools of this repo: check, pack, build-app (with the static build for S3), build-site, deploy-aws (a dry run by default)
+tools/                the tools of this repo: check, pack, build-app (with the static build for S3), build-site, deploy-aws (a dry run by default), logo
 docs/                 the pages of the doc site that are not part of the skill
 ```
 
@@ -112,7 +113,10 @@ ztcl build                                                       # build/hangar-
 ztcl --allow file,channels --tclsh tools/check.tcl               # the checks of the CI
 ztcl --allow file,channels,exec --tclsh tools/pack.tcl           # the two files of a release, in dist/
 ztcl --allow file,channels --tclsh tools/build-site.tcl _site    # the doc site
+ztcl --allow file,channels --tclsh tools/logo.tcl KEY DIR        # the SVG files of a logo
 ```
+
+The PNG and ICO files of a logo come from its SVG files through the local programs `rsvg-convert` and ImageMagick, one time, and stay in the repo as files. The commands are in the header of `tools/logo.tcl`.
 
 The packed skill and `hangar-floor install` put a copy of `lib/` beside the tools of the skill, so the skill folder needs nothing else.
 

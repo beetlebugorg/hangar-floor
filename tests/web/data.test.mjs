@@ -2,7 +2,7 @@
 //
 // The checks of the settings and the Tcl text of web/data.mjs, with
 // hostile data. Run: node tests/web/data.test.mjs
-import { cfg, reposOf, placeOf, settings, plainText, tq, floorTcl, tokensTcl, mainTcl, floorURL, PLACE0, tzLabel } from "../../web/data.mjs";
+import { cfg, reposOf, placeOf, settings, plainText, tq, floorTcl, tokensTcl, gatesTcl, mainTcl, floorURL, PLACE0, tzLabel } from "../../web/data.mjs";
 
 let fail = 0, n = 0;
 const check = (label, ok, got) => { n++; if (!ok) { fail++; console.log("FAIL " + label + " -> " + JSON.stringify(got)); } };
@@ -38,6 +38,11 @@ check("the tokens of L and M, none of W and Z", tk.startsWith('[dict create L [d
 check("a context above 1 stops at 1; hostile tokens give an empty dict", tokensTcl({ L: { context: 3 } }).includes("context 1 ") && tokensTcl("x") === "[dict create ]" && tokensTcl([1]) === "[dict create ]", tokensTcl({ L: { context: 3 } }));
 const withT = { tokens: { L: { context: 0.5 } } };
 check("the floor has the tokens, and none when the owner keeps them off", floorTcl(withT, new Date(), "").includes(" tokens [dict create L ") && floorTcl(withT, new Date(), "", { tokens: false }).includes(" tokens [dict create] ") && floorTcl({}, new Date(), "").includes(" tokens [dict create ] "), "");
+// The gates: 4 at most, checked ids, lamps, and numbers; bad entries skipped.
+const gt = gatesTcl([{ id: "ztcl", label: "ztcl", lamp: "amber", note: "5 PRs", since: "2026-12-02T17:00:00Z", checks: { done: 25, total: 41 } }, 7, { id: "bad id!", lamp: "purple", checks: { done: 50, total: 41 }, failed: "<b>suite</b>" }, { id: "c" }, { id: "d" }, { id: "e" }]);
+check("the gates keep 4 entries and skip a bad one", (gt.match(/\[dict create id /g) || []).length === 4 && gt.includes('id "ztcl" label "ztcl" lamp amber note "5 PRs" since_s 1796230800 done "25" total "41"'), gt.slice(0, 160));
+check("a bad id, lamp, count, and failed name are made safe", gt.includes('id "g1" label "g1" lamp {}') && gt.includes('done "41" total "41" failed "b suite /b"') && gt.includes('id "d"') && !gt.includes('"e"'), gt);
+check("no gates key gives an empty list, and a crate keeps its gate", gatesTcl(undefined) === "[list ]" && floorTcl({ prs: [{ repo: "a", n: 1, stage: "gate", gate: "ztcl" }] }, new Date(), "").includes(' gate "ztcl" '), "");
 // The whole page: a title, read-only without a store, and the zone label.
 const out = mainTcl({ main: { title: "<i>Shop</i>", repos: { lumen: "example-org/lumen" } }, river: [{ k: "release", t: "2026-12-02T01:00:00Z", r: "x", b: {} }, 7], plan: {}, questions: [{ options: "x" }], inbox: null, floor: null }, { home: {}, homeTitle: "T", store: false });
 check("the title is plain text", out.title === "i Shop /i", out.title);

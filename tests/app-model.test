@@ -61,3 +61,19 @@ test app-model-12 {the tokens of the team, and a count in few letters} -body {
         [floor::model::teamTokens {tokens {W {context 0.3}}}] [floor::model::teamTokens {}] \
         [lmap n {950 12400 228000 1240000 14600000 x} { floor::model::short $n }]
 } -result {3500 {} {} {950 12K 228K 1.2M 15M {}}}
+test app-model-13 {the gates: the list, at most 4, and the one gate of the lamps with no list} -body {
+    set f {gates {{id ztcl label ztcl lamp amber done 25 total 41} {bad} {id ztk lamp purple} {id a} {id b} {id c}} lamps {gate red}}
+    set g [floor::model::gates $f]
+    list [llength $g] [dict get [lindex $g 0] lamp] [dict get [lindex $g 1] label] [dict get [lindex $g 1] lamp] \
+        [floor::model::gates {lamps {gate red} lamp_notes {gate {three PRs}}}] [llength [floor::model::gates {gates "\{bad"}]]
+} -result {4 amber ztk {} {{id {} label {} lamp red note {three PRs} since_s 0 done {} total {} failed {}}} 1}
+
+test app-model-14 {the gate of a crate: its id, else the first gate} -body {
+    set g [floor::model::gates {gates {{id ztcl} {id ztk} {id hangar-floor}}}]
+    lmap c {{gate ztk} {gate hangar-floor} {gate zzz} {} "\{bad"} { floor::model::gateIndex $g $c }
+} -result {1 2 0 0 0}
+
+test app-model-15 {the progress of a run: the checks and the time since the start} -body {
+    list [floor::model::runText {done 25 total 41 since_s 1000} 1720] [floor::model::runText {done 3 total 9 since_s 1000} 5000] \
+        [floor::model::runText {done x total 0 since_s 0} 5000] [floor::model::runText {since_s 1000} 1600]
+} -result {{25/41  12 min} {3/9  1 h 6 min} {} {10 min}}

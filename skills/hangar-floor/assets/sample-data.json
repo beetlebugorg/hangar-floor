@@ -44,9 +44,9 @@
     "prs": [
       { "repo": "lumen", "n": 44, "who": "M", "stage": "bench", "t": "Font fallback when a glyph is missing", "since": "2026-12-01T18:55:00Z", "note": "" },
       { "repo": "lumen", "n": 45, "who": "W", "stage": "bench", "t": "Long paths in the CLI", "since": "2026-12-01T19:05:00Z", "note": "" },
-      { "repo": "lumen", "n": 41, "who": "W", "stage": "gate", "t": "The color parser accepts the short hex form", "since": "2026-12-01T19:20:00Z", "note": "in the gate with 43 and lumen-web 17" },
-      { "repo": "lumen", "n": 43, "who": "W", "stage": "gate", "t": "lumen render --watch", "since": "2026-12-01T19:20:00Z", "note": "" },
-      { "repo": "lumen-web", "n": 17, "who": "M", "stage": "gate", "t": "The dark theme of the demo", "since": "2026-12-01T19:20:00Z", "note": "" },
+      { "repo": "lumen", "n": 41, "who": "W", "stage": "gate", "gate": "lumen", "t": "The color parser accepts the short hex form", "since": "2026-12-01T19:20:00Z", "note": "in the gate with 43 and lumen-web 17" },
+      { "repo": "lumen", "n": 43, "who": "W", "stage": "gate", "gate": "lumen", "t": "lumen render --watch", "since": "2026-12-01T19:20:00Z", "note": "" },
+      { "repo": "lumen-web", "n": 17, "who": "M", "stage": "gate", "gate": "lumen-web", "t": "The dark theme of the demo", "since": "2026-12-01T19:20:00Z", "note": "" },
       { "repo": "lumen", "n": 40, "who": "L", "stage": "ci", "t": "The version number in one place", "since": "2026-12-01T19:10:00Z", "note": "CI of main runs" },
       { "repo": "lumen", "n": 38, "who": "W", "stage": "shipped", "t": "The exit code is 2 for a bad flag", "since": "2026-12-01T16:00:00Z", "note": "" },
       { "repo": "lumen-web", "n": 15, "who": "M", "stage": "back", "t": "A share link for a sample", "since": "2026-12-01T17:30:00Z", "note": "The gate failed: one test of the link format. Sent back with the log." }
@@ -55,6 +55,10 @@
       { "repo": "lumen", "n": 46, "t": "The CLI prints a stack trace for an empty file" },
       { "repo": "lumen", "n": 47, "t": "Add a --quiet flag" },
       { "repo": "lumen-web", "n": 18, "t": "The demo page is slow on a phone" }
+    ],
+    "gates": [
+      { "id": "lumen", "label": "lumen", "lamp": "amber", "note": "the gate runs on two PRs", "since": "2026-12-01T19:20:00Z", "checks": { "done": 25, "total": 41 } },
+      { "id": "lumen-web", "label": "lumen-web", "lamp": "red", "note": "one check failed", "since": "2026-12-01T19:22:00Z", "checks": { "done": 12, "total": 18 }, "failed": "link format" }
     ],
     "dock": 3,
     "lamps": { "gate": "amber", "ci": "green" },

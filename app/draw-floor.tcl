@@ -114,7 +114,10 @@ proc floorpaint {c} {
     # sill), a band for the signs and the bubbles, the workers, and the
     # floor. The unit u comes from the width of a bench, so the people are
     # as big as the room allows. A narrow canvas has three rows and scrolls.
-    set L [floor::layout::rows $W $H]
+    set ::fgates [floor::model::gates $f]
+    set ::fplatetop ""
+    array unset ::fgaugebox
+    set L [floor::layout::rows $W $H [llength $::fgates]]
     set hud [dict get $L hud]
     set ::fhudh $hud
     set foot [dict get $L foot]
@@ -224,12 +227,18 @@ proc floorpaint {c} {
             continue
         }
         if {![info exists ::fwk($who)]} continue
-        set ::fbub($who) [list $bx0 $bx1 [expr {[dict get $rr head] - 12}] [expr {[dict get $rr sill] + 34}]]
+        set by1 [expr {[dict get $rr head] - 12}]
+        # The bubble of the coordinator stays over the plates of the gates.
+        # With more than one gate, the gauge of the coordinator is at its right.
+        if {$who eq "L" && [llength $::fgates] > 1} { set bx1 [expr {$bx1 - 84}] }
+        if {$who eq "L" && $::fplatetop ne ""} { set by1 [expr {max([dict get $rr sill] + 80, min($by1, $::fplatetop - 4))}] }
+        set ::fbub($who) [list $bx0 $bx1 $by1 [expr {[dict get $rr sill] + 34}]]
         fbubbleof $who work [fnow $who]
     }
     if {$::fx ne ""} fxcreate
     foreach who {W M L} { fpose $who }
-    foreach t {gauge ram ramhead pressbody} { fhoverbind $c $t press 0 }
+    foreach t {gauge ram ramhead pressbody} { fhoverbind $c $t press $::fgatemain }
+    for {set k 0} {$k < [llength $::fgates]} {incr k} { if {$k != $::fgatemain} { fhoverbind $c pressbody$k press $k } }
     foreach t {scan tunnel} { fhoverbind $c $t ci 0 }
     fhoverbind $c shipbox ship 0
     fhoverbind $c plane ship 0

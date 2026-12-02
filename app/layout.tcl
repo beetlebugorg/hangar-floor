@@ -6,6 +6,8 @@
 # from the width of a bench, so the people are as big as the room allows.
 # Over the windows is the strip of the flip board. A wide canvas has one
 # row with the five stations; a narrow one has three rows and scrolls.
+# The gate takes more width for each gate after the first (up to 4), and
+# the benches, the CI, and shipping give it that width.
 
 namespace eval floor::layout {
     namespace export rows boardHeight
@@ -22,23 +24,26 @@ proc floor::layout::boardHeight {W} {
 # strip {y0 y1}), u (the unit), H (the height to draw, larger than the
 # canvas when it scrolls), and rows: a list of dicts top fy bot kinds seed
 # sill u bu by ret head edges, where edges is a dict of each station ->
-# {x width}.
-proc floor::layout::rows {W H} {
+# {x width}. ng: the count of gates, 1 to 4.
+proc floor::layout::rows {W H {ng 1}} {
     variable HUD
     variable FOOT
     set bandh [expr {$W >= 1200 ? 132 : 158}]
     set bh [boardHeight $W]
+    set ng [expr {[string is integer -strict $ng] ? max(1, min(4, $ng)) : 1}]
+    set e [expr {$ng - 1}]
     if {$W >= 760} {
         set hw [expr {$W * 0.15}]
         set fy [expr {$H - $FOOT - 60}]
         set u [expr {max(1.3, min(3.4, ($hw - 12) / 60.0, ($fy - $HUD - $bh - $bandh - 90) / 63.0))}]
-        set rows [list [dict create top [expr {$HUD + $bh}] fy $fy bot $H kinds {dock .09 bench .3 gate .16 ci .19 ship .26} seed 1 sill [expr {$fy - 63 * $u - $bandh}]]]
+        set rows [list [dict create top [expr {$HUD + $bh}] fy $fy bot $H kinds [list dock .09 bench [expr {.3 - .03 * $e}] gate [expr {.16 + .07 * $e}] ci [expr {.19 - .02 * $e}] ship [expr {.26 - .02 * $e}]] seed 1 sill [expr {$fy - 63 * $u - $bandh}]]]
     } else {
         set hw [expr {$W * 0.35}]
         set u [expr {max(1.2, min(2.6, ($hw - 12) / 60.0))}]
         set y [expr {$HUD + $bh}]
         set rows {}
-        foreach {kinds seed below} [list {dock .3 bench .7} 1 60 {gate .55 ci .45} 2 30 {ship 1.0} 3 [expr {$FOOT + 30}]] {
+        set gk [expr {$ng > 1 ? {gate .72 ci .28} : {gate .55 ci .45}}]
+        foreach {kinds seed below} [list {dock .3 bench .7} 1 60 $gk 2 30 {ship 1.0} 3 [expr {$FOOT + 30}]] {
             set win [expr {$seed == 1 ? 96 : 70}]
             set sill [expr {$y + $win}]
             set fyr [expr {$seed == 3 ? $sill + 40 + round(42 * $u) : $sill + $bandh + round(63 * $u)}]

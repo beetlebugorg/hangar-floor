@@ -115,6 +115,25 @@ export function tokensTcl(t) {
   return "[dict create " + out.join(" ") + "]";
 }
 
+// The gates of the floor as a Tcl list, 4 at most: id (1 to 40 of
+// A-Z a-z 0-9 _ . -; else "g" and the place in the list), label (plain
+// text, 16 characters; else the id), lamp (green, amber, red, or empty),
+// note, since_s (the start of the run), done and total (the checks of the
+// run, whole numbers, done at most total), and failed (the name of a
+// failed check, plain text, 40 characters). An entry that is not an
+// object is skipped, and does not count in the 4.
+export function gatesTcl(list) {
+  const nat = x => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 1e6 ? x : "";
+  const ok = arr0(list).filter(g => g && typeof g === "object" && !Array.isArray(g)).slice(0, 4);
+  return tl(each(ok, g => {
+    const i = ok.indexOf(g);
+    const id = typeof g.id === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(g.id) ? g.id : "g" + i;
+    const ck = obj(g.checks), total = nat(ck.total), done = nat(ck.done);
+    return "[dict create id " + tq(id) + " label " + tq(plainText(g.label, 16) || id) + " lamp " + (["green", "amber", "red"].includes(g.lamp) ? g.lamp : "{}") + " note " + tq(strip(g.note)) +
+      " since_s " + epoch(g.since) + " done " + tq(done !== "" && total !== "" ? Math.min(done, total) : done) + " total " + tq(total) + " failed " + tq(plainText(g.failed, 40)) + "]";
+  }, "a gate"));
+}
+
 // The floor (the document state/floor) as a Tcl dict at the time now. A
 // missing document gives an empty floor. snapLabel: the time of a
 // snapshot, or "". opts.tokens false leaves out the key tokens (the
@@ -123,7 +142,7 @@ export function floorTcl(doc, now, snapLabel, opts = {}) {
   const f = obj(doc);
   const lamps = obj(f.lamps), sh = obj(f.shift);
   const we = epoch(sh.work_end), qe = epoch(sh.qa_end);
-  const prs = each(f.prs, p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " who " + tq(p.who) + " stage " + tq(p.stage) + " t " + tq(strip(p.t)) + " since_s " + epoch(p.since) + " note " + tq(strip(p.note)) + "]", "a PR of the floor");
+  const prs = each(f.prs, p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " who " + tq(p.who) + " stage " + tq(p.stage) + " gate " + tq(typeof p.gate === "string" ? p.gate.slice(0, 40) : "") + " t " + tq(strip(p.t)) + " since_s " + epoch(p.since) + " note " + tq(strip(p.note)) + "]", "a PR of the floor");
   const issues = each(f.issues, p => "[dict create repo " + tq(p.repo) + " n " + tq(p.n) + " t " + tq(strip(p.t)) + "]", "an issue of the floor");
   const notes = obj(f.lamp_notes), ms = obj(f.milestones);
   // The item in work of each session (the floor bubbles prefer ::QUEUE).
@@ -146,7 +165,7 @@ export function floorTcl(doc, now, snapLabel, opts = {}) {
   const board = each(arr0(f.board).slice(0, 6), b => "[dict create label " + tq(plainText(typeof b.label === "string" ? b.label : "", 14)) + " value " + tq(plainText(typeof b.value === "string" || typeof b.value === "number" ? String(b.value) : "", 30)) + "]", "a board row");
   // The talk of the sessions: messages and files, newest first.
   const talk = each(arr0(f.talk).slice(0, 20), x => "[dict create from " + tq(x.from) + " to " + tq(x.to) + " text " + tq(strip(x.text)) + " at_et " + tq(x.at ? fmtTime(new Date(x.at)) : "") + " at_s " + epoch(x.at) + " kind " + tq(x.kind === "file" ? "file" : "msg") + "]", "a talk entry");
-  return "[dict create prs " + tl(prs) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] tokens " + (opts.tokens === false ? "[dict create]" : tokensTcl(f.tokens)) + " milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " board " + tl(board) + " work " + work + " status " + status + " sky " + skyTcl(now.getTime()) + " weather " + weather + " snapshot " + tq(snapLabel) + " release " + tq(f.release) + " release_state " + (["idle", "building", "publishing", "released"].includes(f.release_state) ? f.release_state : "{}") +
+  return "[dict create prs " + tl(prs) + " gates " + gatesTcl(f.gates) + " dock " + tq(Math.max(0, Math.floor(Number(f.dock) || 0))) + " lamps [dict create gate " + tq(lamps.gate) + " ci " + tq(lamps.ci) + "] lamp_notes [dict create gate " + tq(strip(notes.gate)) + " ci " + tq(strip(notes.ci)) + "] tokens " + (opts.tokens === false ? "[dict create]" : tokensTcl(f.tokens)) + " milestones [dict create " + msl + "] issues " + tl(issues) + " talk " + tl(talk) + " board " + tl(board) + " work " + work + " status " + status + " sky " + skyTcl(now.getTime()) + " weather " + weather + " snapshot " + tq(snapLabel) + " release " + tq(f.release) + " release_state " + (["idle", "building", "publishing", "released"].includes(f.release_state) ? f.release_state : "{}") +
     " shift [dict create work_end " + tq(sh.work_end) + " qa_end " + tq(sh.qa_end) + " work_end_s " + we + " qa_end_s " + qe + " work_end_et " + tq(we ? shortTime(new Date(we * 1000)) : "") + " qa_end_et " + tq(qe ? shortTime(new Date(qe * 1000)) : "") + "]" +
     " now " + Math.floor(now.getTime() / 1000) + " now_et " + tq(fmtTime(now)) + "]";
 }

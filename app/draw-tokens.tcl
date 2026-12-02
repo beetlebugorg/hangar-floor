@@ -48,5 +48,8 @@ proc fgauge {c f who x0 y1 u} {
     set text "[expr {round($frac * 100)}]%"
     if {[dict get $t out] ne ""} { append text " · [floor::model::short [dict get $t out]]" }
     $c create text $cx [expr {$y1 + 2}] -anchor n -text $text -font FS -fill [expr {$lev eq "green" ? $FI(dim) : $ncol}] -tags $tags
+    # The box of the gauge and its line, so the plates of the gates keep clear of it.
+    set half [expr {max($w / 2.0, 4.5 * [string length $text] + 8)}]
+    set ::fgaugebox($who) [list [expr {$cx - $half}] [expr {$cx + $half}] $y0 [expr {$y1 + 18}]]
     return [expr {$x0 + $w}]
 }

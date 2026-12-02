@@ -74,3 +74,20 @@ test tick-7 {init: a first tick.json from the plan and the floor} -body {
     list [hangar::json::write [hangar::json::get $t config shift]] [hangar::json::plain [hangar::json::get $t config seats]] [hangar::json::plain [hangar::json::get $t config milestone]] \
         [hangar::json::write [hangar::json::get $t gates]] [hangar::json::write [hangar::json::get $t back]] [hangar::json::write [hangar::json::get $t queue]] [hangar::json::write [hangar::json::get $t config stores]]
 } -result {{{"start": "09:00", "work_end": "20:00", "qa_end": "00:00"}} 2 v0.4.0 {[{"id": "lumen", "note": "n", "start": "2026-12-02T10:00:00Z", "checks": 41, "log": "", "prs": ["lumen/41"]}]} {["lumen/15"]} {{"W": [{"s": "now", "t": "x"}]}} {{"floor": "state/floor.json", "main": "state/main.json"}}}
+
+test tick-9 {the board: the merges of each repo and the issues of the milestone} -body {
+    hangar::json::write [hangar::tick::board {ztcl 31 hangar-floor 2} 11 30 v1.0.0-beta.8]
+} -result {[{"label": "MERGED TODAY", "value": "31 ZTCL, 2 HANGAR FLOOR"}, {"label": "ISSUES OF BETA.8", "value": "30 CLOSED, 11 OPEN"}]}
+
+test tick-10 {the lamps: the worst gate, the notes of the gates, and ci from the old floor} -body {
+    set g [hangar::json::parse {[{"id": "a", "lamp": "amber", "note": "41 and 43"}, {"id": "b", "lamp": "red", "failed": "lint"}, {"id": "c", "lamp": ""}]}]
+    set old [hangar::json::parse {{"lamps": {"gate": "green", "ci": "red"}, "lamp_notes": {"gate": "old words", "ci": "old ci words"}}}]
+    lmap v [hangar::tick::lamps $g $old] { hangar::json::write $v }
+} -result {{{"gate": "red", "ci": "red"}} {{"gate": "the gate: a runs 41 and 43; b failed lint", "ci": ""}}}
+
+test tick-11 {the patch: burn_sample when only the samples changed, full burn else, and skip} -body {
+    set o [hangar::json::parse {{"burn": {"start": 1, "samples": [{"t": 1}, {"t": 2}]}, "x": 1}}]
+    set a [hangar::json::parse {{"burn": {"start": 1, "samples": [{"t": 1}, {"t": 3}, {"t": 4}]}, "x": 1}}]
+    set b [hangar::json::parse {{"burn": {"start": 2, "samples": [{"t": 1}]}, "x": 2}}]
+    list [hangar::json::write [hangar::tick::patch $o $a]] [hangar::json::write [hangar::tick::patch $o $b]] [hangar::json::write [hangar::tick::patch $o $b burn]]
+} -result {{{"burn_sample": {"at": 1, "samples": [{"t": 3}, {"t": 4}]}}} {{"burn": {"start": 2, "samples": [{"t": 1}]}, "x": 2}} {{"x": 2}}}

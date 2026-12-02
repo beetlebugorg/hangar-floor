@@ -6,7 +6,7 @@
 // (tests/web/data-writer.test.mjs tests data.tcl with a local git repo).
 // Run: node tests/web/tick-tool.test.mjs
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +63,40 @@ try {
   writeFileSync(join(dir, "gate.log"), "ok unit\nok lint\nok e2e\n");
   const pp = run("--print-patch", "--now", "2026-12-02T10:15:00Z");
   let pj = null; try { pj = JSON.parse(pp.stdout); } catch (_) {}
-  check("--print-patch prints one JSON object with the changed keys only", pp.code === 0 && pj && JSON.stringify(Object.keys(pj.floor).sort()) === '["burn","gates","updated"]' && pj.floor.gates[0].lamp === "green" && JSON.stringify(pj.main) === '{"updated":"2026-12-02T10:15:00Z"}' && /merged 1/.test(pp.stderr), pp);
+  check("--print-patch prints one JSON object with the changed keys only", pp.code === 0 && pj && JSON.stringify(Object.keys(pj.floor).sort()) === '["burn_sample","gates","lamp_notes","lamps","updated"]' && pj.floor.gates[0].lamp === "green" && pj.floor.lamps.gate === "green" && pj.floor.lamp_notes.gate === "the gate: lumen passed" && JSON.stringify(pj.main) === '{"updated":"2026-12-02T10:15:00Z"}' && /merged 1/.test(pp.stderr), pp);
+  // burn_sample: only the samples of burn changed; the store keeps the
+  // first "at" samples and adds the new ones.
+  const before = JSON.parse(readFileSync(join(dir, "state", "floor.json"), "utf8"));
+  const p3 = run("--print-patch", "--now", "2026-12-02T10:20:00Z");
+  const after = JSON.parse(readFileSync(join(dir, "state", "floor.json"), "utf8"));
+  let s3 = null; try { s3 = JSON.parse(p3.stdout).floor.burn_sample; } catch (_) {}
+  const applied = s3 && { ...before.burn, samples: [...before.burn.samples.slice(0, s3.at), ...s3.samples] };
+  check("burn_sample applied to the old burn gives the new burn", p3.code === 0 && applied && JSON.stringify(applied) === JSON.stringify(after.burn), [p3.stdout.slice(0, 300)]);
+  const p4 = run("--print-patch", "--patch-skip", "burn", "--now", "2026-12-02T10:25:00Z");
+  let j4 = null; try { j4 = JSON.parse(p4.stdout).floor; } catch (_) {}
+  check("--patch-skip burn leaves burn out of the patch", p4.code === 0 && j4 && !("burn" in j4) && !("burn_sample" in j4) && j4.updated === "2026-12-02T10:25:00Z", p4.stdout.slice(0, 300));
+  // The board, a gate log as a glob (the newest file wins) with its own
+  // patterns, and the weather command.
+  const t5 = JSON.parse(readFileSync(join(dir, "tick.json"), "utf8"));
+  mkdirSync(join(dir, "k1")); mkdirSync(join(dir, "k2"));
+  writeFileSync(join(dir, "k1", "gate.out"), "build=1\n");
+  writeFileSync(join(dir, "k2", "gate.out"), "build=0\nstyle=0\nend\n");
+  utimesSync(join(dir, "k1", "gate.out"), new Date(2026, 0, 1), new Date(2026, 0, 1));
+  t5.gates.push({ id: "web", start: "2026-12-02T10:00:00Z", log: join(dir, "k*", "gate.out"), patterns: { done: "^[a-z]+=0$", failed: "^([a-z]+)=[1-9]", end: "^end$" } });
+  writeFileSync(join(dir, "wx.sh"), "#!/bin/sh\necho 'a note' >&2\necho '{\"kind\": \"rain\", \"text\": \"Rain\"}'\n", { mode: 0o755 });
+  t5.config.weather_cmd = ["sh", join(dir, "wx.sh")];
+  writeFileSync(join(dir, "tick.json"), JSON.stringify(t5));
+  const d5 = run("--dry", "--now", "2026-12-02T10:30:00Z");
+  let f5 = null; try { f5 = JSON.parse(d5.stdout); } catch (_) {}
+  check("the board has the merges of each repo and the issues of the milestone", f5 && JSON.stringify(f5.board) === '[{"label":"MERGED TODAY","value":"1 LUMEN"},{"label":"ISSUES OF V0.4.0","value":"1 CLOSED, 2 OPEN"}]', f5 && f5.board);
+  check("a glob log: the newest file, its own patterns, and green at its end line", f5 && f5.gates[1].lamp === "green" && !f5.gates[1].failed && f5.lamps.gate === "green", f5 && f5.gates);
+  check("the weather comes from config.weather_cmd", f5 && f5.weather.kind === "rain", f5 && f5.weather);
+  t5.config.weather_cmd = ["sh", "-c", "exit 3"];
+  writeFileSync(join(dir, "tick.json"), JSON.stringify(t5));
+  const d6 = run("--dry", "--now", "2026-12-02T10:30:00Z");
+  check("a failed weather command keeps the weather and says so", d6.code === 0 && /weather command failed/.test(d6.stderr), d6.stderr);
+  delete t5.config.weather_cmd; t5.gates.pop();
+  writeFileSync(join(dir, "tick.json"), JSON.stringify(t5));
   // --init: a first tick.json from the files of the setup.
   const ti = join(dir, "tick2.json");
   writeFileSync(join(dir, "state", "main.json"), JSON.stringify({ repos: { lumen: "acme/lumen" }, tz: "Europe/Berlin", queue: { W: [{ s: "now", t: "x" }] } }));

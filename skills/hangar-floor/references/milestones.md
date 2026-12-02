@@ -10,6 +10,7 @@ A dry run is the default. It reads the milestones and the issues and prints each
 
 ### Create a plan of days
 
+<!-- run -->
 ```sh
 tclsh assets/milestones.tcl create -R example-org/lumen -R example-org/lumen-web \
     --start 2026-12-02 --days 5 --title "v0.{n}.0" --first 4 \
@@ -23,6 +24,7 @@ tclsh assets/milestones.tcl create -R example-org/lumen -R example-org/lumen-web
 
 ### Move the open issues at the end of a day
 
+<!-- run -->
 ```sh
 tclsh assets/milestones.tcl shift -R example-org/lumen --from v0.4.0 --to v0.5.0 --close
 ```
@@ -31,6 +33,7 @@ It moves each open issue of `--from` to `--to`. `--close` also closes `--from`. 
 
 ### Look at the plan
 
+<!-- run -->
 ```sh
 tclsh assets/milestones.tcl list -R example-org/lumen
 ```

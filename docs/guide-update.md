@@ -8,6 +8,7 @@ This page shows how the coordinator updates the floor and the plan with one comm
 
 1. In a running setup, write a first `tick.json` from the files of the page:
 
+   <!-- run -->
    ```sh
    tclsh assets/tick.tcl --init --main state/main.json --floor state/floor.json
    ```
@@ -21,6 +22,7 @@ This page shows how the coordinator updates the floor and the plan with one comm
 1. Change `tick.json` when a fact changes: the work of a seat, a gate that starts or ends, a crate that a gate sent back, the queue.
 2. Run the update:
 
+   <!-- run -->
    ```sh
    tclsh assets/tick.tcl
    ```
@@ -28,6 +30,7 @@ This page shows how the coordinator updates the floor and the plan with one comm
    The line has the time, the merges, and the open and closed issues of the milestone. A number in brackets, such as `(+2)`, is the change since the last update.
 3. Run the check before a report to the owner:
 
+   <!-- run -->
    ```sh
    tclsh assets/tick.tcl --check
    ```

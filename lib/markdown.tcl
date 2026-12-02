@@ -3,7 +3,8 @@
 # A Markdown reader with no host access. It reads what the pages of the
 # doc site use: headings, paragraphs, lists with levels, tables, code
 # blocks, quotes, lines of HTML, and in a line: code, bold, italic, and
-# links.
+# links. A line that is one HTML comment, such as "<!-- run -->" (a mark
+# for the test of the examples), is left out.
 #
 #   hangar::markdown::render TEXT ?LINK?
 #
@@ -74,7 +75,7 @@ proc hangar::markdown::render {text {link ""}} {
     set i 0
     while {$i < $n} {
         set line [lindex $lines $i]
-        if {[string trim $line] eq ""} { incr i; continue }
+        if {[string trim $line] eq "" || [regexp {^\s*<!--.*-->\s*$} $line]} { incr i; continue }
         # A code block.
         if {[regexp {^\s*```(\S*)} $line -> lang]} {
             set body {}

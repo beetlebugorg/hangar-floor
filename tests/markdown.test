@@ -52,3 +52,7 @@ test md-8 {a line of HTML goes out as it is} -body {
     hangar::markdown::render {<div class="demo"><iframe src="demo/"></iframe></div>}
 } -result {<div class="demo"><iframe src="demo/"></iframe></div>
 }
+
+test md-9 {a line that is one HTML comment is left out} -body {
+    string trim [hangar::markdown::render "<!-- run -->\n```sh\necho hi\n```\n"]
+} -result {<pre><code>echo hi</code></pre>}

@@ -17,13 +17,13 @@ proc hangar::milestones::options {argv} {
         return -code error "the command is create, shift, or list"
     }
     set o [dict create cmd $cmd repo {} apply 0 start "" days "" title "" first 1 focus {} \
-        focus-file "" due-time "" tz "" from "" to "" close 0]
+        focus-file "" due-time "" tz "" from "" to "" close 0 gh gh]
     set args [lrange $argv 1 end]
     for {set i 0} {$i < [llength $args]} {incr i} {
         set a [lindex $args $i]
         switch -- $a {
             --apply - --close { dict set o [string range $a 2 end] 1 }
-            -R - --repo - --focus - --start - --days - --title - --first - --focus-file - --due-time - --tz - --from - --to {
+            -R - --repo - --focus - --start - --days - --title - --first - --focus-file - --due-time - --tz - --from - --to - --gh {
                 if {$i + 1 >= [llength $args]} { return -code error "$a needs a value" }
                 set value [lindex $args [incr i]]
                 switch -- $a {

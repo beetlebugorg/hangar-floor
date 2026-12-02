@@ -7,6 +7,10 @@ test options-1 {the options of create} -body {
     list [dict get $o cmd] [dict get $o repo] [dict get $o days] [dict get $o first] [dict get $o focus] [dict get $o apply]
 } -result {create {a/b a/c} 3 4 {one two} 0}
 
+test options-1b {--gh names the gh program} -body {
+    list [dict get [hangar::milestones::options {list -R a/b}] gh] [dict get [hangar::milestones::options {list -R a/b --gh /x/gh}] gh]
+} -result {gh /x/gh}
+
 test options-2 {a dry run is the default, and --apply turns it off} -body {
     dict get [hangar::milestones::options {shift -R a/b --from x --to y --apply --close}] apply
 } -result 1

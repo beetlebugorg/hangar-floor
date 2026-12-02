@@ -11,6 +11,7 @@ This page shows how to add a repository to a running team, so that its pull requ
 
 3. Make the same milestones in the new repository. Each repository of a day uses the same milestone title:
 
+   <!-- run -->
    ```sh
    tclsh assets/milestones.tcl create -R example-org/lumen-web --start 2026-12-02 --days 5 --title "v0.{n}.0" --first 4
    ```

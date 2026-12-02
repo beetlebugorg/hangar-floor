@@ -20,6 +20,7 @@
 # shift    moves each open issue of milestone --from to milestone --to,
 #          for example at the end of a day. --close also closes --from.
 # list     prints each open milestone with its count of open issues.
+# --gh     the gh program to run (default: gh). The tests give a fake.
 #
 # The logic is in lib/dates.tcl and lib/milestones.tcl. This script
 # reads the focus file, finds the time of a zone, and runs gh.
@@ -46,7 +47,7 @@ proc gh {write args} {
         return ""
     }
     if {$write} { puts "run: $shown" }
-    if {[catch {exec gh {*}$args 2>@1} out]} {
+    if {[catch {exec $::GH {*}$args 2>@1} out]} {
         fail "gh failed: $shown\n[string range $out 0 400]"
     }
     return $out
@@ -134,7 +135,8 @@ if {[catch {hangar::milestones::options $argv} o]} {
     puts stderr "milestones.tcl: $o\nusage: tclsh milestones.tcl create|shift|list -R OWNER/NAME ?options?\nThe top of the file has each option."
     exit 2
 }
-if {[catch {exec gh --version}]} { fail "no gh on the PATH" }
+set GH [dict get $o gh]
+if {[catch {exec $GH --version}]} { fail "no gh on the PATH" }
 set apply [dict get $o apply]
 if {!$apply && [dict get $o cmd] ne "list"} {
     puts "dry run: no change is made; add --apply to make the changes"

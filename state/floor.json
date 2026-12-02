@@ -16,21 +16,21 @@
  },
   "lamps": {
   "gate": "amber",
-  "ci": "amber"
+  "ci": "green"
  },
   "lamp_notes": {
-  "gate": "the gate runs ztcl 1223",
-  "ci": "the CI of ztcl main runs on three merges"
+  "gate": "the gate runs ztcl 1223 and 1228",
+  "ci": ""
  },
   "gates": [
   {
    "id": "ztcl",
    "label": "ztcl",
    "lamp": "amber",
-   "note": "1223",
-   "since": "2026-12-02T19:35:48Z",
+   "note": "1223 and 1228 in one tree (run started again)",
+   "since": "2026-12-02T19:50:51Z",
    "checks": {
-    "done": 6,
+    "done": 0,
     "total": 41
    }
   },
@@ -38,12 +38,8 @@
    "id": "ztk",
    "label": "ztk",
    "lamp": "amber",
-   "note": "742: the site check runs",
-   "since": "2026-12-02T19:17:00Z",
-   "checks": {
-    "done": 17,
-    "total": 18
-   }
+   "note": "742, 745, 735, 746, 743 in one tree",
+   "since": "2026-12-02T19:50:51Z"
   },
   {
    "id": "hangar-floor",
@@ -54,7 +50,7 @@
  ],
   "work": {
   "L": {
-   "t": "Gate of ztcl 1223; ztk checks of 742",
+   "t": "Gate of two ztcl PRs; ztk checks of five PRs",
    "repo": "ztcl",
    "n": 1223
   },
@@ -64,9 +60,9 @@
    "n": 736
   },
   "W": {
-   "t": "puts stderr goes to stderr",
-   "repo": "ztcl",
-   "n": 1224
+   "t": "Widget reference pages",
+   "repo": "ztk",
+   "n": 727
   }
  },
   "prs": [
@@ -77,7 +73,16 @@
    "stage": "gate",
    "gate": "ztcl",
    "t": "Helpers: a gap between the label and the field",
-   "since": "2026-12-02T19:35:48Z"
+   "since": "2026-12-02T19:50:51Z"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1228,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztcl",
+   "t": "puts stderr goes to stderr",
+   "since": "2026-12-02T19:50:51Z"
   },
   {
    "repo": "ztk",
@@ -86,39 +91,43 @@
    "stage": "gate",
    "gate": "ztk",
    "t": "Widget reference: five ttk pages",
-   "since": "2026-12-02T19:17:00Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 735,
-   "who": "M",
-   "stage": "bench",
-   "t": "Design: native platform APIs",
-   "since": "2026-12-02T19:26:00Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 746,
-   "who": "M",
-   "stage": "bench",
-   "t": "The scrollbar shows only on a scroll",
-   "since": "2026-12-02T19:36:00Z"
-  },
-  {
-   "repo": "ztk",
-   "n": 743,
-   "who": "W",
-   "stage": "bench",
-   "t": "Windows: the drag picture of a ztk drag",
-   "since": "2026-12-02T19:28:00Z"
+   "since": "2026-12-02T19:50:51Z"
   },
   {
    "repo": "ztk",
    "n": 745,
    "who": "W",
-   "stage": "bench",
+   "stage": "gate",
+   "gate": "ztk",
    "t": "Widget reference: five classic pages",
-   "since": "2026-12-02T19:33:00Z"
+   "since": "2026-12-02T19:50:51Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 735,
+   "who": "M",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "Design: native platform APIs",
+   "since": "2026-12-02T19:50:51Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 746,
+   "who": "M",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "The scrollbar shows only on a scroll",
+   "since": "2026-12-02T19:50:51Z"
+  },
+  {
+   "repo": "ztk",
+   "n": 743,
+   "who": "W",
+   "stage": "gate",
+   "gate": "ztk",
+   "t": "Windows: the drag picture of a ztk drag",
+   "since": "2026-12-02T19:50:51Z"
   },
   {
    "repo": "ztcl",
@@ -232,7 +241,7 @@
   "at": "2026-12-02T18:55:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T19:43:21Z",
+  "updated": "2026-12-02T19:51:24Z",
   "counts": {
   "merged": 80,
   "merged_by_repo": {
@@ -429,18 +438,13 @@
     "merged": 75
    },
    {
-    "t": "2026-12-02T19:43:21Z",
+    "t": "2026-12-02T19:51:24Z",
     "open": 8,
     "closed": 28,
     "merged": 80
    }
   ],
   "candidates": [
-   {
-    "repo": "ztcl",
-    "n": 1224,
-    "t": "`puts stderr` of the runner writes to stdout (file descriptor 1), not to stderr"
-   },
    {
     "repo": "ztcl",
     "n": 1221,

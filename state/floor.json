@@ -30,7 +30,7 @@
    "note": "1217 and 1220 in one tree",
    "since": "2026-12-02T18:26:25Z",
    "checks": {
-    "done": 0,
+    "done": 4,
     "total": 41
    }
   },
@@ -38,7 +38,7 @@
    "id": "ztk",
    "label": "ztk",
    "lamp": "amber",
-   "note": "731 in the checks",
+   "note": "731: the site check runs",
    "since": "2026-12-02T18:24:30Z"
   },
   {
@@ -49,9 +49,9 @@
   }
  ],
   "work": {
-  "L": "Gate of ztcl 1217 and 1220; ztk checks of 731",
+  "L": "Gate of ztcl 1217 and 1220; site check of ztk 731",
   "M": "The drag picture (ztk 736)",
-  "W": "SQLite in the build (ztcl 1218)"
+  "W": "Drag and drop on Windows and Android (ztk 736)"
  },
   "prs": [
   {
@@ -88,6 +88,14 @@
    "t": "Widget reference: design and ttk::button",
    "since": "2026-12-02T18:24:30Z",
    "gate": "ztk"
+  },
+  {
+   "repo": "ztcl",
+   "n": 1222,
+   "who": "W",
+   "stage": "bench",
+   "t": "SQLite in the build",
+   "since": "2026-12-02T18:32:00Z"
   },
   {
    "repo": "ztk",
@@ -148,8 +156,13 @@
    "value": "21 ZTCL, 15 ZTK, 15 OTHER"
   }
  ],
-  "dock": 17,
+  "dock": 18,
   "issues": [
+  {
+   "n": 1221,
+   "repo": "ztcl",
+   "t": "exec -ignorestderr drops the stderr text of the program, where tclsh p"
+  },
   {
    "n": 1198,
    "repo": "ztcl",
@@ -246,5 +259,5 @@
   "at": "2026-12-02T18:00:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T18:26:47Z"
+  "updated": "2026-12-02T18:34:29Z"
 }

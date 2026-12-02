@@ -779,6 +779,8 @@ proc floor::layout::gauge {bx bw u} {
 #   ::TZLABEL    the short name of the time zone of the times, such as "ET"
 #   ::SEATS      a dict: a seat of the floor (L M W) -> its label
 #   ::READONLY   1 when the page cannot save answers and messages
+#   ::ROTEXT     the words of a read-only page about where answers work
+#                ("" gives the words of the Claude artifact)
 #   ::UPDATED    the text of the time stamp
 #   ::NOW        a dict: test (a list of texts)
 #   ::QUEUE      a dict: the name of a session -> a list of {state text}
@@ -808,6 +810,7 @@ package require Tk
 # The settings of the project. An older page sets none of these.
 foreach v {REPOS TITLE TZLABEL SEATS} { if {![info exists ::$v]} { set ::$v {} } }
 if {![info exists ::READONLY] || ![string is boolean -strict $::READONLY]} { set ::READONLY 0 }
+if {![info exists ::ROTEXT]} { set ::ROTEXT "" }
 proc ftitle {} { floor::model::title $::TITLE }
 wm title . [ftitle]
 
@@ -1484,7 +1487,7 @@ proc questions {} {
         pack $w.t -anchor w -pady {4 8}
         # A read-only page shows the options as text, with no controls.
         if {$::READONLY} {
-            ttk::label $w.ro -text "Options: [join [dict get $q options] {  ·  }]\nAnswers work in the Claude artifact. This page only shows the question." -style CardSoft.TLabel -wraplength 760 -justify left
+            ttk::label $w.ro -text "Options: [join [dict get $q options] {  ·  }]\n[expr {$::ROTEXT ne "" ? $::ROTEXT : "Answers work in the Claude artifact. This page only shows the question."}]" -style CardSoft.TLabel -wraplength 760 -justify left
             pack $w.ro -anchor w
             pack $w -fill x -padx 10 -pady {10 0}
             incr n
@@ -1519,7 +1522,7 @@ proc questions {} {
     pack $w.h -anchor w
     if {$::READONLY} {
         # No entry on a read-only page.
-        ttk::label $w.note -text "Answers and messages work in the Claude artifact. This copy of the page is read-only." -style CardSoft.TLabel
+        ttk::label $w.note -text [expr {$::ROTEXT ne "" ? $::ROTEXT : "Answers and messages work in the Claude artifact. This copy of the page is read-only."}] -style CardSoft.TLabel
         pack $w.note -anchor w -pady {6 0}
     } else {
         ttk::frame $w.e -style Card.TFrame

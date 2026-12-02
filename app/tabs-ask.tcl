@@ -36,7 +36,7 @@ proc questions {} {
         pack $w.t -anchor w -pady {4 8}
         # A read-only page shows the options as text, with no controls.
         if {$::READONLY} {
-            ttk::label $w.ro -text "Options: [join [dict get $q options] {  ·  }]\nAnswers work in the Claude artifact. This page only shows the question." -style CardSoft.TLabel -wraplength 760 -justify left
+            ttk::label $w.ro -text "Options: [join [dict get $q options] {  ·  }]\n[expr {$::ROTEXT ne "" ? $::ROTEXT : "Answers work in the Claude artifact. This page only shows the question."}]" -style CardSoft.TLabel -wraplength 760 -justify left
             pack $w.ro -anchor w
             pack $w -fill x -padx 10 -pady {10 0}
             incr n
@@ -71,7 +71,7 @@ proc questions {} {
     pack $w.h -anchor w
     if {$::READONLY} {
         # No entry on a read-only page.
-        ttk::label $w.note -text "Answers and messages work in the Claude artifact. This copy of the page is read-only." -style CardSoft.TLabel
+        ttk::label $w.note -text [expr {$::ROTEXT ne "" ? $::ROTEXT : "Answers and messages work in the Claude artifact. This copy of the page is read-only."}] -style CardSoft.TLabel
         pack $w.note -anchor w -pady {6 0}
     } else {
         ttk::frame $w.e -style Card.TFrame

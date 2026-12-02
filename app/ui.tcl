@@ -15,6 +15,8 @@
 #   ::TZLABEL    the short name of the time zone of the times, such as "ET"
 #   ::SEATS      a dict: a seat of the floor (L M W) -> its label
 #   ::READONLY   1 when the page cannot save answers and messages
+#   ::ROTEXT     the words of a read-only page about where answers work
+#                ("" gives the words of the Claude artifact)
 #   ::UPDATED    the text of the time stamp
 #   ::NOW        a dict: test (a list of texts)
 #   ::QUEUE      a dict: the name of a session -> a list of {state text}
@@ -44,6 +46,7 @@ package require Tk
 # The settings of the project. An older page sets none of these.
 foreach v {REPOS TITLE TZLABEL SEATS} { if {![info exists ::$v]} { set ::$v {} } }
 if {![info exists ::READONLY] || ![string is boolean -strict $::READONLY]} { set ::READONLY 0 }
+if {![info exists ::ROTEXT]} { set ::ROTEXT "" }
 proc ftitle {} { floor::model::title $::TITLE }
 wm title . [ftitle]
 

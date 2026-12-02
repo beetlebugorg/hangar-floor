@@ -1,0 +1,35 @@
+# The dates of the civil calendar with no clock.
+source [file join [file dirname [info script]] .. lib dates.tcl]
+
+test dates-1 {the day number 0 is 1970-01-01, a Thursday} -body {
+    list [hangar::dates::dayNumber 1970 1 1] [hangar::dates::weekday 0]
+} -result {0 Thursday}
+
+test dates-2 {a date goes to a day number and back} -body {
+    set out {}
+    foreach day {2026-12-02 2024-02-29 2000-01-01 1999-12-31 2100-03-01} {
+        lappend out [hangar::dates::format [hangar::dates::fromDayNumber [hangar::dates::dayNumber {*}[hangar::dates::parse $day]]]]
+    }
+    set out
+} -result {2026-12-02 2024-02-29 2000-01-01 1999-12-31 2100-03-01}
+
+test dates-3 {the day after the last day of a month and of a leap February} -body {
+    set out {}
+    foreach day {2026-12-31 2024-02-28 2025-02-28} {
+        set n [hangar::dates::dayNumber {*}[hangar::dates::parse $day]]
+        lappend out [hangar::dates::format [hangar::dates::fromDayNumber [expr {$n + 1}]]]
+    }
+    set out
+} -result {2027-01-01 2024-02-29 2025-03-01}
+
+test dates-4 {the day of the week} -body {
+    hangar::dates::weekday [hangar::dates::dayNumber 2026 12 2]
+} -result Wednesday
+
+test dates-5 {a text that is no date is an error} -body {
+    set out {}
+    foreach text {2026-13-01 2025-02-29 2026-1-1 tomorrow} {
+        lappend out [catch {hangar::dates::parse $text}]
+    }
+    set out
+} -result {1 1 1 1}

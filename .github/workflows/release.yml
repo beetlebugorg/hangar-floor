@@ -11,6 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/setup-ztcl
+      - name: Test
+        run: ztcl test
       - name: Check the skill
         run: ztcl --allow file,channels --tclsh tools/check.tcl
       - name: Pack

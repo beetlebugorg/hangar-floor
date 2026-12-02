@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-2-Clause
+# SPDX-License-Identifier: MIT
 #
 # Packs the skill and the status page into dist/:
 #
@@ -22,7 +22,11 @@ proc zipIn {dir archive name} {
     exec zip -q -r -X $archive $name
     cd $here
 }
-zipIn [file join $root skills] [file join $dist hangar-floor.skill] hangar-floor
+# The packed skill has the logic in `lib` beside its tools.
+file copy [file join $root skills hangar-floor] [file join $dist hangar-floor]
+file copy [file join $root lib] [file join $dist hangar-floor assets lib]
+zipIn $dist [file join $dist hangar-floor.skill] hangar-floor
+file delete -force [file join $dist hangar-floor]
 file copy [file join $root skills hangar-floor assets site] [file join $dist hangar-floor-site]
 zipIn $dist [file join $dist hangar-floor-site.zip] hangar-floor-site
 file delete -force [file join $dist hangar-floor-site]

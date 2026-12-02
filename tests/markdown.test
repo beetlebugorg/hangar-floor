@@ -1,0 +1,54 @@
+# The Markdown reader of the doc site.
+source [file join [file dirname [info script]] .. lib markdown.tcl]
+
+test md-1 {a heading has an id, and a paragraph joins its lines} -body {
+    hangar::markdown::render "# The gate\n\nOne line\nand the next.\n"
+} -result {<h1 id="the-gate">The gate</h1>
+<p>One line and the next.</p>
+}
+
+test md-2 {code, bold, italic, and a link in a line} -body {
+    hangar::markdown::render {Run `a < b` with **care**, *now*: [the page](gate.md).}
+} -result {<p>Run <code>a &lt; b</code> with <strong>care</strong>, <em>now</em>: <a href="gate.md">the page</a>.</p>
+}
+
+test md-3 {the caller decides where a link goes} -body {
+    proc where {target} { return "site/[file rootname $target].html" }
+    hangar::markdown::render {[a](gate.md) and [b](https://example.com/x)} where
+} -result {<p><a href="site/gate.html">a</a> and <a href="site/https://example.com/x.html">b</a></p>
+}
+
+test md-4 {text is escaped, and a star in code stays} -body {
+    hangar::markdown::render {a <b> & `x**y**`}
+} -result {<p>a &lt;b&gt; &amp; <code>x**y**</code></p>
+}
+
+test md-5 {a list with a level below an item} -body {
+    hangar::markdown::render "- one\n  - inner\n- two\n\n1. first\n2. second\n"
+} -result {<ul>
+<li>one<ul>
+<li>inner</li></ul>
+</li>
+<li>two</li></ul>
+<ol>
+<li>first</li>
+<li>second</li></ol>
+}
+
+test md-6 {a table, with a bar inside a code span} -body {
+    hangar::markdown::render "| Key | Use |\n|---|---|\n| `a|b` | two |\n"
+} -result {<table><thead><tr><th>Key</th><th>Use</th></tr></thead><tbody>
+<tr><td><code>a|b</code></td><td>two</td></tr>
+</tbody></table>
+}
+
+test md-7 {a code block keeps its lines and escapes them} -body {
+    hangar::markdown::render "```sh\nls > out\n# not a heading\n```\n"
+} -result {<pre><code>ls &gt; out
+# not a heading</code></pre>
+}
+
+test md-8 {a line of HTML goes out as it is} -body {
+    hangar::markdown::render {<div class="demo"><iframe src="demo/"></iframe></div>}
+} -result {<div class="demo"><iframe src="demo/"></iframe></div>
+}

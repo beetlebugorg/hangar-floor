@@ -69,18 +69,43 @@ hangar-floor serve            # serve the status page with its sample data
 
 ## Work on this repo
 
-The tools of the repo run with ztcl:
+The repo is a ztcl project, in the form that ztcl recommends:
+
+```text
+ztcl.project          the project file: the name, the start script, the files, the capabilities
+main.tcl              the start of the program; it has no logic
+lib/                  the logic, with no host access
+  cli.tcl             the command line of the program
+  dates.tcl           dates with no clock
+  milestones.tcl      the options and the plan of the milestone tool
+  http.tcl            the rules of a request of the small server
+  markdown.tcl        the Markdown reader of the doc site
+  skill.tcl           the rules of the check
+tests/                one test file for each file of lib/; they run with no capability
+skills/hangar-floor/  the skill as Claude Code reads it: SKILL.md, references/, assets/
+  assets/*.tcl        the tools: thin scripts that use lib/ and touch the host
+  assets/site/        the status page
+tools/                the tools of this repo: check, pack, build-site
+docs/                 the pages of the doc site that are not part of the skill
+```
+
+The rule of the layout: a file of `lib/` opens no file, starts no program, and reads no clock. So each rule has a test that gives the same result on each machine, and the scripts that touch the host stay short.
 
 ```sh
-ztcl run version                                               # run the program from the sources
-ztcl build                                                     # build/hangar-floor (needs ztcl 1.0.0-beta.7)
-ztcl --allow file,channels --tclsh tools/check.tcl             # the checks of the CI
-ztcl --allow file,channels,exec --tclsh tools/pack.tcl        # the two files of a release, in dist/
-ztcl --allow file,channels --tclsh tools/build-site.tcl _site  # the doc site
+ztcl test                                                        # the tests of lib/, with no capability
+ztcl run version                                                 # run the program from the sources
+ztcl build                                                       # build/hangar-floor (needs ztcl 1.0.0-beta.7)
+ztcl --allow file,channels --tclsh tools/check.tcl               # the checks of the CI
+ztcl --allow file,channels,exec --tclsh tools/pack.tcl           # the two files of a release, in dist/
+ztcl --allow file,channels --tclsh tools/build-site.tcl _site    # the doc site
 ```
+
+The packed skill and `hangar-floor install` put a copy of `lib/` beside the tools of the skill, so the skill folder needs nothing else.
 
 The doc site is at <https://beetlebug.org/hangar-floor/>.
 
 ## License
 
-BSD-2-Clause. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
+
+The status page includes the ztk engine (`ztk.wasm`, `ztk.js`, and `webgpu.js` in `skills/hangar-floor/assets/site/`). ztk has the BSD-2-Clause license; see [NOTICE.md](NOTICE.md).

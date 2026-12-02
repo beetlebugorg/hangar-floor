@@ -1,0 +1,26 @@
+# The command line of the program.
+source [file join [file dirname [info script]] .. lib cli.tcl]
+
+test cli-1 {install has three places} -body {
+    list [hangar::cli::parse install] [hangar::cli::parse {install --project}] [hangar::cli::parse {install /tmp/skills}]
+} -result {{do install where home dir {}} {do install where project dir {}} {do install where dir dir /tmp/skills}}
+
+test cli-2 {serve has a default port and checks a port} -body {
+    list [hangar::cli::parse serve] [hangar::cli::parse {serve site 8123}] [dict get [hangar::cli::parse {serve site http}] do]
+} -result {{do serve dir {} port 8000} {do serve dir site port 8123} error}
+
+test cli-3 {gate and milestones pass their words on} -body {
+    list [hangar::cli::parse {gate --only unit,lint}] [hangar::cli::parse {milestones list -R a/b}]
+} -result {{do gate argv {--only unit,lint}} {do milestones argv {list -R a/b}}}
+
+test cli-4 {each bad command line is an error} -body {
+    set out {}
+    foreach argv {{} nope {site} {site a b} {install --force} {serve a 1 2}} {
+        lappend out [dict get [hangar::cli::parse $argv] do]
+    }
+    set out
+} -result {error error error error error error}
+
+test cli-5 {the version and the help} -body {
+    list [dict get [hangar::cli::parse version] text] [dict get [hangar::cli::parse --help] do] [string match "usage: hangar-floor*" [hangar::cli::usage]]
+} -result {{hangar-floor 0.2.0} help 1}

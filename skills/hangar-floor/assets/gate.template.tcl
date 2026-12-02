@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-2-Clause
+# SPDX-License-Identifier: MIT
 #
 # The gate: each check that a change must pass before its merge.
 # Template of Hangar Floor skill. Copy it to tools/gate.tcl in the

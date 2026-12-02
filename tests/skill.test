@@ -1,0 +1,26 @@
+# The rules of the check of the skill.
+source [file join [file dirname [info script]] .. lib skill.tcl]
+
+test header-1 {a good header has no fault} -body {
+    hangar::skill::header "---\nname: hangar-floor\ndescription: [string repeat {word } 12]\n---\n# Text\n" hangar-floor
+} -result {}
+
+test header-2 {a wrong name and a short description} -body {
+    hangar::skill::header "---\nname: other\ndescription: short\n---\n" hangar-floor
+} -result {{the name is not hangar-floor} {the description has 5 characters; 40 to 1024 are allowed}}
+
+test header-3 {a text with no header} -body {
+    hangar::skill::header "# Text\n" hangar-floor
+} -result {{no header}}
+
+test links-1 {the relative links of a text, with no fragment and no address of another site} -body {
+    hangar::skill::links {See [a](references/gate.md), [b](../x.md#part), [c](https://example.com), and [d](#here).}
+} -result {references/gate.md ../x.md}
+
+test private-1 {a local path and an address of a person are faults} -body {
+    list [hangar::skill::private "cd /home/sam/work"] [hangar::skill::private "mail sam@example.com"] [hangar::skill::private "cd /home and ask @sam"]
+} -result {{{a local path}} {{an address of a person}} {}}
+
+test tool-1 {a tool in another language} -body {
+    list [hangar::skill::tool tools/a.py] [hangar::skill::tool tools/a.SH] [hangar::skill::tool tools/a.tcl] [hangar::skill::tool README.md]
+} -result {1 1 0 0}

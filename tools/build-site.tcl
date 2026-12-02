@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-2-Clause
+# SPDX-License-Identifier: MIT
 #
 # Builds the doc site into a folder:
 #
@@ -10,9 +10,8 @@
 # skill, so the site and the skill never differ. The status page with
 # its sample data goes to demo/.
 #
-# The Markdown reader is in this file. It reads what the pages use:
-# headings, paragraphs, lists with levels, tables, code blocks, quotes,
-# lines of HTML, and in a line: code, bold, italic, and links.
+# The Markdown reader is lib/markdown.tcl. This script reads and writes
+# the files.
 
 set root [file dirname [file dirname [file normalize [info script]]]]
 set skill [file join $root skills hangar-floor]
@@ -48,11 +47,11 @@ proc spit {path text} {
     puts -nonewline $f $text
     close $f
 }
-proc esc {text} { string map {& &amp; < &lt; > &gt; \" &quot;} $text }
+source [file join $root lib markdown.tcl]
 
 # The address of a link of a page. A link to a Markdown file of the site
 # goes to its page, and a link to another file of the repo goes to GitHub.
-proc href {target src} {
+proc href {src target} {
     global bySource root repoURL
     if {[regexp {^[a-z]+:} $target] || [string index $target 0] eq "#" || [string index $target end] eq "/"} {
         return $target
@@ -63,156 +62,7 @@ proc href {target src} {
     if {[info exists bySource($path)]} { return $bySource($path)$frag }
     return $repoURL/blob/main/[string range $path [expr {[string length $root] + 1}] end]$frag
 }
-
-# One line of text to HTML. Code spans go out first, so no other rule
-# changes their text.
-proc inline {text src} {
-    set codes {}
-    set out ""
-    while {[regexp -indices {`([^`]+)`} $text all inner]} {
-        append out [string range $text 0 [expr {[lindex $all 0] - 1}]] \x01[llength $codes]\x02
-        lappend codes [string range $text {*}$inner]
-        set text [string range $text [expr {[lindex $all 1] + 1}] end]
-    }
-    set text [esc $out$text]
-    # A link: [text](address). The address has no space.
-    set done ""
-    while {[regexp -indices {\[([^\]]+)\]\(([^)\s]+)\)} $text all t u]} {
-        append done [string range $text 0 [expr {[lindex $all 0] - 1}]]
-        set addr [href [string map {&amp; &} [string range $text {*}$u]] $src]
-        append done "<a href=\"[esc $addr]\">[string range $text {*}$t]</a>"
-        set text [string range $text [expr {[lindex $all 1] + 1}] end]
-    }
-    set text $done$text
-    regsub -all {&lt;(https?://[^&\s]+)&gt;} $text {<a href="\1">\1</a>} text
-    regsub -all {\*\*([^*]+)\*\*} $text {<strong>\1</strong>} text
-    regsub -all {(^|[\s(])\*([^*\s][^*]*)\*} $text {\1<em>\2</em>} text
-    set i 0
-    foreach c $codes {
-        set text [string map [list \x01$i\x02 <code>[esc $c]</code>] $text]
-        incr i
-    }
-    return $text
-}
-
-proc cells {line} {
-    set line [string trim $line]
-    set line [string trim $line |]
-    set out {}
-    # A bar inside a code span or after a backslash does not end a cell.
-    set cell ""
-    set code 0
-    for {set i 0} {$i < [string length $line]} {incr i} {
-        set ch [string index $line $i]
-        if {$ch eq "`"} { set code [expr {!$code}] }
-        if {$ch eq "\\" && [string index $line [expr {$i + 1}]] eq "|"} { append cell |; incr i; continue }
-        if {$ch eq "|" && !$code} { lappend out [string trim $cell]; set cell ""; continue }
-        append cell $ch
-    }
-    lappend out [string trim $cell]
-    return $out
-}
-
-# Markdown text to HTML.
-proc markdown {text src} {
-    set lines [split $text \n]
-    set n [llength $lines]
-    set out ""
-    set i 0
-    while {$i < $n} {
-        set line [lindex $lines $i]
-        if {[string trim $line] eq ""} { incr i; continue }
-        # A code block.
-        if {[regexp {^\s*```(\S*)} $line -> lang]} {
-            set body {}
-            incr i
-            while {$i < $n && ![regexp {^\s*```\s*$} [lindex $lines $i]]} { lappend body [lindex $lines $i]; incr i }
-            incr i
-            append out "<pre><code>[esc [join $body \n]]</code></pre>\n"
-            continue
-        }
-        if {[regexp {^(#{1,6})\s+(.*?)\s*$} $line -> marks title]} {
-            set h [string length $marks]
-            set id [string trim [regsub -all {[^a-z0-9]+} [string tolower $title] -] -]
-            append out "<h$h id=\"$id\">[inline $title $src]</h$h>\n"
-            incr i
-            continue
-        }
-        # A table: a line with bars, then a line of dashes.
-        if {[string match "|*" [string trim $line]] && [regexp {^\s*\|?[\s:|-]+\|[\s:|-]*$} [lindex $lines [expr {$i + 1}]]]} {
-            append out "<table><thead><tr>"
-            foreach c [cells $line] { append out "<th>[inline $c $src]</th>" }
-            append out "</tr></thead><tbody>\n"
-            incr i 2
-            while {$i < $n && [string match "|*" [string trim [lindex $lines $i]]]} {
-                append out "<tr>"
-                foreach c [cells [lindex $lines $i]] { append out "<td>[inline $c $src]</td>" }
-                append out "</tr>\n"
-                incr i
-            }
-            append out "</tbody></table>\n"
-            continue
-        }
-        # A list. The indent of an item gives its level.
-        if {[regexp {^\s*([-*]|\d+\.)\s+} $line]} {
-            set stack {}
-            set open 0
-            while {$i < $n} {
-                set line [lindex $lines $i]
-                if {[regexp {^(\s*)([-*]|\d+\.)\s+(.*)$} $line -> pad mark item]} {
-                    set level [string length $pad]
-                    set tag [expr {[string match {[-*]} $mark] ? "ul" : "ol"}]
-                    while {[llength $stack] && [lindex $stack end 0] > $level} {
-                        append out "</li></[lindex $stack end 1]>\n"
-                        set stack [lrange $stack 0 end-1]
-                    }
-                    if {![llength $stack] || [lindex $stack end 0] < $level} {
-                        append out "<$tag>\n"
-                        lappend stack [list $level $tag]
-                    } else {
-                        append out "</li>\n"
-                    }
-                    append out "<li>[inline $item $src]"
-                    incr i
-                } elseif {[string trim $line] ne "" && [regexp {^\s+\S} $line] && ![regexp {^\s*```} $line]} {
-                    # A line that continues the item.
-                    append out " [inline [string trim $line] $src]"
-                    incr i
-                } elseif {[string trim $line] eq "" && [regexp {^\s*([-*]|\d+\.)\s+|^\s{2,}\S} [lindex $lines [expr {$i + 1}]]] && ![regexp {^\s*```} [lindex $lines [expr {$i + 1}]]]} {
-                    incr i
-                } else {
-                    break
-                }
-            }
-            while {[llength $stack]} {
-                append out "</li></[lindex $stack end 1]>\n"
-                set stack [lrange $stack 0 end-1]
-            }
-            continue
-        }
-        if {[regexp {^\s*>\s?(.*)$} $line -> q]} {
-            set body {}
-            while {$i < $n && [regexp {^\s*>\s?(.*)$} [lindex $lines $i] -> q]} { lappend body $q; incr i }
-            append out "<blockquote>[markdown [join $body \n] $src]</blockquote>\n"
-            continue
-        }
-        # A line of HTML goes out as it is.
-        if {[regexp {^\s*<(div|p|iframe|img|table|details|/)} $line]} {
-            append out $line\n
-            incr i
-            continue
-        }
-        set para {}
-        while {$i < $n} {
-            set l [lindex $lines $i]
-            if {[string trim $l] eq "" || [regexp {^\s*(```|#{1,6}\s|>|[-*]\s|\d+\.\s|\|)} $l]} break
-            lappend para [string trim $l]
-            incr i
-        }
-        append out "<p>[inline [join $para " "] $src]</p>\n"
-    }
-    return $out
-}
+proc esc {text} { hangar::markdown::esc $text }
 
 proc menu {current} {
     global pages
@@ -250,8 +100,8 @@ foreach {src name group label} $pages {
 <link rel=\"icon\" href=\"data:,\"><style>$css</style></head><body>
 <header><a class=\"name\" href=\"index.html\">$logo Hangar Floor</a><div class=\"right\"><a href=\"demo/\">Demo</a><a href=\"$repoURL/releases/latest\">Download</a><a href=\"$repoURL\">GitHub</a></div></header>
 <div class=\"wrap\"><nav id=\"nav\"><button class=\"menu\" aria-expanded=\"false\" aria-controls=\"links\">Pages</button><div class=\"links\" id=\"links\">[menu $name]</div></nav>
-<main>[markdown $text $src]</main></div>
-<footer>Hangar Floor · BSD-2-Clause</footer>
+<main>[hangar::markdown::render $text [list href $src]]</main></div>
+<footer>Hangar Floor · MIT</footer>
 <script>var n=document.getElementById(\"nav\"),b=n.querySelector(\".menu\");b.onclick=function(){var o=n.classList.toggle(\"open\");b.setAttribute(\"aria-expanded\",o)};</script>
 </body></html>
 "

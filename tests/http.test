@@ -1,0 +1,30 @@
+# The rules of a request of the small server.
+source [file join [file dirname [info script]] .. lib http.tcl]
+
+test target-1 {the path of a GET, with no query} -body {
+    list [hangar::http::target "GET /data.json?t=12 HTTP/1.1"] [hangar::http::target "GET / HTTP/1.1"]
+} -result {/data.json /}
+
+test target-2 {only GET gets a path} -body {
+    list [hangar::http::target "POST /x HTTP/1.1"] [hangar::http::target "GET x HTTP/1.1"] [hangar::http::target ""]
+} -result {{} {} {}}
+
+test relative-1 {a path below the folder} -body {
+    list [hangar::http::relative /] [hangar::http::relative /demo/] [hangar::http::relative /demo/ztk.wasm]
+} -result {index.html demo/index.html demo/ztk.wasm}
+
+test relative-2 {no path leaves the folder or names a hidden file} -body {
+    set out {}
+    foreach path {/../x /a/../../x /%2e%2e/x /a%2Fb {/a\b} /.git/config /a/.env //x x} {
+        lappend out [hangar::http::relative $path]
+    }
+    set out
+} -result {{} {} {} {} {} {} {} {} {}}
+
+test mime-1 {the type of a file} -body {
+    list [hangar::http::mime ztk.wasm] [hangar::http::mime INDEX.HTML] [hangar::http::mime data.json] [hangar::http::mime x.bin]
+} -result {application/wasm {text/html; charset=utf-8} application/json application/octet-stream}
+
+test head-1 {the head of a reply has the length and no cache} -body {
+    string map [list \r\n |] [hangar::http::head 200 OK text/plain 13]
+} -result {HTTP/1.1 200 OK|Content-Type: text/plain|Content-Length: 13|Cache-Control: no-store|Connection: close||}

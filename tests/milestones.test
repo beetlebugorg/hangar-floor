@@ -1,0 +1,61 @@
+# The logic of the milestone tool.
+source [file join [file dirname [info script]] .. lib dates.tcl]
+source [file join [file dirname [info script]] .. lib milestones.tcl]
+
+test options-1 {the options of create} -body {
+    set o [hangar::milestones::options {create -R a/b -R a/c --start 2026-12-30 --days 3 --title v0.{n}.0 --first 4 --focus one --focus two}]
+    list [dict get $o cmd] [dict get $o repo] [dict get $o days] [dict get $o first] [dict get $o focus] [dict get $o apply]
+} -result {create {a/b a/c} 3 4 {one two} 0}
+
+test options-2 {a dry run is the default, and --apply turns it off} -body {
+    dict get [hangar::milestones::options {shift -R a/b --from x --to y --apply --close}] apply
+} -result 1
+
+test options-3 {each bad command line is an error with its reason} -body {
+    set out {}
+    foreach argv {
+        {} {delete -R a/b} {list} {list -R ab} {list -R a/b --nope}
+        {create -R a/b --days 3 --title t} {create -R a/b --start 2026-02-30 --days 3 --title t}
+        {create -R a/b --start 2026-12-01 --days 0 --title t} {create -R a/b --start 2026-12-01 --days 2 --title t --due-time 25:00}
+        {shift -R a/b --from x} {list -R}
+    } {
+        catch {hangar::milestones::options $argv} msg
+        lappend out $msg
+    }
+    join $out \n
+} -result {the command is create, shift, or list
+the command is create, shift, or list
+give -R OWNER/NAME
+a repo is OWNER/NAME, not "ab"
+unknown option --nope
+create needs --start
+no such day: "2026-02-30"
+--days is a count of 1 or more
+--due-time is HH:MM, not 25:00
+shift needs --from and --to
+-R needs a value}
+
+test plan-1 {one milestone for each day, across the end of a year} -body {
+    set o [hangar::milestones::options {create -R a/b --start 2026-12-30 --days 4 --title {v0.{n}.0 {date} {weekday}} --first 9}]
+    set out {}
+    foreach m [hangar::milestones::plan $o {first second}] {
+        lappend out "[dict get $m title] | [dict get $m day] | [dict get $m focus]"
+    }
+    join $out \n
+} -result {v0.9.0 2026-12-30 Wednesday | 2026-12-30 | first
+v0.10.0 2026-12-31 Thursday | 2026-12-31 | second
+v0.11.0 2027-01-01 Friday | 2027-01-01 | 
+v0.12.0 2027-01-02 Saturday | 2027-01-02 | }
+
+test list-1 {the lines of gh become a dict by title} -body {
+    set have [hangar::milestones::parseList "v0.4.0\t3\topen\t5\t2\t2026-12-02T17:00:00Z\tFaults first\nv0.3.0\t2\tclosed\t0\t9\t-\t\n"]
+    list [dict keys $have] [dict get $have v0.4.0 number] [dict get $have v0.4.0 open] [dict get $have v0.3.0 state] [dict get $have v0.4.0 desc]
+} -result {{v0.4.0 v0.3.0} 3 5 closed {Faults first}}
+
+test list-2 {a title with spaces stays one title} -body {
+    dict keys [hangar::milestones::parseList "Week 12 plan\t7\topen\t1\t0\t-\t\n"]
+} -result {{Week 12 plan}}
+
+test shown-1 {a command line for a person has quotes where a shell needs them} -body {
+    hangar::milestones::shown {api repos/a/b/milestones -f {title=v0.4.0 plan} -f {description=it's here}}
+} -result {api repos/a/b/milestones -f 'title=v0.4.0 plan' -f 'description=it'\''s here'}

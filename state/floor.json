@@ -176,10 +176,10 @@
   },
   {
    "label": "ISSUES OF BETA.8",
-   "value": "28 CLOSED, 13 OPEN"
+   "value": "28 CLOSED, 8 OPEN"
   }
  ],
-  "dock": 13,
+  "dock": 8,
   "issues": [
   {
    "repo": "ztcl",
@@ -220,31 +220,6 @@
    "repo": "ztk",
    "n": 714,
    "t": "The site check fails at random on a picture of the spreadsheet demo"
-  },
-  {
-   "repo": "ztk",
-   "n": 689,
-   "t": "Web build: a moved item draws the whole scene again, and filled shapes cost CPU at each frame"
-  },
-  {
-   "repo": "ztk",
-   "n": 684,
-   "t": "Build a ztk app into one WebAssembly file for the web"
-  },
-  {
-   "repo": "ztk",
-   "n": 681,
-   "t": "Three test scripts run only on Linux: cli.sh, apps.sh, and the desktop part of bundle-headless.sh"
-  },
-  {
-   "repo": "ztk",
-   "n": 660,
-   "t": "A callback at each display frame, for a script that draws from a clock"
-  },
-  {
-   "repo": "ztk",
-   "n": 657,
-   "t": "Boot images, stage 1: an image of vm-x86_64 that boots a ztk app to its first frame"
   }
  ],
   "weather": {
@@ -257,7 +232,7 @@
   "at": "2026-12-02T18:55:00+00:00",
   "place": "Washington, DC"
  },
-  "updated": "2026-12-02T19:40:40Z",
+  "updated": "2026-12-02T19:43:21Z",
   "counts": {
   "merged": 80,
   "merged_by_repo": {
@@ -265,7 +240,7 @@
    "ztk": 33,
    "hangar-floor": 18
   },
-  "issues_open": 13,
+  "issues_open": 8,
   "issues_closed": 28
  },
   "burn": {
@@ -275,187 +250,187 @@
   "samples": [
    {
     "t": "2026-12-02T05:00:00Z",
-    "open": 15,
+    "open": 11,
     "closed": 7,
     "merged": 0
    },
    {
     "t": "2026-12-02T05:30:00Z",
-    "open": 16,
+    "open": 12,
     "closed": 7,
     "merged": 3
    },
    {
     "t": "2026-12-02T06:00:00Z",
-    "open": 17,
+    "open": 12,
     "closed": 7,
     "merged": 3
    },
    {
     "t": "2026-12-02T06:30:00Z",
-    "open": 17,
+    "open": 12,
     "closed": 7,
     "merged": 3
    },
    {
     "t": "2026-12-02T07:00:00Z",
-    "open": 17,
+    "open": 12,
     "closed": 7,
     "merged": 3
    },
    {
     "t": "2026-12-02T07:30:00Z",
-    "open": 17,
+    "open": 12,
     "closed": 7,
     "merged": 6
    },
    {
     "t": "2026-12-02T08:00:00Z",
-    "open": 16,
+    "open": 11,
     "closed": 8,
     "merged": 11
    },
    {
     "t": "2026-12-02T08:30:00Z",
-    "open": 17,
+    "open": 12,
     "closed": 8,
     "merged": 14
    },
    {
     "t": "2026-12-02T09:00:00Z",
-    "open": 12,
+    "open": 7,
     "closed": 14,
     "merged": 23
    },
    {
     "t": "2026-12-02T09:30:00Z",
-    "open": 12,
+    "open": 7,
     "closed": 14,
     "merged": 24
    },
    {
     "t": "2026-12-02T10:00:00Z",
-    "open": 11,
+    "open": 6,
     "closed": 15,
     "merged": 26
    },
    {
     "t": "2026-12-02T10:30:00Z",
-    "open": 11,
+    "open": 6,
     "closed": 15,
     "merged": 26
    },
    {
     "t": "2026-12-02T11:00:00Z",
-    "open": 11,
+    "open": 6,
     "closed": 15,
     "merged": 26
    },
    {
     "t": "2026-12-02T11:30:00Z",
-    "open": 10,
+    "open": 5,
     "closed": 17,
     "merged": 31
    },
    {
     "t": "2026-12-02T12:00:00Z",
-    "open": 12,
+    "open": 7,
     "closed": 18,
     "merged": 32
    },
    {
     "t": "2026-12-02T12:30:00Z",
-    "open": 13,
+    "open": 8,
     "closed": 18,
     "merged": 32
    },
    {
     "t": "2026-12-02T13:00:00Z",
-    "open": 11,
+    "open": 6,
     "closed": 20,
     "merged": 35
    },
    {
     "t": "2026-12-02T13:30:00Z",
-    "open": 11,
+    "open": 6,
     "closed": 20,
     "merged": 35
    },
    {
     "t": "2026-12-02T14:00:00Z",
-    "open": 8,
+    "open": 3,
     "closed": 23,
     "merged": 40
    },
    {
     "t": "2026-12-02T14:30:00Z",
-    "open": 8,
+    "open": 3,
     "closed": 23,
     "merged": 40
    },
    {
     "t": "2026-12-02T15:00:00Z",
-    "open": 10,
+    "open": 5,
     "closed": 23,
     "merged": 41
    },
    {
     "t": "2026-12-02T15:30:00Z",
-    "open": 10,
+    "open": 5,
     "closed": 23,
     "merged": 46
    },
    {
     "t": "2026-12-02T16:00:00Z",
-    "open": 8,
+    "open": 3,
     "closed": 26,
     "merged": 51
    },
    {
     "t": "2026-12-02T16:30:00Z",
-    "open": 8,
+    "open": 3,
     "closed": 26,
     "merged": 52
    },
    {
     "t": "2026-12-02T17:00:00Z",
-    "open": 7,
+    "open": 2,
     "closed": 27,
     "merged": 54
    },
    {
     "t": "2026-12-02T17:30:00Z",
-    "open": 7,
+    "open": 2,
     "closed": 27,
     "merged": 61
    },
    {
     "t": "2026-12-02T18:00:00Z",
-    "open": 8,
+    "open": 3,
     "closed": 28,
     "merged": 68
    },
    {
     "t": "2026-12-02T18:30:00Z",
-    "open": 9,
+    "open": 4,
     "closed": 28,
     "merged": 69
    },
    {
     "t": "2026-12-02T19:00:00Z",
-    "open": 9,
+    "open": 4,
     "closed": 28,
     "merged": 69
    },
    {
     "t": "2026-12-02T19:30:00Z",
-    "open": 10,
+    "open": 5,
     "closed": 28,
     "merged": 75
    },
    {
-    "t": "2026-12-02T19:40:39Z",
-    "open": 13,
+    "t": "2026-12-02T19:43:21Z",
+    "open": 8,
     "closed": 28,
     "merged": 80
    }
@@ -495,31 +470,6 @@
     "repo": "ztk",
     "n": 736,
     "t": "Drag and drop on the web shows nothing during the drag; check each native platform"
-   },
-   {
-    "repo": "ztk",
-    "n": 689,
-    "t": "Web build: a moved item draws the whole scene again, and filled shapes cost CPU at each frame"
-   },
-   {
-    "repo": "ztk",
-    "n": 684,
-    "t": "Build a ztk app into one WebAssembly file for the web"
-   },
-   {
-    "repo": "ztk",
-    "n": 681,
-    "t": "Three test scripts run only on Linux: cli.sh, apps.sh, and the desktop part of bundle-headless.sh"
-   },
-   {
-    "repo": "ztk",
-    "n": 660,
-    "t": "A callback at each display frame, for a script that draws from a clock"
-   },
-   {
-    "repo": "ztk",
-    "n": 657,
-    "t": "Boot images, stage 1: an image of vm-x86_64 that boots a ztk app to its first frame"
    }
   ]
  }

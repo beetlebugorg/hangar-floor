@@ -28,8 +28,8 @@
 
 set root [file dirname [file dirname [file normalize [info script]]]]
 set siteDir [file join $root skills hangar-floor assets site]
-set PAGE {sun.mjs data.mjs sound.mjs page.mjs main.mjs}
-set SHARE {sun.mjs data.mjs sound.mjs page.mjs share.mjs}
+set PAGE {sun.mjs data.mjs music.mjs sound.mjs page.mjs main.mjs}
+set SHARE {sun.mjs data.mjs music.mjs sound.mjs page.mjs share.mjs}
 set ENGINE {ztk.js webgpu.js ztk.wasm}
 
 proc fail {text} { puts stderr "build-app: $text"; exit 1 }

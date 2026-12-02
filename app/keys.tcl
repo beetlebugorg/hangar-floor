@@ -79,6 +79,7 @@ proc vim {w key} {
         Home { ends top }
         m { floorsound }
         M { floormusic }
+        s { floorstyle }
         plus - equal { floorvol [expr {min(4, $::fvol + 1)}] }
         minus { floorvol [expr {max(1, $::fvol - 1)}] }
         o { if {$tab eq ".nb.p"} { set r [prrow]; if {$r ne ""} { fopenreq pr [lindex $r 1] [lindex $r 2] } } }
@@ -86,7 +87,8 @@ proc vim {w key} {
         slash { .nb select .nb.r; after 30 { focus .nb.r.bar.q } }
     }
 }
-# The keys of the shared floor: m (sound), j k and the arrows (move), gg G
+# The keys of the shared floor: m (sound), M (music), s (the style of
+# the sound), j k and the arrows (move), gg G
 # Home End, and Enter (open the selected crate). No key changes a tab.
 proc sharekey {key} {
     set p $::pend
@@ -96,6 +98,7 @@ proc sharekey {key} {
         g { set ::pend g }
         m { floorsound }
         M { floormusic }
+        s { floorstyle }
         plus - equal { floorvol [expr {min(4, $::fvol + 1)}] }
         minus { floorvol [expr {max(1, $::fvol - 1)}] }
         j - Down { $::FC yview scroll 60 units }

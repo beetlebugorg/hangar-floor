@@ -31,6 +31,7 @@ if {![info exists ::fsound]} { set ::fsound 0 }
 # with the keyboard focus (0 sound, 1 music, 2 volume), or -1.
 if {![info exists ::fmusic] || ![string is boolean -strict $::fmusic]} { set ::fmusic 0 }
 if {![info exists ::fvol] || $::fvol ni {1 2 3 4}} { set ::fvol 3 }
+if {![info exists ::fstyle] || $::fstyle ni {smooth 16bit}} { set ::fstyle smooth }
 set ::fpfocus -1
 set ::fready 0
 set ::fparts {}

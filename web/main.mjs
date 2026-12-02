@@ -4,19 +4,15 @@
 // artifact's store (or the file data.json next to it), gives it to the ztk
 // app as a Tcl script (mainTcl), and writes the answers and the messages
 // of the app back to the store.
-import { mainTcl, floorURL, fmtTime, skyTcl, partOfDay } from "./data.mjs";
-import { HOME, HOME_TITLE, note, stage, say, dark, openURL, sound, soundRequest, startTcl } from "./page.mjs";
+import { mainTcl, floorURL, fmtTime, skyTcl } from "./data.mjs";
+import { HOME, HOME_TITLE, note, stage, say, dark, openURL, sound, soundRequest, startTcl, moodOf } from "./page.mjs";
 
 note.textContent = "Loading " + HOME_TITLE + ".";
 const S = { main: null, river: [], plan: [], questions: [], inbox: [], floor: null };
 let app = null, tcl = null, db = null, timer = 0, starting = false, again = false;
 
-// The mood of the music: the part of the day from the real sky at the
-// place of the page, and a quiet floor when all three seats are off.
-sound.mood = () => {
-  const st = S.floor && typeof S.floor.status === "object" && S.floor.status ? S.floor.status : {};
-  return { variant: partOfDay(Date.now()), quiet: ["W", "M", "L"].every(k => st[k] === "off") };
-};
+// The mood of the music and of the ambience follows the floor.
+sound.mood = () => moodOf(S.floor);
 
 // A line of the app that starts with "@@" is a request to the page.
 function onLog(text) {
@@ -33,6 +29,8 @@ function onLog(text) {
 }
 
 async function apply() {
+  // The sounds of the changes of the floor while the page is hidden.
+  try { sound.watch(S.floor); } catch (_) {}
   if (!S.main || tcl == null) return;
   let data;
   try {

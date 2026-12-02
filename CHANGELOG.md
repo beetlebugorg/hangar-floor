@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased (v0.4.0)
+## v0.4.0 (2026-12-02)
 
 New:
 
@@ -11,13 +11,15 @@ New:
 - `tick --init` lists each item to check, gives each seat of the plan a status, and copies no made key (`est_min`, `start`) into the work. `config.gh` names the `gh` program. A test runs the update routine from `--init` to `--check` with 0 faults.
 - The doc site has four groups: Start, Guides, Reference, and Explanation, with new guides and a page of the limits. The page of the tools comes from the header of each tool. The examples of the guides run in CI against the sample data and a fake `gh`. `milestones.tcl` takes `--gh`.
 - `tick` reads a path of `tick.json` (a store or a log) in the folder of `tick.json`, reports a log that matches no file, makes a missing store with its folder, and writes `data.json` for a page in a static folder (`config.stores.data`). The patterns of `--init` read the output of the gate of the skill. A guide shows how to run the tools with a fake `gh`.
-- A frame benchmark of the largest day, with a test of the budget of a frame and of a paint.
+- A frame benchmark of the largest day, with a test of the budget of a frame and of a paint. A run over the budget runs two more times, and the median of the three counts, so one slow run on a busy machine does not fail it.
 - Estimates and actuals: each issue gets three comment lines, `estimate:`, `actual:`, and `gate:`. The tool `estimates.tcl` reads them for a milestone and prints a table for each session, kind, and size, and the correction factor of each session. `tokens.tcl --mark` and `--actual` print the `actual:` line from a start mark.
 - The floor shows the time used of the estimate of the work of now ("55/40 min"), with a mark ▲ when the work is over its estimate. The bench tag marks a crate over its estimate, and the crate card shows the estimate and the real time.
 - The burn-down forecasts in hours when the data has the estimates: the open work times the correction factor against the time of the sessions that remain. `counts.tcl --estimates` writes the keys, and the card of the chart names the open issues with no estimate.
-- A helper of a seat (a build agent of its session) is a small worker beside the seat, with a tag of its issue and a card.
+- A helper of the coordinator (a build agent that it starts) is a small worker beside the gate, with a tag of its issue and a card. The floor shows 3 helpers at most.
 - A bubble says the age of data that is more than 20 minutes old.
 - A logo for Hangar Floor and one for Flight Manual, as one family: a wide hangar with its door open and an open book, each with the same gold light. `tools/logo.tcl` writes the SVG files; the favicons, the social picture, the README, the doc site, and the status page use them.
+- Each tool of the skill prints its header on `--help`, the same text as the page of the tools. A test checks that the two agree.
+- Each page of the docs and of the skill was checked against the code: each command, option, key, and number. CI also runs the examples of the gate page against the gate template, and the examples of the server and the data writer of the site README.
 - `tools/check.tcl` reports a seat whose work on the floor and in the queue of the plan name a different issue or PR.
 
 Fixed:
@@ -26,6 +28,12 @@ Fixed:
 - A carried crate left the hands of its worker, and a worker turned on the way. The worker now walks to the crate, holds it at the center of the hands, and stops short of another worker.
 - Texts and the edges of the stations stood at half pixels. They are now on whole pixels and on one grid.
 - On a floor of about 600 to 1000 px, the glow of the office covered the left end of the flip board. The glow now stays under the board, and a test checks it at 600, 740, 1000, and 1400 px.
+
+Known limits:
+
+- `tick` reads at most 300 merged and 200 open PRs of each repo, and 1,000 issues of the milestone.
+- A Tcl runner that starts a program with no PATH (such as ztcl) finds the real `gh`, not a fake one first on the PATH. Give a fake with `--gh` or `config.gh`.
+- A full drawing of the floor on the largest day takes about 80 to 250 ms. It runs once for each change of the data, not for each frame.
 
 ## v0.3.0
 

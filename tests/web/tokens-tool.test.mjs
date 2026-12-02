@@ -5,7 +5,7 @@
 // ztcl on the PATH. ztcl test runs its files with no capability, so this
 // run of the tool is here. Run: node tests/web/tokens-tool.test.mjs
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, appendFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,15 @@ try {
   check("without clock the tool stops and names the full command", c.code === 1 && c.out.includes("ztcl --allow file,channels,clock --tclsh tokens.tcl"), c);
   const h = run("file,channels,clock", "--help");
   check("the help gives the full command", h.code === 0 && h.out.startsWith("usage: ztcl --allow file,channels,clock --tclsh tokens.tcl"), h);
+  // The start mark and the actual line: 212 tokens at the start, then a
+  // second message of 180000 tokens, 65 minutes later.
+  const mk = join(dir, "issue-45.mark");
+  const m = run("file,channels,clock", "--file", file, "--mark", mk, "--now", "1000000");
+  check("--mark writes the start mark", m.code === 0 && m.out.startsWith("mark: 212 output tokens at "), m);
+  appendFileSync(file, JSON.stringify({ type: "assistant", timestamp: "2020-01-02T15:07:10Z", message: { id: "msg_01B", role: "assistant", usage: { input_tokens: 2, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 180000 } } }) + "\n");
+  const ac = run("file,channels,clock", "--file", file, "--actual", mk, "--rework", "1", "--now", "1003900");
+  check("--actual prints the line of the process from the mark", ac.code === 0 && ac.out === "actual: 65 min to the PR, 180K output tokens, 1 rework\n", ac);
+  check("--actual with no mark names --mark", /--mark/.test(run("file,channels,clock", "--file", file, "--actual", join(dir, "none")).out), "");
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

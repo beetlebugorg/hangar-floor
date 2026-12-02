@@ -19,6 +19,13 @@ const dir = mkdtempSync(join(tmpdir(), "hf-counts-"));
 const log = join(dir, "gh.log");
 writeFileSync(join(dir, "gh"), `#!/bin/sh
 echo "$*" >> "${log}"
+case "$*" in *number,labels,comments*)
+  case "$4 $6" in
+    "acme/lumen v0.4.0") printf '2\\t\\tW\\testimate: 1.5 h, size M\\t2026-12-02T09:00:00Z\\n1\\t\\tW\\testimate: 40 min, size S\\t2026-12-01T10:00:00Z\\n1\\t\\tW\\tactual: 60 min\\t2026-12-02T08:00:00Z\\n' ;;
+    "acme/lumen v0.3.0") printf '9\\t\\tM\\testimate: 60 min, size S\\t2026-11-30T10:00:00Z\\n9\\t\\tM\\tactual: 1 h\\t2026-11-30T11:00:00Z\\n' ;;
+  esac
+  exit 0 ;;
+esac
 case "$1 $2 $4 $6" in
   "pr list acme/lumen merged") printf '41\\t2026-12-02T08:00:00Z\\n40\\t2026-12-02T07:59:59Z\\n39\\t2026-12-02T22:00:00Z\\n' ;;
   "pr list acme/lumen-web merged") printf '17\\t2026-12-02T12:00:00Z\\n' ;;
@@ -49,6 +56,14 @@ try {
   let k = null; try { k = JSON.parse(d.out); } catch (_) {}
   check("with the shift the tool writes burn: samples from the start of work to now, and the candidates", d.code === 0 && k && k.burn.start === "2026-12-02T08:00:00Z" && k.burn.qa_end === "2026-12-02T23:00:00Z" && k.burn.samples.length === 5 && k.burn.samples[3].open === 3 && JSON.stringify(k.burn.samples[4]) === '{"t":"2026-12-02T10:00:00Z","open":2,"closed":2,"merged":2}' && k.burn.candidates.length === 1 && k.burn.candidates[0].n === 5, d);
   check("the open PRs give the closed issues", /pr list -R acme\/lumen --state open --limit 200 --json closingIssuesReferences/.test(readFileSync(log, "utf8")), "");
+  const shift = ["--start", "09:00", "--work-end", "20:00", "--qa-end", "00:00", "--now", "2026-12-02T10:00:00Z"];
+  const e = run(...base, ...shift, "--estimates", "--history", "v0.3.0", "--seats", "2");
+  let m = null; try { m = JSON.parse(e.out); } catch (_) {}
+  check("--estimates adds open_min, the factor of the team, the seats, and the open issues with no estimate", e.code === 0 && m && m.burn.open_min === 90 && m.burn.factor === 1.25 && m.burn.seats === 2 && JSON.stringify(m.burn.no_estimate) === '[{"repo":"lumen-web","n":5,"t":"d"}]' && m.burn.samples.length === 5, e);
+  const e2 = run(...base, ...shift, "--estimates");
+  let m2 = null; try { m2 = JSON.parse(e2.out); } catch (_) {}
+  check("without history the factor comes from the milestone alone; no seats key", m2 && m2.burn.factor === 1.5 && !("seats" in m2.burn), e2);
+  check("--seats and --history go with --estimates, and --estimates with the shift", run(...base, ...shift, "--seats", "2").code === 1 && run(...base, "--estimates").code === 1 && run(...base, ...shift, "--estimates", "--seats", "0").code === 1, "");
   check("the burn-down needs all three times", run(...base, "--work-end", "20:00").code === 1, "");
   check("a bad -R is refused", run("-R", "acme/lumen", "--milestone", "x").code === 1, "");
   check("no milestone gives the usage", /usage/.test(run("-R", "lumen=acme/lumen").out), "");

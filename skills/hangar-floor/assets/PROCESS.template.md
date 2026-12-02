@@ -93,7 +93,7 @@ Each issue gets three comment lines. Write each line at the start of a line, in 
 2. When its PR is ready: `actual: 65 min to the PR, 180K output tokens, 1 rework`. Add one sentence on the cause of a large difference.
 3. At the merge, the coordinator writes: `gate: 48 min wait, 1 run`. The wait is the time from "PR ready" to "merged". The runs are the gate runs.
 
-The token numbers come from `assets/tokens.tcl`: the output tokens of the session at the start and at the PR. Before a new estimate, a session runs `assets/estimates.tcl` and multiplies its number by its correction factor. The factor is the median of actual / estimate over its issues.
+The token numbers come from `assets/tokens.tcl`. At the start, run it with `--mark FILE`; at the PR, run it with `--actual FILE` (and `--rework N`). It prints the `actual:` line with the minutes and the output tokens of the session since the mark. Before a new estimate, a session runs `assets/estimates.tcl` and multiplies its number by its correction factor. The factor is the median of actual / estimate over its issues.
 
 ## Rules of the coordinator
 

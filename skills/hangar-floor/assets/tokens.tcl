@@ -23,6 +23,12 @@
 #          "-". The newest .jsonl file of the folder is the transcript.
 # --file   one transcript file.
 #
+# --mark   at the start of an issue: writes a start mark (the time and
+#          the output tokens of the session so far) into FILE.
+# --actual at the PR: reads the mark of FILE and prints the line of the
+#          process, such as "actual: 65 min to the PR, 180K output
+#          tokens, 0 rework". --rework gives the count of reworks.
+#
 # The output is one JSON object, such as
 #   {"context": 0.41, "limit": 1000000, "used": 410000, "out_today": 228000, "at": "2026-12-02T14:02:10Z"}
 # and {} when the transcript has no usage yet. The day starts at midnight
@@ -42,12 +48,20 @@ proc fail {text} {
 set limit 200000
 set dir ""
 set path ""
+set mark ""
+set act ""
+set rework 0
+set now ""
 foreach {k v} $argv {
     switch -- $k {
         --limit { if {![string is integer -strict $v] || $v < 1000} { fail "--limit takes a number of tokens, such as 200000" }; set limit $v }
         --dir { set dir $v }
         --file { set path $v }
-        -h - --help { puts "usage: ztcl --allow file,channels,clock --tclsh tokens.tcl ?--limit N? ?--dir FOLDER | --file PATH?\n   or: tclsh tokens.tcl ?--limit N? ?--dir FOLDER | --file PATH?"; exit 0 }
+        --mark { set mark $v }
+        --actual { set act $v }
+        --rework { if {![string is integer -strict $v] || $v < 0} { fail "--rework takes a count" }; set rework $v }
+        --now { if {![string is integer -strict $v] || $v <= 0} { fail "--now takes seconds" }; set now $v }
+        -h - --help { puts "usage: ztcl --allow file,channels,clock --tclsh tokens.tcl ?--limit N? ?--dir FOLDER | --file PATH? ?--mark FILE | --actual FILE ?--rework N??\n   or: tclsh tokens.tcl ?--limit N? ?--dir FOLDER | --file PATH? ?--mark FILE | --actual FILE ?--rework N??"; exit 0 }
         default { fail "unknown option \"$k\"; see --help" }
     }
 }
@@ -72,7 +86,25 @@ set lines [split [read $f] \n]
 close $f
 
 if {[info commands clock] eq ""} { fail "the clock is off; run it as ztcl --allow file,channels,clock --tclsh tokens.tcl" }
-set now [clock seconds]
+if {$now eq ""} { set now [clock seconds] }
+# The start mark of an issue, and the "actual:" line at its PR.
+if {$mark ne "" || $act ne ""} {
+    set s [hangar::tokens::summary $lines "" $limit]
+    set out [expr {$s eq "" ? 0 : [dict get $s out_today]}]
+    if {$mark ne ""} {
+        if {[catch {open $mark w} f]} { fail "cannot write $mark" }
+        puts $f "start $now out $out"
+        close $f
+        puts "mark: $out output tokens at [clock format $now -format %Y-%m-%dT%H:%M:%SZ -timezone :UTC]"
+        exit 0
+    }
+    if {[catch {open $act r} f]} { fail "cannot read the mark $act; write it with --mark at the start of the issue" }
+    set m [read $f]
+    close $f
+    if {[catch {dict get $m start} st] || [catch {dict get $m out} o0] || ![string is integer -strict $st] || ![string is integer -strict $o0]} { fail "$act is not a mark of --mark" }
+    puts [hangar::tokens::actual $st $o0 $now $out $rework]
+    exit 0
+}
 set midnight [clock scan [clock format $now -format %Y-%m-%d] -format %Y-%m-%d]
 set since [clock format $midnight -format %Y-%m-%dT%H:%M:%SZ -timezone :UTC]
 puts [hangar::tokens::json [hangar::tokens::summary $lines $since $limit]]

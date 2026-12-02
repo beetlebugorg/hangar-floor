@@ -25,10 +25,29 @@
 # numbers much.
 
 namespace eval hangar::estimates {
-    namespace export minutes tokens line issues table factor kindOf median render
+    namespace export minutes tokens line issues table factor kindOf median render rows teamFactor openWork burnJson mapJson
     variable SIZES {XS S M L XL}
     # The labels that give the kind of an issue, in order.
     variable KINDS {bug bug feature feature enhancement feature docs docs documentation docs design design}
+    # The jq program for gh issue list --json number,labels,comments: one
+    # row of @tsv for each line of a comment that starts with one of the
+    # three words: the number, the labels, the author, the line, and the
+    # time of the comment.
+    variable JQ {.[] | . as $i | .comments[] | . as $c | (.body | split("\n")[] | select(test("^\\s*(estimate|actual|gate)\\s*:"; "i"))) as $l | [$i.number, ([$i.labels[].name] | join(",")), $c.author.login, $l, $c.createdAt] | @tsv}
+}
+
+# The rows of the output of gh with JQ for the repo short: a list of
+# {short/n labels author line at}.
+proc hangar::estimates::rows {short text} {
+    set out {}
+    foreach line [split [string trim $text \n] \n] {
+        if {$line eq ""} continue
+        set fields [split $line \t]
+        set fields [lmap v $fields { string map {\\t \t \\n \n \\r \r \\\\ \\} $v }]
+        lassign $fields n labels author text at
+        lappend out [list $short/$n [split $labels ,] $author $text $at]
+    }
+    return $out
 }
 
 # The minutes of a time text, or "".
@@ -92,15 +111,16 @@ proc hangar::estimates::kindOf {labels} {
     return other
 }
 
-# The issues from rows of {issue labels author line}: a dict of issue to a
-# dict of kind, session, estimate, actual, and gate (each a dict of line,
-# or {}).
+# The issues from rows of {issue labels author line ?at?}: a dict of
+# issue to a dict of kind, session, estimate, actual, and gate (each a
+# dict of line, or {}). A line with a time has it as at.
 proc hangar::estimates::issues {rows} {
     set out [dict create]
     foreach row $rows {
-        lassign $row issue labels author text
+        lassign $row issue labels author text at
         set l [line $text]
         if {![dict size $l]} continue
+        if {$at ne ""} { dict set l at $at }
         if {![dict exists $out $issue]} {
             dict set out $issue [dict create kind [kindOf $labels] session $author estimate {} actual {} gate {}]
         }
@@ -190,4 +210,85 @@ proc hangar::estimates::render {table factors} {
         lappend lines "$s: factor [dict get $f factor] from [dict get $f count] issues; multiply the next estimate by it"
     }
     join $lines \n
+}
+
+# The factor of the team: the median of the factors of the sessions, two
+# decimals, or "" with no session.
+proc hangar::estimates::teamFactor {factors} {
+    set l [lmap f [dict values $factors] { dict get $f factor }]
+    if {![llength $l]} { return "" }
+    format %.2f [median $l]
+}
+
+# The open work: open is a list of {issue title} (issue as short/n). The
+# result: a dict of open_min (the sum of the estimates of the open issues
+# with one) and missing (the {issue title} of each open issue with no
+# estimate time).
+proc hangar::estimates::openWork {issues open} {
+    set sum 0
+    set missing {}
+    foreach o $open {
+        lassign $o key title
+        set m ""
+        if {[dict exists $issues $key]} {
+            set e [dict get [dict get $issues $key] estimate]
+            if {[dict size $e]} { set m [dict get $e minutes] }
+        }
+        if {$m eq "" || $m <= 0} { lappend missing $o } else { incr sum $m }
+    }
+    dict create open_min $sum missing $missing
+}
+
+proc hangar::estimates::str {s} {
+    return "\"[string map {\\ \\\\ \" \\\" \n \\n \r \\r \t \\t} $s]\""
+}
+
+# The keys of the forecast in hours for the key burn, as JSON members
+# (with no braces): open_min, factor (when known), seats (when known),
+# and no_estimate (the open issues with no estimate: repo, n, t).
+proc hangar::estimates::burnJson {work factor seats} {
+    set m [list "\"open_min\": [dict get $work open_min]"]
+    if {$factor ne ""} { lappend m "\"factor\": $factor" }
+    if {$seats ne ""} { lappend m "\"seats\": $seats" }
+    set ne [lmap o [dict get $work missing] {
+        lassign $o key title
+        lassign [split $key /] repo n
+        format {{"repo": %s, "n": %s, "t": %s}} [str $repo] $n [str $title]
+    }]
+    lappend m "\"no_estimate\": \[[join $ne {, }]\]"
+    join $m {, }
+}
+
+# The maps for the floor as JSON: issues (each issue with an estimate:
+# est_min, start (the time of the estimate comment), actual_min when
+# known, and session) for the key work, and prs (each PR of links, a
+# list of {pr issue}, whose issue has an estimate: est_min and
+# actual_min when known) for the key prs.
+proc hangar::estimates::mapJson {issues links} {
+    set is {}
+    set ps {}
+    dict for {key e} $issues {
+        set est [dict get $e estimate]
+        if {![dict size $est] || [dict get $est minutes] eq ""} continue
+        set a [dict get $e actual]
+        set act [expr {[dict size $a] ? [dict get $a minutes] : ""}]
+        set m [list "\"est_min\": [dict get $est minutes]"]
+        if {[dict exists $est at]} { lappend m "\"start\": [str [dict get $est at]]" }
+        if {$act ne ""} { lappend m "\"actual_min\": $act" }
+        lappend m "\"session\": [str [dict get $e session]]"
+        lappend is "[str $key]: {[join $m {, }]}"
+    }
+    foreach l $links {
+        lassign $l pr key
+        if {![dict exists $issues $key]} continue
+        set e [dict get $issues $key]
+        set est [dict get $e estimate]
+        if {![dict size $est] || [dict get $est minutes] eq ""} continue
+        set a [dict get $e actual]
+        set m [list "\"est_min\": [dict get $est minutes]"]
+        if {[dict size $a] && [dict get $a minutes] ne ""} { lappend m "\"actual_min\": [dict get $a minutes]" }
+        lappend m "\"issue\": [str $key]"
+        lappend ps "[str $pr]: {[join $m {, }]}"
+    }
+    return "\"issues\": {[join $is {, }]}, \"prs\": {[join $ps {, }]}"
 }

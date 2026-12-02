@@ -126,7 +126,7 @@ The page reads the same shapes from two places:
 | `board` | Custom rows for the flip board on the wall: at most 6 entries of `label` (plain text, 14 characters at most) and `value` (text or a number, 30 characters at most). They join the turning line of the board, after the last shipped PR, the weather, the runs of the gates, and the sun. An entry that is not an object, or has no label and no value, is skipped. |
 | `talk` | The messages between seats, newest first, 20 at most. `from` and `to` are seats; `to` can be `all`. `kind` is `msg` or `file`. `at` is the time. A new entry plays one time as a walk or a message between the seats; an entry the page saw before does not play again. Write one for each message or file that you send to a worker, in a few words. |
 
-## tick.json
+## The tick settings
 
 The file of the coordinator for `assets/tick.tcl`. The tool makes the rest of the floor and of the plan from GitHub. `assets/tick.example.json` is a full example for three repos and two helpers; `tick.tcl --init` writes a first file from `state/main` and `state/floor`.
 

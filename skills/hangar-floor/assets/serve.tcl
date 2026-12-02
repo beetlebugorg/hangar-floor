@@ -11,6 +11,21 @@
 # The rules of a request are in lib/http.tcl. This script has the socket
 # and reads the files.
 
+# The text of --help: the comment at the top of this file.
+proc helpText {} {
+    set f [open [info script]]
+    fconfigure $f -encoding utf-8
+    set lines [split [read $f] \n]
+    close $f
+    set out {}
+    foreach line [lrange $lines 1 end] {
+        if {![string match "#*" $line]} break
+        lappend out [regsub {^# ?} $line ""]
+    }
+    string trim [join $out \n] \n
+}
+
+if {[lindex $argv 0] in {-h --help}} { puts [helpText]; exit 0 }
 set here [file dirname [file normalize [info script]]]
 set lib [file join $here lib]
 if {![file exists [file join $lib http.tcl]]} { set lib [file join $here .. .. .. lib] }

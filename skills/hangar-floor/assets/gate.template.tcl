@@ -31,6 +31,20 @@
 # they run under the name `tclsh` (a link with that name to the runner).
 # The gate stops with exit 2 when it sees no PATH, and says so.
 
+# The text of --help: the comment at the top of this file.
+proc helpText {} {
+    set f [open [info script]]
+    fconfigure $f -encoding utf-8
+    set lines [split [read $f] \n]
+    close $f
+    set out {}
+    foreach line [lrange $lines 1 end] {
+        if {![string match "#*" $line]} break
+        lappend out [regsub {^# ?} $line ""]
+    }
+    string trim [join $out \n] \n
+}
+
 namespace eval gate {
     variable logs gate-logs
     variable only {}
@@ -115,6 +129,7 @@ proc gate::main {argv} {
     for {set i 0} {$i < [llength $argv]} {incr i} {
         set a [lindex $argv $i]
         switch -- $a {
+            -h - --help { puts [helpText]; return 0 }
             --list { set list 1 }
             --stop { set stop 1 }
             --logs - --only - --skip {

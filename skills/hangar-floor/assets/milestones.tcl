@@ -25,6 +25,20 @@
 # The logic is in lib/dates.tcl and lib/milestones.tcl. This script
 # reads the focus file, finds the time of a zone, and runs gh.
 
+# The text of --help: the comment at the top of this file.
+proc helpText {} {
+    set f [open [info script]]
+    fconfigure $f -encoding utf-8
+    set lines [split [read $f] \n]
+    close $f
+    set out {}
+    foreach line [lrange $lines 1 end] {
+        if {![string match "#*" $line]} break
+        lappend out [regsub {^# ?} $line ""]
+    }
+    string trim [join $out \n] \n
+}
+
 # The folder of the logic: `lib` beside this file in an installed skill,
 # or `lib` at the top of the project.
 set here [file dirname [info script]]
@@ -132,7 +146,7 @@ proc show {o} {
 }
 
 if {[lindex $argv 0] in {-h --help}} {
-    puts "usage: tclsh milestones.tcl create|shift|list -R OWNER/NAME ?options? ?--apply? ?--gh PROGRAM?\nThe top of the file has each option."
+    puts [helpText]
     exit 0
 }
 if {[catch {hangar::milestones::options $argv} o]} {

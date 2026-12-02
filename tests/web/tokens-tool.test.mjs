@@ -27,7 +27,7 @@ try {
   const c = run("file,channels", "--file", file);
   check("without clock the tool stops and names the full command", c.code === 1 && c.out.includes("ztcl --allow file,channels,clock --tclsh tokens.tcl"), c);
   const h = run("file,channels,clock", "--help");
-  check("the help gives the full command", h.code === 0 && h.out.startsWith("usage: ztcl --allow file,channels,clock --tclsh tokens.tcl"), h);
+  check("the help gives the full command", h.code === 0 && /^  ztcl --allow file,channels,clock --tclsh tokens.tcl/m.test(h.out) && /--mark/.test(h.out), h);
   // The start mark and the actual line: 212 tokens at the start, then a
   // second message of 180000 tokens, 65 minutes later.
   const mk = join(dir, "issue-45.mark");

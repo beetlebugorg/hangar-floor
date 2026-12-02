@@ -78,7 +78,7 @@ proc esc {text} { hangar::markdown::esc $text }
 # The page of the tools, made from the header comment of each tool, so
 # that it cannot differ from the code.
 proc toolsPage {assets} {
-    set out "# The tools\n\nThis page has the header of each tool of the skill, as the tool has it, with each option.\n\nRun a tool with a tclsh of Tcl 8.6 or later, or with the program `hangar-floor` (`hangar-floor tick`, `hangar-floor data`).\n"
+    set out "# The tools\n\nThis page has the header of each tool of the skill, with each option. It is the same text as the `--help` of the tool.\n\nRun a tool with a tclsh of Tcl 8.6 or later, or with the program `hangar-floor` (`hangar-floor tick`, `hangar-floor data`).\n"
     foreach name {tick counts estimates tokens milestones data serve gate.template} {
         set lines [split [slurp [file join $assets $name.tcl]] \n]
         set body {}

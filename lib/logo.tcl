@@ -146,11 +146,15 @@ proc hangar::logo::files {key} {
         lassign [word $name 40 9 2 $color] path width
         dict set out name-$tone.svg [svg [expr {40 + $width}] 32 "[tile][paths $shapes]$path"]
     }
+    # The social picture: the mark above the name, both in the middle.
+    # A link card can show only a square from the middle of the picture,
+    # so the name is at most 540 wide, inside the middle 640 x 640.
     lassign [word $name 0 0 1 x] - w1
-    set scale [expr {min(10, (1280 - 160 - 320 - 64) / $w1)}]
+    set scale [expr {min(8, 540 / $w1)}]
     lassign [word $name 0 0 $scale [dict get $C paper]] path width
-    set x [expr {(1280 - (320 + 64 + $width)) / 2}]
-    set y [expr {310 - 7 * $scale / 2}]
-    dict set out social.svg [svg 1280 640 "<rect width=\"1280\" height=\"640\" fill=\"[dict get $C night]\"/><rect y=\"560\" width=\"1280\" height=\"80\" fill=\"[dict get $C tile]\"/><rect y=\"556\" width=\"1280\" height=\"4\" fill=\"[dict get $C light]\"/><g transform=\"translate($x 150) scale(10)\">[tile][paths $shapes]</g><g transform=\"translate([expr {$x + 384}] $y)\">$path</g>"]
+    set top [expr {(556 - (256 + 48 + 7 * $scale)) / 2}]
+    set x [expr {(1280 - $width) / 2}]
+    set y [expr {$top + 256 + 48}]
+    dict set out social.svg [svg 1280 640 "<rect width=\"1280\" height=\"640\" fill=\"[dict get $C night]\"/><rect y=\"560\" width=\"1280\" height=\"80\" fill=\"[dict get $C tile]\"/><rect y=\"556\" width=\"1280\" height=\"4\" fill=\"[dict get $C light]\"/><g transform=\"translate(512 $top) scale(8)\">[tile][paths $shapes]</g><g transform=\"translate($x $y)\">$path</g>"]
     return $out
 }

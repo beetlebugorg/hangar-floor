@@ -11,6 +11,12 @@
 # its sample data goes to demo/. The icons and the social picture come
 # from brand/.
 #
+# The header of each page is the header of the beetlebug site kit, the
+# same on each beetlebug site: brand/kit/ has a copy of the kit (update
+# it with the sync.sh of the kit, and copy bb-header.html and
+# bb-head.html). The site sets only the color tokens, in tools/site.css.
+# The kit goes to kit/.
+#
 # The Markdown reader is lib/markdown.tcl. This script reads and writes
 # the files.
 
@@ -115,7 +121,14 @@ set out [file normalize [lindex $argv 0]]
 file delete -force $out
 file mkdir $out
 set css [slurp [file join $root tools site.css]]
-set logo [string trim [slurp [file join $root tools logo.svg]]]
+set kit [file join $root brand kit]
+set head [string trim [slurp [file join $kit bb-head.html]]]
+set menuURL https://beetlebug.org/hangar-floor/
+set header [string map [list \
+    "<a href=\"$menuURL\">" "<a href=\"$menuURL\" aria-current=\"page\">" \
+    {{{HERE_URL}}} index.html {{{GLYPH}}} hf {{{HERE_NAME}}} "Hangar Floor" \
+    {{{LINKS}}} "<a class=\"bb-keep\" href=\"demo/\">Demo</a><a href=\"$repoURL/releases/latest\">Download</a><a href=\"$repoURL\">GitHub</a>" \
+    {{{SIBS}}} ""] [string trim [slurp [file join $kit bb-header.html]]]]
 set count 0
 foreach {src name group label} $pages {
     if {![file exists $src]} continue
@@ -126,8 +139,9 @@ foreach {src name group label} $pages {
     spit [file join $out $name] "<!doctype html>
 <html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">
 <title>[esc $full]</title><meta name=\"description\" content=\"Hangar Floor: a Claude Code skill that runs a small team of AI coding sessions on a project, with a status page.\">
+$head<link rel=\"stylesheet\" href=\"kit/bb.css\"><script src=\"kit/bb.js\" defer></script>
 <link rel=\"icon\" href=\"favicon.svg\" type=\"image/svg+xml\"><link rel=\"icon\" href=\"favicon-32.png\" sizes=\"32x32\"><link rel=\"apple-touch-icon\" href=\"apple-touch-icon.png\"><meta property=\"og:image\" content=\"https://beetlebug.org/hangar-floor/social.png\"><style>$css</style></head><body>
-<header><a class=\"name\" href=\"index.html\">$logo Hangar Floor</a><div class=\"right\"><a href=\"demo/\">Demo</a><a href=\"$repoURL/releases/latest\">Download</a><a href=\"$repoURL\">GitHub</a></div></header>
+$header
 <div class=\"wrap\"><nav id=\"nav\"><button class=\"menu\" aria-expanded=\"false\" aria-controls=\"links\">Pages</button><div class=\"links\" id=\"links\">[menu $name]</div></nav>
 <main>[hangar::markdown::render $text [list href $src]]</main></div>
 <footer>Hangar Floor · MIT</footer>
@@ -137,6 +151,8 @@ foreach {src name group label} $pages {
     incr count
 }
 file copy [file join $skill assets site] [file join $out demo]
+file mkdir [file join $out kit]
+foreach f {bb.css bb.js fonts} { file copy [file join $kit $f] [file join $out kit $f] }
 # The icons and the social picture of brand/.
 foreach f {favicon.svg favicon.ico favicon-32.png apple-touch-icon.png social.png} { file copy [file join $root brand $f] [file join $out $f] }
 file delete [file join $out demo README.md]

@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- The docs site uses the shared sizes of the beetlebug sites: the copy of the site kit in `brand/kit/` gets the size properties, and `tools/site.css` uses them for the frame, the side margin, the width of the text, the body text, and the headings. A click from another beetlebug site moves nothing. The colors stay.
+
 ## v0.4.0 (2026-12-02)
 
 New:

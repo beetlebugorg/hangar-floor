@@ -45,11 +45,12 @@ set rootlen [expr {[string length $root] + 1}]
 foreach path [walk $root] {
     set rel [string range $path $rootlen end]
     set ext [file extension $path]
-    if {$ext in {.wasm .png .jpg .ico .zip .skill}} continue
+    if {$ext in {.wasm .png .jpg .ico .zip .skill .ttf .woff2}} continue
     # The JavaScript of the status page (web/, its tests, and the built site) is
     # page code, not a tool. lambda/ is the sign-in function of the site, for
-    # Node.js on AWS Lambda: also not a tool of the skill.
-    if {[hangar::skill::tool $rel] && ![string match skills/hangar-floor/assets/site/* $rel] && ![string match web/* $rel] && ![string match tests/web/* $rel] && ![string match lambda/* $rel]} {
+    # Node.js on AWS Lambda: also not a tool of the skill. brand/kit/ is the
+    # copy of the beetlebug site kit, for the doc site.
+    if {[hangar::skill::tool $rel] && ![string match skills/hangar-floor/assets/site/* $rel] && ![string match web/* $rel] && ![string match tests/web/* $rel] && ![string match lambda/* $rel] && ![string match brand/kit/* $rel]} {
         lappend faults "$rel: a tool that is not a Tcl script"
     }
     set body [slurp $path]

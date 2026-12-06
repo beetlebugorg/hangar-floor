@@ -14,7 +14,8 @@
 # The header of each page is the header of the beetlebug site kit, the
 # same on each beetlebug site: brand/kit/ has a copy of the kit (update
 # it with the sync.sh of the kit, and copy bb-header.html and
-# bb-head.html). The site sets only the color tokens, in tools/site.css.
+# bb-head.html). The header has a short menu, the home link and {{SELF}};
+# menu.js of bb-head.html puts the whole menu of the kit in it. The site sets only the color tokens, in tools/site.css.
 # The kit goes to kit/.
 #
 # The Markdown reader is lib/markdown.tcl. This script reads and writes
@@ -125,7 +126,7 @@ set kit [file join $root brand kit]
 set head [string trim [slurp [file join $kit bb-head.html]]]
 set menuURL https://beetlebug.org/hangar-floor/
 set header [string map [list \
-    "<a href=\"$menuURL\">" "<a href=\"$menuURL\" aria-current=\"page\">" \
+    {{{SELF}}} "<a href=\"$menuURL\" aria-current=\"page\"><span class=\"bb-glyph\">hf</span><span class=\"bb-name\">Hangar Floor</span><small>Projects run by AI</small></a>" \
     {{{HERE_URL}}} index.html {{{GLYPH}}} hf {{{HERE_NAME}}} "Hangar Floor" \
     {{{LINKS}}} "<a class=\"bb-keep\" href=\"demo/\">Demo</a><a href=\"$repoURL/releases/latest\">Download</a><a href=\"$repoURL\">GitHub</a>" \
     {{{SIBS}}} ""] [string trim [slurp [file join $kit bb-header.html]]]]

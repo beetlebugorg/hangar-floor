@@ -12,7 +12,7 @@
   "lamp_notes": {"gate": "the gate: ztcl runs GitHub gate run238 (PR 1490): 12 PRs. run237 failed only on the soft wasm size; 1477 comes back next. Out: 1488 (conflict).; ztk runs GitHub gate k246 (PR 1056): 19 PRs. k245 failed on a golden picture (1046, fixed).", "ci": ""},
   "board": [{"label": "MERGED TODAY", "value": "175 ZTCL, 76 ZTK, 7 HANGAR FLOOR, 100 FLIGHT MANUAL"}, {"label": "ISSUES OF BETA.11", "value": "29 CLOSED, 0 OPEN"}],
   "work": {"L": {"t": "release: ztcl full run fixes 1884, 1886, 1888 (train page, CUDA cast, coro test, fmt, search sub-bar); next full run, then tag; ztk pin + tag after. Held for after the tag: 1885, 1889 (M)", "repo": "ztcl", "n": 1888}, "M": {"t": "1885 clock-1 (clock.test fails 111 to 13), 1889 regex-1 (reg.test 930 to 959); both merge after the beta.12 tag", "repo": "ztcl", "n": 1889}, "W": {"t": "offline", "repo": "ztcl", "n": 1501}, "P": {"t": "stopped (owner cut to 2); rest on ztk#1337", "repo": "ztk", "n": 1337}},
-  "updated": "2026-12-07T04:26:22Z",
+  "updated": "2026-12-07T04:41:21Z",
   "status": {"L": "work", "M": "work", "W": "off", "P": "work"},
   "release": "v1.0.0-beta.10",
   "weather": {"kind": "rain", "text": "Light Rain", "cloud": 1, "temp_f": 59, "wind_mph": 9, "wind_dir": 170, "at": "2026-12-07T03:55:00+00:00", "place": "Washington, DC"}

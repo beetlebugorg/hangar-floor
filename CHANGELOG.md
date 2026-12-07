@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The docs site has the top bar of the beetlebug site kit of Flight Manual 1.0.0-alpha.3: the search field at the center, the links of the site in a sub-bar under it, and the GitHub mark. `docs/style/kit/` has a copy of the kit of Flight Manual. The workflows pin the action of release `v1.0.0-alpha.3`.
 - Flight Manual builds the docs site from `site.fm`, in place of `tools/build-site.tcl` and `lib/markdown.tcl`. Each page keeps its URL, and each old anchor of a heading stays. The site has the search panel of Flight Manual: the filters `in:Start`, `in:Guides`, `in:Reference`, and `in:Explanation`, completion, and the search by meaning. The plugin `docs/fm.tcl` makes the page of the tools from the header of each tool.
 - The menu of the beetlebug projects comes from the site kit at run time: the head loads `menu.js` from beetlebug.org/kit/, which puts the one menu of the kit in the header. The header keeps a short menu, the home link and the link of Hangar Floor, for a page with no script.
 - The docs site uses the shared sizes of the beetlebug sites: the copy of the site kit in `brand/kit/` gets the size properties, and `tools/site.css` uses them for the frame, the side margin, the width of the text, the body text, and the headings. A click from another beetlebug site moves nothing. The colors stay.

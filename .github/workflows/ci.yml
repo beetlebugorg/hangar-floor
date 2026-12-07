@@ -30,7 +30,6 @@ jobs:
           node tests/web/tick-tool.test.mjs
           node tests/web/tick-routine.test.mjs
           node tests/web/doc-examples.test.mjs
-          node tests/web/tools-help.test.mjs
           node tests/web/site-readme.test.mjs
           node tests/web/frame.test.mjs
           node tests/web/board-cover.test.mjs
@@ -51,6 +50,9 @@ jobs:
         with:
           args: -strict
           check: true
+      # The page of the tools and the --help of each tool say the same.
+      - name: Check the page of the tools
+        run: node tests/web/tools-help.test.mjs _site
       # The status page loads in a real browser with the sample data and
       # shows its title.
       - name: Load the status page

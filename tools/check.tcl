@@ -49,8 +49,9 @@ foreach path [walk $root] {
     # The JavaScript of the status page (web/, its tests, and the built site) is
     # page code, not a tool. lambda/ is the sign-in function of the site, for
     # Node.js on AWS Lambda: also not a tool of the skill. brand/kit/ is the
-    # copy of the beetlebug site kit, for the doc site.
-    if {[hangar::skill::tool $rel] && ![string match skills/hangar-floor/assets/site/* $rel] && ![string match web/* $rel] && ![string match tests/web/* $rel] && ![string match lambda/* $rel] && ![string match brand/kit/* $rel]} {
+    # copy of the beetlebug site kit, and docs/style/kit/ the copy of the kit
+    # of Flight Manual, for the doc site.
+    if {[hangar::skill::tool $rel] && ![string match skills/hangar-floor/assets/site/* $rel] && ![string match web/* $rel] && ![string match tests/web/* $rel] && ![string match lambda/* $rel] && ![string match brand/kit/* $rel] && ![string match docs/style/kit/* $rel]} {
         lappend faults "$rel: a tool that is not a Tcl script"
     }
     set body [slurp $path]

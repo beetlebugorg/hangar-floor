@@ -47,7 +47,10 @@ jobs:
       - name: Pack
         run: ztcl --allow file,channels,exec --tclsh tools/pack.tcl
       - name: Build the site
-        run: ztcl --allow file,channels --tclsh tools/build-site.tcl _site
+        uses: beetlebugorg/flight-manual@521dedf354aa6a7d41977e7c3745f638d44a30d4 # v1.0.0-alpha.2
+        with:
+          args: -strict
+          check: true
       # The status page loads in a real browser with the sample data and
       # shows its title.
       - name: Load the status page

@@ -98,7 +98,7 @@ tests/web/            the tests of the JavaScript modules, for node with no depe
 skills/hangar-floor/  the skill as Claude Code reads it: SKILL.md, references/, assets/
   assets/*.tcl        the tools: thin scripts that use lib/ and touch the host
   assets/site/        the status page, built from app/ and web/ by tools/build-app.tcl
-tools/                the tools of this repo: check, pack, build-app (with the static build for S3), build-site, deploy-aws (a dry run by default), logo
+tools/                the tools of this repo: check, pack, build-app (with the static build for S3), deploy-aws (a dry run by default), logo
 docs/                 the pages of the doc site that are not part of the skill
 ```
 
@@ -112,7 +112,7 @@ ztcl run version                                                 # run the progr
 ztcl build                                                       # build/hangar-floor (needs ztcl 1.0.0-beta.7)
 ztcl --allow file,channels --tclsh tools/check.tcl               # the checks of the CI
 ztcl --allow file,channels,exec --tclsh tools/pack.tcl           # the two files of a release, in dist/
-ztcl --allow file,channels --tclsh tools/build-site.tcl _site    # the doc site
+flight-manual build -strict _site                                # the doc site (site.fm)
 ztcl --allow file,channels --tclsh tools/logo.tcl KEY DIR        # the SVG files of a logo
 ```
 

@@ -10,6 +10,7 @@ This page has the faults that a team meets most often, and the fix of each.
 4. Run the full gate on the repair, merge it, and wait for green CI.
 5. Write a river entry of kind `problem` for the failure and one of kind `fixed` for the repair. Set the CI lamp.
 6. Ask why the gate did not catch it. If CI has a check that the gate lacks, add it to the gate.
+7. (v2) In lander mode, follow the freeze and postmortem steps of `references/lander.md`: lock in a new check, and tell every session.
 
 ## A stacked PR after a rebase merge
 

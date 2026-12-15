@@ -12,12 +12,16 @@ Hangar Floor is made to own the daily work of a repo. Through the GitHub CLI `gh
 
 ## What you get
 
-- **Roles:** one coordinator, one worker for each platform, and the owner. Only the coordinator merges.
-- **A gate:** one script that runs every check before a merge.
-- **A work loop:** workers open small pull requests, and the coordinator merges all ready ones each hour.
+- **Roles:** one coordinator, one worker for each platform, the owner, and named crews: agents with one line of specialist work each, such as speed, memory, or the build tools. A second model reviews each large plan.
+- **A lander:** the only way to the main branch. It rebases a branch, runs the checks of the areas that the branch changes, and moves the main branch forward with a fast-forward. No session pushes to the main branch.
+- **An hourly gate:** a full build and test of the main branch each hour. A red main branch freezes the lander until a fix lands. Each red main branch gets a postmortem and a new check.
+- **A tick:** a loop each minute that sends the next items and wakes the coordinator only for a decision. Each session holds 3 to 4 items, so nobody waits.
+- **Build boxes:** builds, tests, and benchmarks run on rented Spot instances, one for each run, with a fair share for each agent, a vCPU cap, a daily cap in USD, and a spend report.
+- **A speed ledger:** one fixed set of programs on one box type, with output equal to a reference. A speed change lands only with a before and after table on its issue.
+- **A PR mode:** workers open small pull requests, and the coordinator merges all ready ones each hour, for a team that keeps pull requests.
 - **Milestones:** one milestone for each day or release is the plan.
-- **A release routine:** a QA window, a version change, a green CI, and a tag.
-- **The status page:** a static site that reads one JSON file, or a Claude artifact with a data store.
+- **A release routine:** a version change, a green gate, and a tag.
+- **The status page:** a static site that reads one JSON file, or a Claude artifact with a data store. The skill has the plan of the next page.
 
 ## Install
 
@@ -50,7 +54,7 @@ The tools of the skill are Tcl scripts. They need a `tclsh` of Tcl 8.6 or later,
 | Path | What it is |
 |---|---|
 | `skills/hangar-floor/SKILL.md` | The instructions of the skill |
-| `skills/hangar-floor/references/` | The gate, the milestones, the briefs for workers, the release routine, the data format, and help for faults |
+| `skills/hangar-floor/references/` | The crews, the lander, the build boxes, the speed ledger, the gate, the milestones, the briefs for workers, the release routine, the status page, the data format, and help for faults |
 | `skills/hangar-floor/assets/` | A template for the process file, the gate, the milestone tool, and the status page |
 
 The status page runs on [ztk](https://github.com/beetlebugorg/ztk), a Tk on WebAssembly.
